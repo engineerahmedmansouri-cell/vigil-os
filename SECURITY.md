@@ -1,7 +1,7 @@
 # VIGIL OS: security review
 
 Date: 16 December 2026
-Commit reviewed: 9acfeb5 (`main`, engineerahmedmansouri-cell/vigil-os)
+Commit reviewed: 9acfeb5, with fixes to 44e6934 (`main`, engineerahmedmansouri-cell/vigil-os)
 
 ## ملخص بالعربي
 
@@ -77,15 +77,24 @@ a package name or a command) is not yet implemented and not yet tested.
   is only run after a dialog says so. The dialog is a prompt, not a policy: it
   informs, it does not prevent.
 
-### 3. Argument injection through a package name (not fixed)
+### 3. Argument injection through a package name (fixed at 44e6934)
 
-`vigil pkg install <name>` passes `<name>` straight to apt. A name starting with
-`-` is read by apt as an option, for example `vigil pkg install
---allow-unauthenticated`. The person typing it is the person who owns the
-machine, and the change still needs root, so the practical impact is small; it is
-recorded here rather than quietly fixed because it is a real behaviour. The fix
-when the package layer is next touched is a `--` separator before the package
-argument in `pkg.py:59` and `:109`.
+`vigil pkg install <name>` passed `<name>` straight to apt, so a name starting
+with `-` was read as an apt option, for example `vigil pkg install
+--allow-unauthenticated`. Fixed at commit `44e6934`: `pkg.plan_cmd` and
+`pkg.apply_cmd` place `--` before the package argument, so such a name is passed
+through literally and apt simply does not find it. Four cases in
+`tests/test_pkg.py` pin it, including `-y`, `--force-yes` and a bare `--`.
+
+### 3a. The panel could report a clean machine it had not measured (fixed at 44e6934)
+
+`panel.py` decided its summary line inline, and anything that was not `warn` or
+`fail` fell through to a green `NO ACTION NEEDED`. A run of three measured checks
+and three unmeasured ones therefore read as clean. Fixed at `44e6934`: the
+decision moved to `src/vigil/summary.py`, a mixed run reports `PARTIALLY
+MEASURED` in grey, and green is reserved for a run where every check measured
+and none warned. `tests/test_summary.py` pins it with six cases, including one ok
+plus one unknown.
 
 ### 4. File writes and temporary files
 
