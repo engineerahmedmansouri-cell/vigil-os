@@ -127,7 +127,10 @@ EOF
 
 # our own repository, signed-by the keyring we just installed
 cat > "$INCLUDES/etc/apt/sources.list.d/vigil.list" <<EOF
-deb [signed-by=/etc/apt/keyrings/vigil-archive.gpg] https://repo.vigil-os.local/ stable main
+# Our own repository is not hosted anywhere yet, and apt must never be pointed at
+# a host that does not resolve: the packages are installed from the .deb files in
+# /opt/vigil instead. Uncomment this line the day a real host exists.
+# deb [signed-by=/etc/apt/keyrings/vigil-archive.gpg] https://repo.example.invalid/ stable main
 EOF
 
 # pin: our packages never outrank Debian's (docs/BASE.md §3)
@@ -152,8 +155,15 @@ run() {
 }
 echo "VIGIL: installing first-party packages"
 
-# apt-listbugs reads apt's proxy setting and treats an empty one as fatal, so the
-# chroot gets an explicit DIRECT setting before any apt call in this hook.
+# apt-listbugs reads apt's proxy setting and treats an empty one as fatal, and it
+# aborts any install touching a package with a grave bug. Park its hook file for
+# the build; the binary-stage hook puts it back before the squashfs is made.
+for f in /etc/apt/apt.conf.d/*apt-listbugs*; do
+    [ -f "$f" ] || continue
+    mv "$f" "/root/$(basename "$f").vigil-off"
+    echo "VIGIL: apt-listbugs hook parked for the build: $f"
+done
+# an explicit DIRECT setting, because an empty proxy is fatal to the same tool
 printf 'Acquire::http::Proxy "DIRECT";\nAcquire::https::Proxy "DIRECT";\n' \
     > /etc/apt/apt.conf.d/99vigil-direct
 export APT_LISTBUGS_FRONTEND=none
@@ -207,26 +217,32 @@ HOOK
 chmod +x config/hooks/live/0100-vigil.hook.chroot
 
 # apt-listbugs aborts any apt run that touches a package with a grave bug, which
-# stops an unattended image build (dosfstools #1121742 during the bootloader
-# stage). For the build only, its pre-install hook is emptied; a binary-stage
-# hook removes this file again before the squashfs is made, so the shipped image
-# keeps apt-listbugs working exactly as Debian ships it.
-mkdir -p "$INCLUDES/etc/apt/apt.conf.d"
-printf '// build-time only, removed before the squashfs is created\nDPkg::Pre-Install-Pkgs { ";" };\n' \
-    > "$INCLUDES/etc/apt/apt.conf.d/99vigil-build-nobugs"
-
+# stops an unattended image build (dosfstools #1121742 in the bootloader stage).
+# Its hook file is parked for the duration of the build and restored in the
+# binary stage, before the squashfs is made, so the shipped image keeps
+# apt-listbugs exactly as Debian ships it. An apt.conf override was tried first
+# and made apt run a literal ";" as a pre-install command, breaking every
+# install; parking the file does not touch apt's own configuration at all.
 cat > config/hooks/live/9999-vigil-listbugs.hook.binary <<'HOOKBIN'
 #!/bin/sh
-# Remove the build-only apt-listbugs override so the shipped image keeps the
-# hook Debian ships. Runs in the binary stage, before the squashfs is made.
+# Put the apt-listbugs hook back before the squashfs is made.
 set -e
-removed=0
-for p in ../chroot/etc/apt/apt.conf.d/99vigil-build-nobugs \
-         chroot/etc/apt/apt.conf.d/99vigil-build-nobugs; do
-    if [ -f "$p" ]; then rm -f "$p"; echo "removed $p"; removed=1; fi
+restored=0
+for parked in ../chroot/root/*.vigil-off chroot/root/*.vigil-off; do
+    [ -f "$parked" ] || continue
+    base=$(basename "$parked" .vigil-off)
+    for d in ../chroot/etc/apt/apt.conf.d chroot/etc/apt/apt.conf.d; do
+        if [ -d "$d" ]; then
+            cp "$parked" "$d/$base"
+            rm -f "$parked"
+            echo "restored $d/$base"
+            restored=1
+            break
+        fi
+    done
 done
-if [ "$removed" -eq 0 ]; then
-    echo "WARNING: the build-only apt-listbugs override was not found; check that it is not in the image"
+if [ "$restored" -eq 0 ]; then
+    echo "WARNING: no parked apt-listbugs hook was found to restore"
 fi
 HOOKBIN
 chmod +x config/hooks/live/9999-vigil-listbugs.hook.binary
