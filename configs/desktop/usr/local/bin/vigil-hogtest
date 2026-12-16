@@ -115,6 +115,13 @@ while [ "$i" -lt 300 ]; do
     i=$((i + 1)); sleep 1
 done
 say "--- stopped: $stopped after ${i}s"
+# what the guard itself said, so "nothing happened" can be told apart from
+# "the launch failed and nothing was ever started"
+if [ -s /tmp/vigil-hog.out ]; then
+    say "--- guard output: $(tr '\n' '|' </tmp/vigil-hog.out | cut -c1-600)"
+else
+    say "--- guard output: (empty, the launch wrote nothing)"
+fi
 [ -s "$RECORD" ] && say "--- record: $(tail -1 "$RECORD")"
 
 # and the session must still answer: a new terminal opens and writes a file

@@ -244,10 +244,19 @@ jobs:
           set -euo pipefail
           W="$RUNNER_TEMP/install-test"; cd "$W"
           ls -lh install.img
+          # install test 12 reported this step green with no screenshots at
+          # all: qemu exited at once because the firmware path was hardcoded
+          # and this runner has OVMF_CODE_4M.fd, not OVMF_CODE.fd. A green
+          # step that produced no evidence is the failure this project keeps
+          # having to fix, so the firmware is found and its absence is fatal.
+          OVMF=$(ls /usr/share/OVMF/OVMF_CODE*.fd /usr/share/ovmf/OVMF_CODE*.fd \
+                    /usr/share/ovmf/OVMF.fd 2>/dev/null | head -1)
+          if [ -z "$OVMF" ]; then echo "::error::no OVMF firmware on this runner"; exit 1; fi
+          echo "firmware: $OVMF"
           qemu-system-x86_64 \
             -machine q35 -accel tcg -smp 2 -m 2048 \
             -drive file=install.img,format=raw,if=virtio \
-            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE.fd \
+            -drive if=pflash,format=raw,readonly=on,file="$OVMF" \
             -display none -vnc 127.0.0.1:0 \
             -serial file:installed-serial.log \
             -monitor unix:monitor.sock,server,nowait \
@@ -299,6 +308,15 @@ jobs:
           sleep 30; shoot installed-final
           echo "--- serial tail:"; tail -40 installed-serial.log || true
           kill $QPID 2>/dev/null || true; sleep 3; kill -9 $QPID 2>/dev/null || true
+          # evidence or it did not happen: install test 12 reported this step
+          # green after qemu died on a bad firmware path, with no serial log
+          # and no pictures.
+          if [ ! -s installed-serial.log ]; then
+            echo "::error::there is no installed-serial.log, so the installed disk never booted"; exit 1
+          fi
+          if ! ls ./*.png >/dev/null 2>&1; then
+            echo "::error::the boot case produced no screenshots, so it proves nothing"; exit 1
+          fi
 
       - name: Say what was found
         if: always()

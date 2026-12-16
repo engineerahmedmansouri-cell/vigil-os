@@ -616,6 +616,14 @@ grep -q '^zram$' /etc/initramfs-tools/modules 2>/dev/null \
 mkdir -p /etc/systemd/system/vigil-tools.slice.d
 cp /opt/vigil/desktop/etc/systemd/system/vigil-tools.slice.d/50-vigil-oomd.conf \
    /etc/systemd/system/vigil-tools.slice.d/
+# and the same slice for the user manager, which is the one a tool launched
+# from the session is put into: without it systemd-run --user --scope
+# --slice=vigil-tools.slice fails, and a guard that fails to start the tool is
+# not a guard.
+mkdir -p /etc/systemd/user/vigil-tools.slice.d
+cp /opt/vigil/desktop/etc/systemd/user/vigil-tools.slice /etc/systemd/user/vigil-tools.slice
+cp /opt/vigil/desktop/etc/systemd/user/vigil-tools.slice.d/50-vigil-oomd.conf \
+   /etc/systemd/user/vigil-tools.slice.d/50-vigil-oomd.conf
 systemctl enable systemd-oomd.service >/dev/null 2>&1 \
     || echo "VIGIL: could not enable systemd-oomd.service"
 # the packaged runner becomes a shim, so no caller can start a tool outside the
