@@ -140,8 +140,26 @@ SPLASH_ISO="$KIT/brand/boot/splash-640x480.png"
 SPLASH_GRUB="$KIT/brand/boot/splash-800x600.png"
 VERSION="$VERSION"
 
-B=binary/isolinux
-G=binary/boot/grub
+# Where the image tree is depends on how this hook was invoked: live-build has
+# run binary hooks with the build root as cwd and, in other versions, with the
+# binary directory itself. Guessing wrong is silent and expensive - the last
+# build ran this hook, printed nothing, and shipped Debian's menu anyway - so
+# the location is resolved explicitly, the absolute work dir first.
+BINARY_ROOT="$WORKDIR/binary"
+if [ -d "\$BINARY_ROOT/isolinux" ]; then
+    ROOT="\$BINARY_ROOT"
+elif [ -d binary/isolinux ]; then
+    ROOT=binary
+elif [ -d isolinux ]; then
+    ROOT=.
+else
+    echo "vigil: no isolinux directory under \$PWD or \$BINARY_ROOT - the boot menus were NOT rewritten" >&2
+    exit 1
+fi
+
+B="\$ROOT/isolinux"
+G="\$ROOT/boot/grub"
+echo "vigil: image tree at \$ROOT"
 
 if [ -d "\$B" ]; then
     if [ -f "\$SPLASH_ISO" ]; then cp "\$SPLASH_ISO" "\$B/splash.png"; fi
@@ -282,7 +300,7 @@ EOF
 fi
 
 # a menu entry that cannot work is a dead button
-rm -f binary/boot/grub/install.cfg binary/boot/grub/install_start.cfg
+rm -f "\$G/install.cfg" "\$G/install_start.cfg"
 exit 0
 HOOK
 chmod +x "$BOOT_HOOK"
@@ -458,4 +476,27 @@ ISO=$(find "$WORKDIR" -maxdepth 1 -name '*.iso' -printf '%f\n' | head -1)
 mkdir -p "$IMAGES"
 mv "$WORKDIR/$ISO" "$IMAGES/"
 say "image: $IMAGES/$ISO"
+
+# ------------------------------------------------------------- self-check
+# A hook that silently misses ships Debian's menu on an image called VIGIL OS,
+# and nothing downstream notices: the boot test still boots, the hash still
+# matches. So the finished ISO is asked directly what menu it carries, and the
+# build fails here if the answer is not ours.
+say "checking the boot menu inside the ISO"
+CHECK=$(mktemp -d)
+xorriso -osirrox on -indev "$IMAGES/$ISO" -extract /isolinux "$CHECK/isolinux" >/dev/null 2>&1 || true
+if [ ! -f "$CHECK/isolinux/menu.cfg" ]; then
+    die "cannot read /isolinux/menu.cfg out of $ISO — the menu cannot be verified"
+fi
+grep -q 'VIGIL OS' "$CHECK/isolinux/menu.cfg" \
+    || die "the ISO still carries live-build's stock boot menu (no 'VIGIL OS' in menu.cfg) — the binary hook did not reach the image tree"
+grep -q '^timeout 100' "$CHECK/isolinux/isolinux.cfg" \
+    || die "the ISO still waits at the boot menu forever (isolinux.cfg has no 'timeout 100')"
+[ ! -f "$CHECK/isolinux/install.cfg" ] \
+    || die "the ISO still offers installer entries it cannot honour (/isolinux/install.cfg is present)"
+grep -q 'console=ttyS0' "$CHECK/isolinux/live.cfg" \
+    || die "the ISO's live entry has no serial console — a headless boot would leave no log"
+rm -rf "$CHECK"
+say "boot menu: VIGIL OS, 10 s timeout, no installer entries, serial console — confirmed inside the ISO"
+
 say "now run: sudo ./build/iso/verify-iso.sh $IMAGES/$ISO"
