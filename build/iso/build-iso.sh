@@ -238,6 +238,9 @@ else
   echo "VIGIL: helpers.rc is not in the kit, so the browser default is left to Debian"
 fi
 cp /opt/vigil/desktop/xdg/mimeapps.list /etc/xdg/mimeapps.list
+# a live image boots into a session instead of a greeter
+mkdir -p /etc/lightdm/lightdm.conf.d
+cp /opt/vigil/desktop/etc/lightdm/lightdm.conf.d/50-vigil-autologin.conf /etc/lightdm/lightdm.conf.d/
 fi   # end of the desktop layer
 # the desktop entry ships in the vigil-panel package; nothing to add here
 if [ -n "$FAILED" ]; then

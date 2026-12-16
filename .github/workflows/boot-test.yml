@@ -1,0 +1,133 @@
+name: boot-test
+
+# Boot the built ISO in QEMU and keep the evidence.
+#
+# Hosted runners have no nested virtualisation, so this is software emulation
+# (TCG). It is slow: a live Debian desktop can take 10-25 minutes to reach a
+# session. The job is generous with time and treats slowness as slowness, not as
+# failure. What it produces either way: the serial log, and screenshots taken
+# through QEMU's monitor while the machine runs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'release tag holding the ISO (empty = newest prerelease)'
+        required: false
+        default: ''
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  boot:
+    name: boot the ISO
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TAG: ${{ github.event.inputs.tag || '' }}
+
+    steps:
+      - name: Work out which release to test
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${TAG:-}" ]; then
+            TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName -q '.[0].tagName')
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "testing release $TAG"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fetch the ISO and its published hash
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /mnt/boot-test && cd /mnt/boot-test
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.iso' --pattern 'ISO.sha256'
+          ls -lh
+          echo "--- published hash:"; cat ISO.sha256
+          ISO=$(ls *.iso | head -1)
+          echo "--- actual hash:"; sha256sum "$ISO"
+          PUB=$(awk '{print $1}' ISO.sha256)
+          GOT=$(sha256sum "$ISO" | awk '{print $1}')
+          if [ "$PUB" != "$GOT" ]; then echo "::error::hash mismatch: published $PUB, got $GOT"; exit 1; fi
+          echo "ISO=/mnt/boot-test/$ISO" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install QEMU
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils socat imagemagick
+
+      - name: Boot it, watch it, photograph it
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /mnt/boot-test
+          # TCG, no KVM: -accel tcg. -no-reboot so a panic loop cannot run forever.
+          qemu-system-x86_64 \
+            -machine q35 -accel tcg -smp 2 -m 2048 \
+            -cdrom "$ISO" -boot d \
+            -display none -vnc 127.0.0.1:0 \
+            -serial file:serial.log \
+            -monitor unix:monitor.sock,server,nowait \
+            -no-reboot -net none &
+          QPID=$!
+          echo "qemu pid $QPID"
+
+          shoot() {  # shoot <name>
+            printf 'screendump %s.ppm\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true
+            if [ -f "$1.ppm" ]; then convert "$1.ppm" "$1.png" 2>/dev/null || true; fi
+          }
+
+          deadline=$(( $(date +%s) + 45*60 ))
+          up=0
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            if ! kill -0 $QPID 2>/dev/null; then echo "qemu exited on its own"; break; fi
+            if grep -qiE 'login:|Reached target graphical|lightdm' serial.log 2>/dev/null; then up=1; fi
+            if [ "$up" -eq 1 ]; then
+              # give the session time to draw the panel and the first-run window
+              sleep 45
+              shoot session
+              sleep 20
+              shoot session-later
+              break
+            fi
+            sleep 20
+          done
+          # always keep one picture, even of a hang
+          [ -f session.png ] || { sleep 5; shoot last-state; }
+          echo "--- serial tail:"; tail -40 serial.log || true
+          kill $QPID 2>/dev/null || true
+          sleep 3
+          kill -9 $QPID 2>/dev/null || true
+
+      - name: Say what was found
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /mnt/boot-test
+          echo "screenshots:"; ls -lh *.png 2>/dev/null || echo "  none"
+          if grep -qiE 'login:|Reached target graphical' serial.log; then
+            echo "serial log shows a graphical session was reached"
+          else
+            echo "::warning::the serial log never showed a graphical session; see serial.log"
+          fi
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-test-evidence
+          path: |
+            /mnt/boot-test/serial.log
+            /mnt/boot-test/*.png
+          if-no-files-found: warn
+          retention-days: 30
