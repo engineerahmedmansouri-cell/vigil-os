@@ -385,6 +385,8 @@ cp "$KIT/configs/desktop/etc/apt/apt.conf.d/20auto-upgrades"          "$INCLUDES
 cp "$KIT/configs/desktop/etc/apt/apt.conf.d/51vigil-unattended.conf"  "$INCLUDES/opt/vigil/base/"
 cp "$KIT/configs/desktop/usr/local/bin/vigil-firewall-snapshot"        "$INCLUDES/opt/vigil/base/"
 cp "$KIT/configs/desktop/etc/systemd/system/vigil-firewall-snapshot.service" "$INCLUDES/opt/vigil/base/"
+mkdir -p "$INCLUDES/opt/vigil/vendor"
+cp "$KIT/build/iso/vendor/manifest.json" "$INCLUDES/opt/vigil/vendor/manifest.json"
 printf '%s\n' "$VIGIL_LIVE_PASSWORD" > "$INCLUDES/opt/vigil/base/live-password"
 printf '%s\n' "$VIGIL_LIVE_USER"     > "$INCLUDES/opt/vigil/base/live-user"
 
@@ -621,22 +623,53 @@ cp /opt/vigil/desktop/etc/lightdm/lightdm.conf.d/50-vigil-autologin.conf /etc/li
 cp /opt/vigil/desktop/etc/lightdm/lightdm-gtk-greeter.conf /etc/lightdm/lightdm-gtk-greeter.conf
 fi   # end of the desktop layer
 
-# ------------------------------------------------------- launch each tool once
-# A tool is READY in the launcher only if this ran it and it answered. One line
-# per catalogue command goes into the image; a command that will not start is
-# recorded as failed and listed below, not quietly shown as installed.
-if [ -f /usr/lib/vigil/vigil/launchcheck.py ] && [ -f /usr/lib/vigil/vigil/data/tools.json ]; then
-    echo "VIGIL: launching every catalogue tool once"
-    if ! python3 /usr/lib/vigil/vigil/launchcheck.py \
-            --record /usr/share/vigil/launch-check.jsonl \
-            --catalogue /usr/lib/vigil/vigil/data/tools.json \
-            --probes /usr/lib/vigil/vigil/data/launch-probes.json > /tmp/vigil-launchcheck.log 2>&1; then
-        grep 'FAILED' /tmp/vigil-launchcheck.log | sed 's/^/    /' || true
-        FAILED="$FAILED  - a tool that is in the image did not start; see /tmp/vigil-launchcheck.log in the build log\n"
-    fi
-    head -1 /tmp/vigil-launchcheck.log || true
+# ------------------------------------------------------------ vendored tools
+# Tools that are not in Debian, taken as bytes rather than as a repository: the
+# manifest pins each .deb by sha256, the build verifies the hash, simulates the
+# install against trixie alone and refuses anything that would move a base
+# package. A refusal is recorded with its reason, exactly like a catalogue
+# package that cannot be resolved, so the screen says why.
+if [ -f /opt/vigil/vendor/manifest.json ]; then
+    echo "VIGIL: vendored tools"
+    mkdir -p /var/tmp/vigil-vendor
+    python3 - "$@" <<'VENDORPY'
+import json, subprocess, sys, os, hashlib
+sys.path.insert(0, "/usr/lib/vigil/vigil")
+from vigil import toolgate
+manifest = json.load(open("/opt/vigil/vendor/manifest.json"))
+record = toolgate.load("/usr/lib/vigil/vigil/data/tool-install.json")
+base = manifest.get("base_url", "")
+for entry in manifest.get("packages", []):
+    name, path, want = entry["package"], entry["path"], entry["sha256"]
+    dest = os.path.join("/var/tmp/vigil-vendor", os.path.basename(path))
+    rc = subprocess.call(["curl", "-fsSL", "-o", dest, base + "/" + path])
+    if rc != 0 or not os.path.exists(dest):
+        record[name] = {"state": "refused", "reason": "could not fetch the pinned .deb"}
+        print("VIGIL: vendored %s: fetch failed" % name)
+        continue
+    got = hashlib.sha256(open(dest, "rb").read()).hexdigest()
+    if got != want:
+        record[name] = {"state": "refused",
+                        "reason": "sha256 mismatch: manifest %s, got %s" % (want[:12], got[:12])}
+        print("VIGIL: vendored %s: hash mismatch, refused" % name)
+        continue
+    rc, text = toolgate.simulate_deb(dest)
+    state, why = toolgate.verdict(name, text, rc)
+    if state != "allowed":
+        record[name] = {"state": "refused", "reason": why}
+        print("VIGIL: vendored %s: refused, %s" % (name, why))
+        continue
+    rc = subprocess.call(["apt-get", "install", "-y", "--no-install-recommends", dest])
+    if rc == 0:
+        record[name] = {"state": "allowed", "reason": "vendored from the pinned .deb"}
+        print("VIGIL: vendored %s: installed" % name)
+    else:
+        record[name] = {"state": "refused", "reason": "the install failed after the simulation allowed it"}
+        print("VIGIL: vendored %s: install failed" % name)
+json.dump(record, open("/usr/lib/vigil/vigil/data/tool-install.json", "w"), indent=1, sort_keys=True)
+VENDORPY
 else
-    FAILED="$FAILED  - the launch check could not run: launchcheck.py or the catalogue is missing\n"
+    echo "VIGIL: no vendored tools in this build"
 fi
 
 # ------------------------------------------------------------ install gate
@@ -654,6 +687,24 @@ if [ -f /usr/lib/vigil/vigil/toolgate.py ] && [ -f /usr/lib/vigil/vigil/data/too
     head -1 /tmp/vigil-toolgate.log || true
 else
     echo "VIGIL: install gate skipped, toolgate.py or the catalogue is missing"
+fi
+
+# ------------------------------------------------------- launch each tool once
+# A tool is READY in the launcher only if this ran it and it answered. One line
+# per catalogue command goes into the image; a command that will not start is
+# recorded as failed and listed below, not quietly shown as installed.
+if [ -f /usr/lib/vigil/vigil/launchcheck.py ] && [ -f /usr/lib/vigil/vigil/data/tools.json ]; then
+    echo "VIGIL: launching every catalogue tool once"
+    if ! python3 /usr/lib/vigil/vigil/launchcheck.py \
+            --record /usr/share/vigil/launch-check.jsonl \
+            --catalogue /usr/lib/vigil/vigil/data/tools.json \
+            --probes /usr/lib/vigil/vigil/data/launch-probes.json > /tmp/vigil-launchcheck.log 2>&1; then
+        grep 'FAILED' /tmp/vigil-launchcheck.log | sed 's/^/    /' || true
+        FAILED="$FAILED  - a tool that is in the image did not start; see /tmp/vigil-launchcheck.log in the build log\n"
+    fi
+    head -1 /tmp/vigil-launchcheck.log || true
+else
+    FAILED="$FAILED  - the launch check could not run: launchcheck.py or the catalogue is missing\n"
 fi
 
 # --------------------------------------------------------- datacenter firmware

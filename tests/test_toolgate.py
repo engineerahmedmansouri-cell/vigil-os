@@ -96,6 +96,17 @@ class Record(unittest.TestCase):
         with open(out, encoding="utf-8") as fh:
             self.assertEqual(json.load(fh)["bad"]["state"], "refused")
 
+    def test_a_catalogue_pass_keeps_the_vendored_verdicts(self):
+        out = os.path.join(tempfile.mkdtemp(), "tool-install.json")
+        seed = {"amap": {"state": "allowed", "reason": "vendored from the pinned .deb"}}
+        rec = toolgate.gate(["dnsrecon"], out_path=out, seed=seed,
+                            simulate_fn=lambda p: (0, CLEAN))
+        self.assertIn("amap", rec)
+        self.assertEqual(rec["amap"]["reason"], "vendored from the pinned .deb")
+        self.assertEqual(rec["dnsrecon"]["state"], "allowed")
+        with open(out, encoding="utf-8") as fh:
+            self.assertIn("amap", json.load(fh))
+
     def test_the_reason_reaches_the_screen_helper(self):
         rec = {"metasploit-framework": {"state": "refused",
                                         "reason": "Unable to locate package"}}

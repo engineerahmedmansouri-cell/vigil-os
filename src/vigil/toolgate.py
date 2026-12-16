@@ -90,6 +90,25 @@ def verdict(package, text, rc):
         ", ".join(sorted({o for _, _, o in installs + upgrades}))[:120])
 
 
+def simulate_deb(path, root="/"):
+    """Simulate installing a local .deb, resolving its dependencies.
+
+    `apt-get install -s ./file.deb` is the same question as for a named package:
+    what would this do to the machine? For a vendored tool it is the only honest
+    question, because the answer depends on the dependencies this image actually
+    has rather than on the ones the .deb was built against.
+    """
+    env = dict(os.environ, LC_ALL="C", DEBIAN_FRONTEND="noninteractive")
+    cmd = ["apt-get", "install", "-s", "--no-install-recommends", os.path.abspath(path)]
+    if root != "/":
+        cmd = ["chroot", root] + cmd
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, timeout=180, env=env)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 1, "E: could not run apt-get: %s" % exc
+    return done.returncode, (done.stdout or "") + (done.stderr or "")
+
+
 def simulate(package, root="/"):
     """Run the simulation for one package. Returns (rc, output)."""
     env = dict(os.environ, LC_ALL="C", DEBIAN_FRONTEND="noninteractive")
@@ -103,10 +122,14 @@ def simulate(package, root="/"):
     return done.returncode, (done.stdout or "") + (done.stderr or "")
 
 
-def gate(packages, out_path=None, simulate_fn=None):
-    """Simulate each package and write the record. Returns the record dict."""
+def gate(packages, out_path=None, simulate_fn=None, seed=None):
+    """Simulate each package and write the record. Returns the record dict.
+
+    `seed` is an existing record to keep: the build writes vendored-tool verdicts
+    first, and the catalogue pass must add to them rather than replace them.
+    """
     simulate_fn = simulate_fn or simulate
-    record = {}
+    record = dict(seed or {})
     for pkg in packages:
         rc, text = simulate_fn(pkg)
         state, reason = verdict(pkg, text, rc)
@@ -156,7 +179,7 @@ def main(argv=None):
     if only_missing:
         import shutil
         pkgs = [p for p in pkgs if not shutil.which(t_cmd(tools, p))]
-    record = gate(pkgs, out_path=out)
+    record = gate(pkgs, out_path=out, seed=load(out))
     allowed = [p for p, r in record.items() if r["state"] == "allowed"]
     refused = [(p, r["reason"]) for p, r in record.items() if r["state"] == "refused"]
     print("toolgate: %d allowed, %d refused of %d packages"

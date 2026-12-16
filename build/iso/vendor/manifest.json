@@ -1,0 +1,54 @@
+{
+ "note": "Vendored tool packages, pinned by sha256. The build downloads each one, checks the hash, simulates the install against trixie alone, and refuses anything that would move a base package. A foreign repository is never added: these are bytes we take, verify and install ourselves.",
+ "base_url": "https://http.kali.org/kali",
+ "packages": [
+  {
+   "package": "amap",
+   "version": "5.4-4kali6",
+   "arch": "amd64",
+   "path": "pool/main/a/amap/amap_5.4-4kali6_amd64.deb",
+   "sha256": "da8f62601bad0dcd7925190c3b9970aaac7a085c5238ca8f6252ad79b1c2aa0a",
+   "size": 71440
+  },
+  {
+   "package": "pipal",
+   "version": "3.4.0-0kali1",
+   "arch": "all",
+   "path": "pool/main/p/pipal/pipal_3.4.0-0kali1_all.deb",
+   "sha256": "ae9cc62b3b3f8d8c738cc74b490e861db07041f6a3ba0a6864fd6c17bb8e611d",
+   "size": 47824
+  },
+  {
+   "package": "responder",
+   "version": "3.2.2.0-0kali2",
+   "arch": "all",
+   "path": "pool/main/r/responder/responder_3.2.2.0-0kali2_all.deb",
+   "sha256": "e2b2c908d6c947e02a23a45d06d48ff2aae5d8fda0f1d6dde96fa6559665f84b",
+   "size": 610836
+  },
+  {
+   "package": "feroxbuster",
+   "version": "2.14.0-0kali1",
+   "arch": "amd64",
+   "path": "pool/main/f/feroxbuster/feroxbuster_2.14.0-0kali1_amd64.deb",
+   "sha256": "8b3db6471cfe3dd26f74879afe64789810e6556c472d9ae447f5cd2c18a10f58",
+   "size": 3304888
+  },
+  {
+   "package": "subfinder",
+   "version": "2.17.0-0kali1",
+   "arch": "amd64",
+   "path": "pool/main/s/subfinder/subfinder_2.17.0-0kali1_amd64.deb",
+   "sha256": "97ef69ab93eb3c99d1b2d6bcd63d0f7cd16f935b099e4978a2be152948f5d080",
+   "size": 7618248
+  },
+  {
+   "package": "nuclei",
+   "version": "3.11.1-0kali1",
+   "arch": "amd64",
+   "path": "pool/main/n/nuclei/nuclei_3.11.1-0kali1_amd64.deb",
+   "sha256": "c2fb22cfd59fab16c0c97f253053ff1a98cd32346dff7cf0247280abcf0dcb0e",
+   "size": 31430232
+  }
+ ]
+}
