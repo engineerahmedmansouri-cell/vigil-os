@@ -44,6 +44,12 @@ python3-cairo
 # actually has, instead of trusting the names the image was built with.
 x11-xserver-utils
 
+# --- memory --------------------------------------------------------------
+# compressed swap, and exactly one OOM guard. earlyoom is deliberately absent:
+# two killers racing produce kills nobody can explain (see the drop-in note).
+systemd-zram-generator
+systemd-oomd
+
 # --- display ------------------------------------------------------------
 xorg
 xserver-xorg-video-intel

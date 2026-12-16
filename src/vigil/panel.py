@@ -17,6 +17,7 @@ from . import checks as chk  # noqa: E402
 from . import summary  # noqa: E402
 from . import ui  # noqa: E402
 from .launcher import CSS as LAUNCHER_CSS, Launcher  # noqa: E402
+from . import contain  # noqa: E402
 
 CSS = b"""
 * { outline: none; font-family: "Inter", "Ubuntu", sans-serif; }
@@ -45,6 +46,9 @@ button.ghost { background-image: none; background-color: #161B24; color: #C9D1DB
 .state { font-family: "JetBrains Mono", monospace; font-size: 10px; letter-spacing: 1.2px; }
 .t { font-family: "JetBrains Mono", monospace; font-size: 10px; color: #5A626F; }
 .foot { padding: 12px 22px; font-size: 11px; color: #6E7683; border-top: 1px solid #2A3240; }
+.killnotice { background-color: #1A1206; border: 1px solid #6B3A0A; border-radius: 10px;
+              padding: 10px 14px; margin: 0 20px 14px 20px; }
+.killtext { font-size: 12px; color: #FFB877; }
 """
 
 COLOURS = {"ok": "#3DDC84", "warn": "#FFC53D", "fail": "#FF5C5C", "unknown": "#6E7683"}
@@ -93,6 +97,7 @@ class Panel(Gtk.Window):
         root.pack_start(body, True, True, 0)
 
         body.pack_start(self._summary(), False, False, 0)
+        body.pack_start(self._kill_notice(), False, False, 0)
 
         listcard = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         listcard.get_style_context().add_class("card")
@@ -100,6 +105,23 @@ class Panel(Gtk.Window):
         self.rows_box = listcard
 
         root.pack_start(self._footer(), False, False, 0)
+
+    def _kill_notice(self):
+        """The newest tool VIGIL stopped, in words. Hidden when there is none:
+        an empty box would be a label with nothing behind it."""
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        text = contain.describe(contain.last_kill())
+        if not text:
+            box.set_no_show_all(True)
+            box.hide()
+            return box
+        box.get_style_context().add_class("killnotice")
+        lbl = Gtk.Label(label="Stopped: " + text)
+        lbl.set_xalign(0)
+        lbl.set_line_wrap(True)
+        lbl.get_style_context().add_class("killtext")
+        box.pack_start(lbl, True, True, 0)
+        return box
 
     def _header(self):
         h = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)

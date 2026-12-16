@@ -103,11 +103,20 @@ jobs:
             [ -f "$1.png" ] && [ "$(stat -c %s "$1.png" 2>/dev/null || echo 0)" -gt 4000 ]
           }
 
-          # The image boots itself after 10 seconds; these ENTERs cover the case
-          # where it does not, and prove the keyboard path works.
-          sleep 25
+          # The hog test runs on every boot test. TAB at the menu opens the
+          # entry for editing, the parameter is typed into it, ENTER boots it.
+          # The menu's own timeout is 10 seconds, so this has to happen early.
+          sleep 6
+          mon 'sendkey tab'
+          sleep 2
+          for k in space v i g i l dot h o g t e s t equal 1; do
+            mon "sendkey $k"
+            sleep 1
+          done
+          sleep 1
           mon 'sendkey ret'
-          sleep 10
+          sleep 8
+          # in case the edit did not take and the menu is still waiting
           mon 'sendkey ret'
 
           # Phase 1: wait for the graphical target.
@@ -176,6 +185,27 @@ jobs:
           kill $QPID 2>/dev/null || true
           sleep 3
           kill -9 $QPID 2>/dev/null || true
+
+      - name: Hog test verdict
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="${RUNNER_TEMP:-/tmp}/boot-test"
+          cd "$WORK"
+          echo "--- kernel command line seen by the guest:"
+          grep -m1 'Command line:' serial.log || true
+          echo "--- hog test:"
+          sed -n '/=== hogtest/,/=== end hogtest/p' serial.log || true
+          if ! grep -q 'vigil.hogtest=1' serial.log; then
+            echo "::error::the kernel never received vigil.hogtest=1 — the menu edit did not take, so the hog test did not run"
+            exit 1
+          fi
+          if grep -q 'HOGTEST PASS' serial.log; then
+            echo "hog test passed"
+          else
+            echo "::error::the hog test did not pass; see the block above"
+            exit 1
+          fi
 
       - name: Say what was found
         if: always()

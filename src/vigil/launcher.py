@@ -47,8 +47,10 @@ TERMINALS = [
     ("xterm", ["-e", "{runner}", "{cmd}"]),
 ]
 
-RUNNER = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                      "..", "bin", "vigil-run"))
+# One launch path for every tool: the guard, which puts the tool in a systemd
+# user scope with a memory ceiling and records what it stopped. There is no
+# second path on purpose.
+RUNNER = "/usr/local/bin/vigil-guard"
 
 CSS = b"""
 popover, popover.background, .launcher { background-color: #0C0F14; background-image: none; }
@@ -418,7 +420,7 @@ class Launcher(Gtk.Popover):
         if not term:
             self._note("no terminal found to run %s in" % cmd)
             return
-        runner = RUNNER if os.path.exists(RUNNER) else "vigil-run"
+        runner = RUNNER if os.path.exists(RUNNER) else "vigil-guard"
         argv = [term] + [a.format(cmd=cmd, runner=runner) for a in template]
         try:
             subprocess.Popen(argv, close_fds=True)

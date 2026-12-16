@@ -466,11 +466,34 @@ cp /opt/vigil/desktop/usr/local/bin/vigil-session \
    /opt/vigil/desktop/usr/local/bin/vigil-probe \
    /opt/vigil/desktop/usr/local/bin/vigil-probe-session \
    /opt/vigil/desktop/usr/local/bin/vigil-panel-settings \
+   /opt/vigil/desktop/usr/local/bin/vigil-guard \
+   /opt/vigil/desktop/usr/local/bin/vigil-hog \
+   /opt/vigil/desktop/usr/local/bin/vigil-hogtest \
    /usr/local/bin/
 chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/local/bin/vigil-meter \
            /usr/local/bin/vigil-firstrun-run /usr/local/bin/vigil-session-diag \
            /usr/local/bin/vigil-probe /usr/local/bin/vigil-probe-session \
-           /usr/local/bin/vigil-panel-settings
+           /usr/local/bin/vigil-panel-settings /usr/local/bin/vigil-guard \
+           /usr/local/bin/vigil-hog /usr/local/bin/vigil-hogtest
+# --- memory: zram, one guard, one launch path -----------------------------
+# compressed swap first, so a 2 GB machine degrades before anything dies
+cp /opt/vigil/desktop/etc/systemd/zram-generator.conf /etc/systemd/zram-generator.conf
+# exactly one OOM guard, acting on cgroups so a kill names a tool
+mkdir -p /etc/systemd/system/user.slice.d
+cp /opt/vigil/desktop/etc/systemd/system/user.slice.d/50-vigil-oomd.conf \
+   /etc/systemd/system/user.slice.d/
+systemctl enable systemd-oomd.service >/dev/null 2>&1 \
+    || echo "VIGIL: could not enable systemd-oomd.service"
+# the packaged runner becomes a shim, so no caller can start a tool outside the
+# guard: one path, enforced, not merely preferred
+cat > /usr/bin/vigil-run <<'SHIM'
+#!/bin/sh
+# Every tool launch goes through the guard (a systemd user scope with a memory
+# ceiling). Kept as a shim so older callers cannot bypass it.
+exec /usr/local/bin/vigil-guard "$@"
+SHIM
+chmod 0755 /usr/bin/vigil-run
+
 # the probe runs as a system service so that its absence is meaningful: if the
 # probe prints and the session's own autostart diagnostics do not, the fault is
 # in autostart, not in the scripts
@@ -532,6 +555,25 @@ ISO=$(find "$WORKDIR" -maxdepth 1 -name '*.iso' -printf '%f\n' | head -1)
 mkdir -p "$IMAGES"
 mv "$WORKDIR/$ISO" "$IMAGES/"
 say "image: $IMAGES/$ISO"
+
+# ------------------------------------------------------- package list
+# The image's own dpkg database, not the inputs that were meant to produce it.
+# Anything that audits this image (vulnerability scanning, licence review, "what
+# is actually on the stick") should read this file rather than reconstruct a
+# list from package-lists and guesses: the two have already disagreed once.
+say "writing the image's package list"
+PKGLIST="$IMAGES/${ISO%.iso}-packages.txt"
+if [ -d "$WORKDIR/chroot/var/lib/dpkg" ]; then
+    dpkg-query --admindir="$WORKDIR/chroot/var/lib/dpkg" \
+        -W -f='${Package}\t${Version}\t${Status}\n' 2>/dev/null \
+        | awk -F'\t' '$3 ~ / installed$/ { printf "%s\t%s\n", $1, $2 }' \
+        | sort > "$PKGLIST" || true
+fi
+if [ -s "$PKGLIST" ]; then
+    say "package list: $(wc -l < "$PKGLIST") packages -> $PKGLIST"
+else
+    say "package list: could not be read from the chroot; nothing written"
+fi
 
 # ------------------------------------------------------------- self-check
 # A hook that silently misses ships Debian's menu on an image called VIGIL OS,

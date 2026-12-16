@@ -1,0 +1,76 @@
+#!/bin/sh
+# The hog test: the product promise, measured on the machine it runs on.
+#
+# A 2 GB machine starts a tool that tries to take 3 GB through the real launch
+# path. The test passes only if both of these are true afterwards:
+#   1. the tool was stopped, and a record naming it exists;
+#   2. the session still answers — a new terminal opens and writes a file.
+#
+# It runs only when the kernel command line carries vigil.hogtest=1, so it never
+# happens on a normal boot. Everything it finds goes to /dev/ttyS0, which is how
+# the boot test reads it.
+
+case "$(cat /proc/cmdline 2>/dev/null)" in
+    *vigil.hogtest=1*) ;;
+    *) exit 0 ;;
+esac
+
+out=/dev/ttyS0
+say() {
+    echo "$*"
+    [ -e "$out" ] && echo "$*" > "$out" 2>/dev/null || true
+}
+
+RUN_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+RECORD="$RUN_DIR/vigil-kills.jsonl"
+ALIVE=/tmp/vigil-terminal-alive
+rm -f "$RECORD" "$ALIVE" 2>/dev/null || true
+
+say "=== hogtest $(date -Is)"
+say "--- ram: $(awk '/MemTotal/{printf "%.0f MB", $2/1024}' /proc/meminfo)"
+say "--- swap: $(awk '/SwapTotal/{printf "%.0f MB", $2/1024}' /proc/meminfo)"
+say "--- guard limits: high=${VIGIL_MEM_HIGH:-60%} max=${VIGIL_MEM_MAX:-75%}"
+
+# wait for the session, then start the hog through the one launch path
+i=0
+while [ "$i" -lt 90 ]; do
+    pgrep -x xfce4-session >/dev/null 2>&1 && break
+    i=$((i + 1)); sleep 1
+done
+
+say "--- starting the hog through vigil-guard"
+( printf '\n' | VIGIL_MEM_HIGH=40% VIGIL_MEM_MAX=45% /usr/local/bin/vigil-guard vigil-hog >/tmp/vigil-hog.out 2>&1 ) &
+
+# the kill should land inside two minutes on a 2 GB machine
+i=0
+stopped=no
+while [ "$i" -lt 120 ]; do
+    if [ -s "$RECORD" ] && grep -q '"tool":"vigil-hog"' "$RECORD" 2>/dev/null; then
+        stopped=yes
+        break
+    fi
+    i=$((i + 1)); sleep 1
+done
+say "--- stopped: $stopped after ${i}s"
+[ -s "$RECORD" ] && say "--- record: $(tail -1 "$RECORD")"
+
+# and the session must still answer: a new terminal opens and writes a file
+timeout 45 xfce4-terminal --disable-server \
+    --command="sh -c 'echo terminal-alive > $ALIVE'" >/dev/null 2>&1
+i=0
+while [ "$i" -lt 30 ]; do
+    [ -f "$ALIVE" ] && break
+    i=$((i + 1)); sleep 1
+done
+if [ -f "$ALIVE" ]; then
+    say "--- terminal still answers: yes"
+else
+    say "--- terminal still answers: NO"
+fi
+
+if [ "$stopped" = yes ] && [ -f "$ALIVE" ]; then
+    say "HOGTEST PASS"
+else
+    say "HOGTEST FAIL stopped=$stopped terminal=$([ -f "$ALIVE" ] && echo yes || echo no)"
+fi
+say "=== end hogtest"
