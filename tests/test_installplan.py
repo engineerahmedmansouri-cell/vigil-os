@@ -1,0 +1,64 @@
+"""The installer's plan refuses before it writes.
+
+The first run of the installer proof found the opposite: on a 600 MB disk the
+installer partitioned it, made two filesystems, and only stopped at debootstrap.
+The disk was gone by the time anything asked whether it was big enough.
+"""
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
+
+from vigil import installplan  # noqa: E402
+
+
+def image(dirname, name, gb):
+    path = os.path.join(dirname, name)
+    with open(path, "wb") as fh:
+        fh.truncate(int(gb * 1000 ** 3))
+    return path
+
+
+class MainPathRefusesBeforeWriting(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+
+    def test_a_disk_too_small_is_refused_and_names_both_numbers(self):
+        path = image(self.dir, "small.img", 0.6)
+        result = installplan.plan("main", path)
+        self.assertFalse(result["ok"])
+        self.assertIn("600 MB", result["why"])
+        self.assertIn("12 GB", result["why"])
+        self.assertIn("nothing has been written", result["why"])
+
+    def test_a_big_enough_disk_is_planned(self):
+        path = image(self.dir, "big.img", 20)
+        result = installplan.plan("main", path)
+        self.assertTrue(result["ok"])
+        self.assertEqual(6, len(result["steps"]))
+
+    def test_a_size_that_cannot_be_read_is_not_guessed_at(self):
+        result = installplan.plan("main", os.path.join(self.dir, "missing.img"))
+        self.assertFalse(result["ok"])
+        self.assertIn("could not be read", result["why"])
+
+    def test_a_mounted_partition_refuses_the_whole_disk(self):
+        # /proc/mounts is read, not mocked: the case uses whatever is mounted
+        # on the machine running the tests, if anything is.
+        try:
+            with open("/proc/mounts") as fh:
+                sources = [line.split()[0] for line in fh if line.startswith("/dev/")]
+        except OSError:
+            self.skipTest("no /proc/mounts")
+        if not sources:
+            self.skipTest("nothing from /dev is mounted here")
+        disk = "/dev/" + installplan._parent_disk(os.path.basename(sources[0]))
+        why = installplan.target_in_use(disk)
+        self.assertIn("is in use", why)
+        self.assertIn("Nothing is written", why)
+
+
+if __name__ == "__main__":
+    unittest.main()

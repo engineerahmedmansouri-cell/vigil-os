@@ -44,7 +44,16 @@ def main(argv=None):
         print("driver: %s" % why)
         return 1
 
-    steps = installplan.main_plan(args.disk, size_gb=args.size_gb, tree_root=args.tree)
+    # plan() is the door the window uses, and it is where a disk too small to
+    # hold the system, or a disk the running machine is using, is refused. The
+    # driver goes through the same door: a proof that calls main_plan directly
+    # would be proving a path no person can reach.
+    result = installplan.plan("main", args.disk, size_gb=args.size_gb,
+                             tree_root=args.tree)
+    if not result.get("ok"):
+        print("driver: REFUSED, nothing was run: %s" % result.get("why"))
+        return 1
+    steps = result["steps"]
     print("driver: %d steps, %d commands"
           % (len(steps), sum(len(s.get("cmds") or []) for s in steps)))
     for s in steps:

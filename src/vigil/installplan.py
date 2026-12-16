@@ -27,6 +27,7 @@ ignored. https://manpages.debian.org/unstable/live-boot-doc/persistence.conf.5.e
 
 import os
 import shlex
+import stat
 
 EFI_PART = "ef00"      # EFI system partition
 LINUX_PART = "8300"    # Linux filesystem
@@ -97,6 +98,89 @@ def read_packages(tree_root):
             seen.add(n)
             out.append(n)
     return out
+
+
+# The floor for the main path, and why it is this number: the EFI partition is
+# 512 MB, a trixie base is about 1.5 GB, and the packages this image installs
+# (a desktop, a compiler toolchain, ghidra, burpsuite, zaproxy, jadx) are a
+# further several GB before any work is done. The live image is 3.5 GB
+# compressed; the installed tree is bigger. 12 GB is the smallest disk that
+# leaves room to breathe, so a smaller one is refused before it is touched
+# rather than after its partition table is already gone.
+MIN_MAIN_GB = 12
+
+
+def human_size(n):
+    """Bytes as a person reads them, without pretending to more precision."""
+    if n >= 1000 ** 3:
+        return "%.1f GB" % (n / 1000.0 ** 3)
+    if n >= 1000 ** 2:
+        return "%d MB" % round(n / 1000.0 ** 2)
+    return "%d bytes" % n
+
+
+def disk_size_bytes(target):
+    """The measured size of a disk or image, or None if it cannot be read.
+
+    Measured, not assumed: the kernel's own sector count for a block device,
+    the file's length for an image. A size that cannot be read is not a size
+    to guess at, because the guess decides whether someone's disk is written.
+    """
+    if not target:
+        return None
+    real = os.path.realpath(target)
+    name = os.path.basename(real)
+    try:
+        with open("/sys/class/block/%s/size" % name) as fh:
+            sectors = int(fh.read().strip())
+        if sectors:
+            return sectors * 512
+    except (OSError, ValueError):
+        pass
+    try:
+        st = os.stat(real)
+        if stat.S_ISREG(st.st_mode):
+            return st.st_size
+    except OSError:
+        pass
+    return None
+
+
+def _parent_disk(name):
+    """The whole disk a partition belongs to, read from the kernel."""
+    if os.path.exists("/sys/class/block/%s/partition" % name):
+        real = os.path.realpath("/sys/class/block/%s" % name)
+        return os.path.basename(os.path.dirname(real))
+    return name
+
+
+def target_in_use(disk):
+    """A sentence if any part of this disk is mounted, otherwise ''.
+
+    An installer that repartitions a disk with a mounted partition on it is
+    writing over a filesystem the running system is using. The kernel's own
+    mount table is the only source that knows, so it is what is read here.
+    """
+    if not disk:
+        return ""
+    want = os.path.basename(os.path.realpath(disk))
+    try:
+        with open("/proc/mounts") as fh:
+            lines = fh.readlines()
+    except OSError:
+        return ""
+    for line in lines:
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        source, mountpoint = parts[0], parts[1]
+        if not source.startswith("/dev/"):
+            continue
+        if _parent_disk(os.path.basename(source)) != want:
+            continue
+        return ("%s is in use: %s is mounted at %s. Nothing is written to a disk "
+                "the system is using." % (disk, source, mountpoint))
+    return ""
 
 
 def _size_gb(size_gb):
@@ -213,6 +297,20 @@ def plan(path, target, **kw):
     if path == "main":
         if not target:
             return {"ok": False, "why": "no disk chosen"}
+        busy = target_in_use(target)
+        if busy:
+            return {"ok": False, "why": busy}
+        size = disk_size_bytes(target)
+        if size is None:
+            return {"ok": False,
+                    "why": "the size of %s could not be read, so it is not touched"
+                           % target}
+        if size < MIN_MAIN_GB * 1000 ** 3:
+            return {"ok": False,
+                    "why": "%s is %s. VIGIL needs at least %d GB for the system "
+                           "it installs, so nothing has been written to it. Use a "
+                           "larger disk, or the virtual machine path."
+                           % (target, human_size(size), MIN_MAIN_GB)}
         return {"ok": True, "steps": main_plan(target, tree_root=tree_root, **kw)}
     if path == "flash":
         if not target:

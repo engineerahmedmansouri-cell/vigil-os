@@ -105,12 +105,27 @@ jobs:
             sudo losetup -fP "$img.img"
             LOOP=$(losetup -j "$img.img" | cut -d: -f1)
             echo "== case $img on $LOOP"
+            # the busy case is a disk the running system is using: one of its
+            # partitions is mounted, read-only and with the journal not
+            # replayed, so the image's bytes stay comparable afterwards
+            BUSY=""
+            if [ "$img" = "busy" ]; then
+              sudo mkdir -p /mnt/vigil-busy
+              if sudo mount -o ro,noload "${LOOP}p1" /mnt/vigil-busy; then
+                BUSY=/mnt/vigil-busy
+                echo "harness: ${LOOP}p1 mounted at $BUSY, so the disk is in use"
+              else
+                echo "::error::$img: could not mount the disk, so this case proves nothing"
+                fail=1
+              fi
+            fi
             set +e
             sudo python3 "$GITHUB_WORKSPACE/build/iso/install-drive.py" \
                  --disk "$LOOP" --tree "$GITHUB_WORKSPACE" \
                  --confirm "$(basename "$LOOP")" --log "$W/$img-installer.log"
             rc=$?
             set -e
+            if [ -n "$BUSY" ]; then sudo umount "$BUSY" || true; fi
             sudo losetup -d "$LOOP" || true
             sudo bash "$H" snap "$img.img" "$img-after"
             echo "installer exit: $rc"
@@ -118,11 +133,18 @@ jobs:
               echo "::error::$img: the installer reported success on a disk it should have refused"
               fail=1
             fi
+            untouched=1
             if ! sudo bash "$H" diff "$img-before" "$img-after"; then
               echo "::error::$img: the disk changed even though the install did not succeed"
+              untouched=0
               fail=1
             fi
-            echo "== $img: disk untouched, installer refused"
+            # this line is the finding, so it is only printed when it is true:
+            # build 49's harness printed "disk untouched" directly under the
+            # error that said the disk had changed
+            if [ "$untouched" -eq 1 ] && [ "$rc" -ne 0 ]; then
+              echo "== $img: refused, and the disk is byte-identical"
+            fi
           done
           exit "$fail"
 
