@@ -8,17 +8,17 @@
 * {
     outline: none;
     font-family: "Inter", "Ubuntu", sans-serif;
-    color: #F2F4F8;
+    color: #FCFFFF;
 }
 
 window, .root {
-    background-color: #080A0E;
+    background-color: #0A1E34;
 }
 
 /* Security panel */
 .root .header {
-    background-color: #0C0F14;
-    border-bottom: 1px solid #2A3240;
+    background-color: #0B1F37;
+    border-bottom: 1px solid rgba(255,255,255,0.14);
     padding: 14px 22px;
 }
 
@@ -27,7 +27,7 @@ window, .root {
     font-weight: 900;
     font-size: 19px;
     letter-spacing: 1.6px;
-    color: #F2F4F8;
+    color: #FCFFFF;
 }
 
 .brand-os {
@@ -50,9 +50,9 @@ window, .root {
 }
 
 .root .card {
-    background-color: #12161E;
-    border: 1px solid #2A3240;
-    border-radius: 12px;
+    background-color: #0B1F37;
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 20px;
 }
 
 .summary {
@@ -81,7 +81,7 @@ button.primary, button.go {
     background-color: #FF6A00;
     color: #140A02;
     border: none;
-    border-radius: 8px;
+    border-radius: 999px;
     padding: 8px 16px;
     font-weight: 700;
     font-size: 12px;
@@ -95,8 +95,8 @@ button.ghost {
     background-image: none;
     background-color: #161B24;
     color: #C9D1DB;
-    border: 1px solid #2A3240;
-    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 999px;
     padding: 8px 14px;
     font-size: 12px;
 }
@@ -143,7 +143,7 @@ button.ghost {
 
 .root .foot {
     padding: 12px 22px;
-    border-top: 1px solid #2A3240;
+    border-top: 1px solid rgba(255,255,255,0.14);
 }
 
 .markbtn {
@@ -155,17 +155,17 @@ button.ghost {
 
 .markbtn:hover {
     background-color: #14181F;
-    border-radius: 8px;
+    border-radius: 999px;
 }
 
 /* Launcher popover */
 popover, popover.background, .launcher {
-    background-color: #0C0F14;
+    background-color: #0B1F37;
     background-image: none;
 }
 
 popover, popover.background {
-    border: 1px solid #2A3240;
+    border: 1px solid rgba(255,255,255,0.14);
     border-radius: 10px;
 }
 
@@ -201,9 +201,9 @@ popover, popover.background {
 
 .launcher entry {
     background-image: none;
-    background-color: #12161E;
-    border: 1px solid #2A3240;
-    border-radius: 8px;
+    background-color: #0B1F37;
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 999px;
     color: #EDF1F6;
     padding: 7px 10px;
     font-size: 12px;
@@ -271,9 +271,9 @@ popover, popover.background {
 
 button.mode {
     background-image: none;
-    background-color: #12161E;
+    background-color: #0B1F37;
     color: #98A0AD;
-    border: 1px solid #2A3240;
+    border: 1px solid rgba(255,255,255,0.14);
     border-radius: 6px;
     padding: 3px 9px;
     font-family: "JetBrains Mono", monospace;
@@ -359,14 +359,14 @@ button.toolbtn:hover .cmd {
 
 .launch-foot {
     padding: 10px 18px;
-    border-top: 1px solid #2A3240;
+    border-top: 1px solid rgba(255,255,255,0.14);
     font-size: 10px;
     color: #6E7683;
 }
 
 /* First-run chooser */
 window.firstrun {
-    background-color: #0C0F14;
+    background-color: #0B1F37;
 }
 
 .kicker {
@@ -388,16 +388,16 @@ window.firstrun {
 }
 
 .preview {
-    border: 1px solid #2A3240;
+    border: 1px solid rgba(255,255,255,0.14);
     border-radius: 9px;
-    background-color: #12161E;
+    background-color: #0B1F37;
 }
 
 .firstrun .card {
     background-image: none;
     background-color: #10141B;
-    border: 1px solid #2A3240;
-    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 20px;
     padding: 12px;
     box-shadow: none;
 }

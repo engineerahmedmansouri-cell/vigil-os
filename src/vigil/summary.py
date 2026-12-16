@@ -7,8 +7,9 @@ ok. Green means every check measured and none of them found anything.
 
 OK_STATE, WARN, FAIL, UNKNOWN = "ok", "warn", "fail", "unknown"
 
-GREEN = "#3DDC84"
+GREEN = "#2EBE5F"
 AMBER = "#FFC53D"
+RED = "#E23A39"
 GREY = "#8B93A1"
 
 
@@ -26,7 +27,7 @@ def summarise(results):
     if total == 0:
         text, colour, clean = "NOTHING MEASURED", GREY, False
     elif bad:
-        text, colour, clean = "ACTION RECOMMENDED", AMBER, False
+        text, colour, clean = "ACTION RECOMMENDED", (RED if counts.get(FAIL) else AMBER), False
     elif unknown == total:
         text, colour, clean = "NOTHING MEASURED", GREY, False
     elif unknown:
