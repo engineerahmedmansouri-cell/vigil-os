@@ -51,8 +51,11 @@ xfce4-sensors-plugin
 firefox-esr
 
 # --- update review (docs/UPDATE-DISCIPLINE.md) --------------------------
+# apt-listbugs is deliberately NOT in the image yet: it aborts any apt run that
+# touches a package with a grave bug, which killed six image builds (dosfstools
+# #1121742 arrives with grub in the bootloader stage). Deferred, not dropped:
+# install it with `sudo apt install apt-listbugs` and read docs/UPDATE-DISCIPLINE.md.
 apt-listchanges
-apt-listbugs
 
 # --- VIGIL --------------------------------------------------------------
 python3-gi
