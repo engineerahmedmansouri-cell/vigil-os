@@ -448,6 +448,7 @@ cp /opt/vigil/desktop/usr/local/bin/vigil-session \
    /opt/vigil/desktop/usr/local/bin/vigil-meter \
    /opt/vigil/desktop/usr/local/bin/vigil-firstrun-run \
    /opt/vigil/desktop/usr/local/bin/vigil-session-diag \
+   /opt/vigil/desktop/usr/local/bin/vigil-probe \
    /usr/local/bin/
 chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/local/bin/vigil-meter \
            /usr/local/bin/vigil-firstrun-run /usr/local/bin/vigil-session-diag \
