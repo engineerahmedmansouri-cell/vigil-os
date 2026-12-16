@@ -151,10 +151,17 @@ run() {
   fi
 }
 echo "VIGIL: installing first-party packages"
+# apt-listbugs reads apt's proxy setting and treats an empty one as fatal, so the
+# chroot gets an explicit DIRECT setting before any apt call in this hook.
+printf 'Acquire::http::Proxy "DIRECT";\nAcquire::https::Proxy "DIRECT";\n' \
+    > /etc/apt/apt.conf.d/99vigil-direct
+export APT_LISTBUGS_FRONTEND=none
+
+# the panel needs a session to draw in; the launcher needs a terminal.
+# Dependencies first, so our own packages configure on the first pass.
+run apt-get install -y --no-install-recommends python3 python3-gi gir1.2-gtk-3.0 xfce4-terminal
 run dpkg -i /opt/vigil/vigil-*.deb
-apt-get -f install -y
-# the panel needs a session to draw in; the launcher needs a terminal
-run apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 xfce4-terminal
+run apt-get -f install -y
 # desktop defaults (configs/desktop): theme, panel readout, update review
 run apt-get install -y --no-install-recommends greybird-gtk-theme xfce4-systemload-plugin \
     lm-sensors xfce4-sensors-plugin apt-listchanges apt-listbugs
