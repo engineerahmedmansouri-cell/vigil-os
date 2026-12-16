@@ -164,6 +164,8 @@ cp /opt/vigil/desktop/xdg/xfce4/xfconf/xfce-perchannel-xml/*.xml /etc/xdg/xfce4/
 cp /opt/vigil/desktop/usr/share/backgrounds/vigil/*.png /usr/share/backgrounds/vigil/
 mkdir -p /usr/share/themes
 cp -r /opt/vigil/desktop/usr/share/themes/Vigil /usr/share/themes/
+cp -r /opt/vigil/desktop/usr/share/themes/Kali-Dark /usr/share/themes/ 2>/dev/null || true
+cp -r /opt/vigil/desktop/usr/share/themes/Kali-Orange-Dark /usr/share/themes/ 2>/dev/null || true
 # the dark GTK theme is what removes the light frame; without it GTK falls back to light Adwaita
 cp -r /opt/vigil/desktop/usr/share/themes/Vigil-Dark /usr/share/themes/
 # first-run chooser: asks once, then the done marker keeps it quiet
