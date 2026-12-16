@@ -668,6 +668,12 @@ for entry in manifest.get("packages", []):
         print("VIGIL: vendored %s: refused, %s" % (name, why))
         continue
     rc = subprocess.call(["apt-get", "install", "-y", "--no-install-recommends", dest])
+    # the .deb has done its job: keeping 1.2 GB of them in the chroot is how a
+    # build runs out of disk while the ISO is still being written
+    try:
+        os.remove(dest)
+    except OSError:
+        pass
     if rc == 0:
         record[name] = {"state": "allowed", "reason": "vendored from the pinned .deb"}
         print("VIGIL: vendored %s: installed" % name)

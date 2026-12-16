@@ -1,5 +1,5 @@
 {
- "note": "Vendored tool packages, pinned by sha256. The build downloads each one, checks the hash, simulates the install against trixie alone, and refuses anything that would move a base package. A foreign repository is never added: these are bytes we take, verify and install ourselves.",
+ "note": "Vendored tool packages, pinned by sha256. The build downloads each one, checks the hash, simulates the install against trixie alone, and refuses anything that would move a base package. A foreign repository is never added: these are bytes we take, verify and install ourselves. The four reversing and web tools are large on purpose: ghidra, jadx, zaproxy and burpsuite are what the catalogue promises for those sections, and image size is a download cost, not a RAM cost.",
  "base_url": "https://http.kali.org/kali",
  "packages": [
   {
@@ -49,6 +49,38 @@
    "path": "pool/main/n/nuclei/nuclei_3.11.1-0kali1_amd64.deb",
    "sha256": "c2fb22cfd59fab16c0c97f253053ff1a98cd32346dff7cf0247280abcf0dcb0e",
    "size": 31430232
+  },
+  {
+   "package": "ghidra",
+   "version": "12.2+ds-0kali2",
+   "arch": "amd64",
+   "path": "pool/main/g/ghidra/ghidra_12.2+ds-0kali2_amd64.deb",
+   "sha256": "9c674c1a572ef397e60d262d970da32aed2e26b901315b881a5ddbb4412e2728",
+   "size": 511537692
+  },
+  {
+   "package": "jadx",
+   "version": "1.5.7-0kali1",
+   "arch": "all",
+   "path": "pool/main/j/jadx/jadx_1.5.7-0kali1_all.deb",
+   "sha256": "1660f266581e7bb753f7d77b98d685cb3ae12b9261f321cdf43c540249ff1ffa",
+   "size": 74206832
+  },
+  {
+   "package": "burpsuite",
+   "version": "2026.11.2-0kali1",
+   "arch": "amd64",
+   "path": "pool/main/b/burpsuite/burpsuite_2026.11.2-0kali1_amd64.deb",
+   "sha256": "a09d59b7fbebcffe35be6967a059812e6425d7e6a28bf0e21602111a0f49f7f3",
+   "size": 362622368
+  },
+  {
+   "package": "zaproxy",
+   "version": "2.17.1-0kali1",
+   "arch": "all",
+   "path": "pool/main/z/zaproxy/zaproxy_2.17.1-0kali1_all.deb",
+   "sha256": "a707182a1a7778e9a18f7b222ee2cdb96d6e2d478b4c1e4c2bd7a1985fd39dd9",
+   "size": 228216292
   }
  ]
 }
