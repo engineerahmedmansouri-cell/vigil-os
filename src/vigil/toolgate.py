@@ -120,7 +120,7 @@ def gate(packages, out_path=None, simulate_fn=None):
 
 def load(path=None):
     """The install record that ships in the image, or {}."""
-    path = path or OUT_PATH
+    path = path or os.environ.get("VIGIL_TOOL_INSTALL") or OUT_PATH
     try:
         with open(path, encoding="utf-8") as fh:
             return json.load(fh)
