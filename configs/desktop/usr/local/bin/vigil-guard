@@ -67,7 +67,7 @@ if command -v systemd-run >/dev/null 2>&1; then
             # the tool was stopped, not broken: say so where it was running and
             # leave a line the bar can read
             peak_h=$(printf '%s' "${peak:-0}" | awk '{ if ($1 >= 1073741824) printf "%.1f GB", $1/1073741824; else if ($1 > 0) printf "%.0f MB", $1/1048576; else print "unknown" }')
-            printf 'VIGIL: %s was stopped — it hit the %s memory ceiling (peak %s).\n' \
+            printf 'VIGIL: %s was stopped. It hit the %s memory ceiling (peak %s).\n' \
                 "$cmd" "$MEM_MAX" "$peak_h"
             printf 'The rest of the session is still running.\n'
             mkdir -p "$RUN_DIR" 2>/dev/null || true
@@ -88,7 +88,7 @@ if command -v systemd-run >/dev/null 2>&1; then
 else
     # no systemd user manager: run it, but say that it is uncontained rather
     # than pretend the guarantee holds
-    echo "VIGIL: no user scope available — $cmd is running without a memory ceiling"
+    echo "VIGIL: no user scope available, so $cmd is running without a memory ceiling"
     "$cmd"
     status=$?
 fi

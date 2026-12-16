@@ -68,5 +68,5 @@ def describe(rec):
     else:
         what = "it was stopped (%s)" % reason if reason else "it was stopped"
     if when:
-        return "%s at %s — %s (peak %s)." % (tool, when, what, peak)
-    return "%s — %s (peak %s)." % (tool, what, peak)
+        return "%s at %s: %s (peak %s)." % (tool, when, what, peak)
+    return "%s: %s (peak %s)." % (tool, what, peak)
