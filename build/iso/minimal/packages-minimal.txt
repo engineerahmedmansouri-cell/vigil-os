@@ -35,6 +35,15 @@ user-setup
 # a label with no number is what the panel's own rule forbids
 xfce4-genmon-plugin
 
+# python3-cairo: the first-run chooser imports cairo through vigil/ui.py and
+# died with ModuleNotFoundError on the first booted image. python3-gi is not
+# enough on its own.
+python3-cairo
+
+# xrandr: the wallpaper setter asks X for the monitor names the session
+# actually has, instead of trusting the names the image was built with.
+x11-xserver-utils
+
 # --- display ------------------------------------------------------------
 xorg
 xserver-xorg-video-intel

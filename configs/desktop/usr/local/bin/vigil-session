@@ -11,6 +11,16 @@
 # neither may hold up the session, and the diagnostics wait until xfconf has the
 # properties it is meant to report.
 
+# lightdm started this session with XDG_CONFIG_DIRS, XDG_DATA_DIRS and
+# XDG_CURRENT_DESKTOP unset (recorded in the boot test's serial log). Anything
+# that filters on the desktop name, including OnlyShowIn=XFCE autostart entries,
+# then does nothing at all. Set them here so the session is a normal XFCE
+# session no matter how it was started.
+: "${XDG_CONFIG_DIRS:=/etc/xdg}"
+: "${XDG_DATA_DIRS:=/usr/local/share:/usr/share}"
+: "${XDG_CURRENT_DESKTOP:=XFCE}"
+export XDG_CONFIG_DIRS XDG_DATA_DIRS XDG_CURRENT_DESKTOP
+
 SESSION_LOG=/tmp/vigil-session.log
 {
     echo "=== vigil-session $(date -Is)"
@@ -20,7 +30,10 @@ SESSION_LOG=/tmp/vigil-session.log
     echo "--- HOME=$HOME USER=$(id -un 2>/dev/null)"
 } >"$SESSION_LOG" 2>&1
 
-/usr/local/bin/vigil-wallpaper >/dev/null 2>&1 &
+# after xfdesktop exists, not before: a backdrop set on a session with no
+# desktop process is a property nobody reads
+( i=0; while [ "$i" -lt 60 ]; do pgrep -x xfdesktop >/dev/null 2>&1 && break; i=$((i+1)); sleep 1; done
+  /usr/local/bin/vigil-wallpaper ) >/dev/null 2>&1 &
 ( sleep 25; /usr/local/bin/vigil-session-diag >/dev/null 2>&1 ) &
 /usr/local/bin/vigil-firstrun-run >/dev/null 2>&1 &
 

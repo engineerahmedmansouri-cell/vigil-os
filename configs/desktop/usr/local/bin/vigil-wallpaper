@@ -42,7 +42,27 @@ for p in $paths; do
         || xfconf-query -c xfce4-desktop -p "$style" -s 5 2>/dev/null || true
 done
 echo "--- names found: ${paths:-NONE}"
+echo "--- xrandr:"; xrandr --query 2>&1 | head -5
+
+# The names above come from the shipped defaults. They are not necessarily the
+# names xfdesktop draws on, and a backdrop set on a monitor nobody draws on is a
+# property nobody reads: the desktop stayed black with all eight set. So the
+# monitors X reports are set as well, whatever the defaults say.
+mons=$(xrandr --query 2>/dev/null | awk '/ connected/{print $1}')
+echo "--- monitors reported: ${mons:-NONE}"
+for m in $mons; do
+    for ws in 0 1 2 3; do
+        p="/backdrop/screen0/monitor${m}/workspace${ws}/last-image"
+        if xfconf-query -c xfce4-desktop -p "$p" -n -t string -s "$WALL" 2>/dev/null; then
+            n=$((n + 1))
+        fi
+        st="/backdrop/screen0/monitor${m}/workspace${ws}/image-style"
+        xfconf-query -c xfce4-desktop -p "$st" -n -t int -s 5 2>/dev/null || true
+    done
+done
 echo "--- set on $n"
+# xfdesktop does not always pick up a property written by another process
+xfdesktop --reload >/dev/null 2>&1 && echo "--- xfdesktop reloaded" || echo "--- xfdesktop reload failed"
 echo "=== end"
 } >> /tmp/vigil-wallpaper.log 2>&1
 
