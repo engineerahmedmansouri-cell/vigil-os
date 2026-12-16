@@ -445,7 +445,14 @@ cp /opt/vigil/desktop/usr/local/bin/vigil-wallpaper \
    /opt/vigil/desktop/usr/local/bin/vigil-session-diag \
    /usr/local/bin/
 chmod 0755 /usr/local/bin/vigil-wallpaper /usr/local/bin/vigil-meter \
-           /usr/local/bin/vigil-firstrun-run /usr/local/bin/vigil-session-diag
+           /usr/local/bin/vigil-firstrun-run /usr/local/bin/vigil-session-diag \
+           /usr/local/bin/vigil-probe
+# the probe runs as a system service so that its absence is meaningful: if the
+# probe prints and the session's own autostart diagnostics do not, the fault is
+# in autostart, not in the scripts
+cp /opt/vigil/desktop/etc/systemd/system/vigil-probe.service /etc/systemd/system/
+systemctl enable vigil-probe.service >/dev/null 2>&1 || \
+    echo "VIGIL: could not enable vigil-probe.service" 
 # dock entries and the five dock icons the panel config points at
 mkdir -p /usr/share/vigil
 cp -r /opt/vigil/desktop/usr/share/vigil/dock /usr/share/vigil/dock

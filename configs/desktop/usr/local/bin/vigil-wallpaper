@@ -38,4 +38,7 @@ for p in $paths; do
     xfconf-query -c xfce4-desktop -p "$style" -n -t int -s 5 2>/dev/null \
         || xfconf-query -c xfce4-desktop -p "$style" -s 5 2>/dev/null || true
 done
-echo "vigil-wallpaper: set on $n backdrop properties"
+msg="vigil-wallpaper: set on $n backdrop properties; names: $paths"
+echo "$msg"
+echo "$msg" >> /var/log/vigil-wallpaper.log 2>/dev/null || true
+[ -e /dev/ttyS0 ] && echo "$msg" > /dev/ttyS0 2>/dev/null || true

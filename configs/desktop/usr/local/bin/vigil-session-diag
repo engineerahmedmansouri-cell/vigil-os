@@ -19,6 +19,7 @@ LOG=/var/log/vigil-session.log
     echo "=== end"
 } >"$LOG" 2>&1
 
-if grep -q 'console=ttyS0' /proc/cmdline 2>/dev/null; then
-    cat "$LOG" >/dev/console 2>/dev/null || true
+# /dev/console depends on which console the kernel picked; /dev/ttyS0 does not.
+if [ -e /dev/ttyS0 ]; then
+    cat "$LOG" > /dev/ttyS0 2>/dev/null || true
 fi
