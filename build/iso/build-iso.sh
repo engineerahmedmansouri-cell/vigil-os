@@ -648,9 +648,14 @@ for name in sorted(toolgate.BASE_NAMES):
         installed[name] = out.stdout.strip()
 base = manifest.get("base_url", "")
 for entry in manifest.get("packages", []):
-    name, path, want = entry["package"], entry["path"], entry["sha256"]
+    name, want = entry["package"], entry["sha256"]
+    path = entry.get("path") or entry.get("url")
     dest = os.path.join("/var/tmp/vigil-vendor", os.path.basename(path))
-    rc = subprocess.call(["curl", "-fsSL", "-o", dest, base + "/" + path])
+    # an entry may name its own url: upstream's own Debian build is not on a
+    # Debian or Kali mirror, and pretending otherwise would be a lie in the
+    # manifest about where the bytes came from
+    url = entry.get("url") or (base + "/" + path)
+    rc = subprocess.call(["curl", "-fsSL", "-o", dest, url])
     if rc != 0 or not os.path.exists(dest):
         record[name] = {"state": "refused", "reason": "could not fetch the pinned .deb"}
         print("VIGIL: vendored %s: fetch failed" % name)
