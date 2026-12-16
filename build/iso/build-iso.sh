@@ -71,31 +71,37 @@ say "configuring live-build for $NAME $VERSION ($SUITE/$ARCH)"
 mkdir -p "$WORKDIR" "$IMAGES"
 cd "$WORKDIR"
 
-# The failsafe boot entry was removed from live-build after 3.x, and passing the
-# option to a newer lb is a hard parse error, not a warning. Ask the installed lb
-# what it knows instead of assuming a version.
-FAILSAFE=()
-if lb config --help 2>/dev/null | grep -q -- "--bootappend-live-failsafe"; then
-    FAILSAFE=(--bootappend-live-failsafe "boot=live components memtest noapic noapm nodma nomce nolapic nomodeset nosmp nosplash vga=normal")
-else
-    say "this live-build has no failsafe boot entry; building without it"
-fi
+# live-build's option set changes between releases, and an option it does not
+# know is a hard parse error, not a warning. So ask the installed lb what it
+# takes, and pass only that. Every option is checked the same way; anything it
+# does not accept is reported rather than silently dropped.
+LBHELP=$(lb config --help 2>&1 || true)
+LBARGS=()
+add_lb_opt() {
+    local flag="$1"; shift
+    if printf '%s\n' "$LBHELP" | grep -q -- "$flag"; then
+        LBARGS+=("$flag" "$@")
+    else
+        say "this live-build does not take $flag; leaving it out"
+    fi
+}
 
-lb config \
-    --mode debian \
-    --distribution "$SUITE" \
-    --architectures "$ARCH" \
-    --archive-areas "main contrib non-free-firmware" \
-    --debian-installer live \
-    --bootappend-live "boot=live components quiet splash" \
-    "${FAILSAFE[@]}" \
-    --iso-application "VIGIL OS" \
-    --iso-publisher "Anonymous VIGIL — https://vigil-os.local" \
-    --iso-volume "VIGIL_OS_${VERSION}" \
-    --linux-flavours "amd64" \
-    --apt-recommends false \
-    --checksums sha256 \
-    --image-name "$NAME-$VERSION-$ARCH"
+add_lb_opt --mode debian
+add_lb_opt --distribution "$SUITE"
+add_lb_opt --architectures "$ARCH"
+add_lb_opt --archive-areas "main contrib non-free-firmware"
+add_lb_opt --debian-installer live
+add_lb_opt --bootappend-live "boot=live components quiet splash"
+add_lb_opt --bootappend-live-failsafe "boot=live components memtest noapic noapm nodma nomce nolapic nomodeset nosmp nosplash vga=normal"
+add_lb_opt --iso-application "VIGIL OS"
+add_lb_opt --iso-publisher "Anonymous VIGIL — https://vigil-os.local"
+add_lb_opt --iso-volume "VIGIL_OS_${VERSION}"
+add_lb_opt --linux-flavours "amd64"
+add_lb_opt --apt-recommends false
+add_lb_opt --checksums sha256
+add_lb_opt --image-name "$NAME-$VERSION-$ARCH"
+
+lb config "${LBARGS[@]}"
 
 # ---------------------------------------------------------------- overlay
 say "overlaying VIGIL into the image"
