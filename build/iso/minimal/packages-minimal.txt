@@ -58,6 +58,9 @@ xorg
 xserver-xorg-video-intel
 xserver-xorg-input-libinput
 lightdm
+# the greeter's own API. Without it vigil-greeter runs its demo path and
+# says so on the card; with it the password goes to LightDM.
+gir1.2-lightdm-1
 lightdm-gtk-greeter
 
 # --- desktop (XFCE, the look in configs/desktop) ------------------------

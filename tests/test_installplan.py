@@ -90,3 +90,36 @@ class MainPathRefusesBeforeWriting(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PackageListIsReadWhole(unittest.TestCase):
+    """The list carries one line with seven packages separated by commas. A
+    reader that took the first word installed a desktop with no window manager
+    and no session, and said the plan was fine."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.dir, "configs", "desktop"))
+        self.path = os.path.join(self.dir, "configs", "desktop",
+                                 "packages-desktop.txt")
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_a_comma_separated_line_yields_every_name(self):
+        with open(self.path, "w") as fh:
+            fh.write("# comment\n"
+                     "sudo  1.9.16p2-3+deb13u5  # how the account becomes root\n"
+                     "xfce4-panel, xfce4-session, xfce4-terminal, thunar, "
+                     "xfdesktop4, xfwm4, firefox-esr\n")
+        names = installplan.read_packages(self.dir)
+        for want in ("sudo", "xfce4-panel", "xfce4-session", "xfce4-terminal",
+                     "thunar", "xfdesktop4", "xfwm4", "firefox-esr"):
+            self.assertIn(want, names)
+
+    def test_the_real_list_names_the_session_and_the_window_manager(self):
+        real = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        names = installplan.read_packages(real)
+        self.assertIn("xfwm4", names)
+        self.assertIn("xfce4-session", names)
+        self.assertIn("sudo", names)

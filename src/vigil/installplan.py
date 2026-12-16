@@ -212,9 +212,15 @@ def read_packages(tree_root):
                 line = line.split("#", 1)[0].strip()
                 if not line:
                     continue
-                name = line.split()[0].rstrip(",").strip()
-                if name and all(ch.isalnum() or ch in ".-+:" for ch in name):
-                    names.append(name)
+                # A line may be one package, or several separated by commas.
+                # The list carries `xfce4-panel, xfce4-session, xfce4-terminal,
+                # thunar, xfdesktop4, xfwm4, firefox-esr` on one line, and a
+                # reader that took the first word installed a desktop with no
+                # window manager and no session in it.
+                for field in line.split(","):
+                    name = field.split()[0].strip() if field.split() else ""
+                    if name and all(ch.isalnum() or ch in ".-+:" for ch in name):
+                        names.append(name)
     except OSError:
         return []
     seen, out = set(), []
@@ -223,6 +229,28 @@ def read_packages(tree_root):
             seen.add(n)
             out.append(n)
     return out
+
+
+def check_admin_packages(tree_root):
+    """The plan's own assertion that the machine will have a way to become root.
+
+    The account is in the sudo group and root's password is locked, so a machine
+    installed without the sudo package has exactly one administrator and no way
+    for them to administer anything. Reading the list is not enough: the plan
+    names the package it depends on and refuses to build without it.
+    """
+    packages = read_packages(tree_root)
+    if not packages:
+        return False, ("The package list could not be read from configs/desktop/"
+                       "packages-desktop.txt, and an install with no packages is "
+                       "not an install. Nothing has been written.")
+    if "sudo" not in packages:
+        return False, ("packages-desktop.txt does not list sudo. The account this "
+                       "installer makes is in the sudo group and root's password is "
+                       "locked, so without sudo the machine would have one "
+                       "administrator and no way to become root. Nothing has been "
+                       "written.")
+    return True, ""
 
 
 def _size_gb(size_gb):
@@ -249,6 +277,11 @@ MAIN_TREE_FILES = [
 ]
 
 ARCHIVE_HOST = ("deb.debian.org", 80)
+
+# The parts of the desktop the session cannot start without. sudo is checked by
+# check_admin_packages(); these are the two that make a session a session, and
+# they were on the list's comma-separated line, which the reader used to skip.
+DESKTOP_ESSENTIALS = ("xfwm4", "xfce4-session")
 
 
 def human_size(n):
@@ -347,10 +380,17 @@ def preflight(disk, tree_root=".", tools=None, net=None):
             problems.append("%s is missing from the tree, so the installed "
                             "system would not have it; nothing has been written."
                             % rel)
-    if not read_packages(tree_root):
+    packages = read_packages(tree_root)
+    if not packages:
         problems.append("the package list configs/desktop/packages-desktop.txt "
                         "is empty or unreadable, so the install would put a base "
                         "system on the disk and stop; nothing has been written.")
+    else:
+        absent = [p for p in DESKTOP_ESSENTIALS if p not in packages]
+        if absent:
+            problems.append("the package list does not name %s, so the installed "
+                            "machine would have no desktop session to start; "
+                            "nothing has been written." % ", ".join(absent))
     reach = net or archive_reachable
     try:
         reachable = reach()
@@ -482,6 +522,9 @@ def plan(path, target, **kw):
     if path in ("main", "vm"):
         ok, why = check_account((account or {}).get("user"),
                                 (account or {}).get("password"))
+        if not ok:
+            return {"ok": False, "why": why}
+        ok, why = check_admin_packages(tree_root)
         if not ok:
             return {"ok": False, "why": why}
     if path == "main":

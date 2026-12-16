@@ -362,6 +362,11 @@ if [ "$PROFILE" = "minimal" ]; then
     say "minimal profile: skipping the desktop layer (base, our packages, squashfs, xorriso)"
 else
     cp -r "$KIT/configs/desktop" "$INCLUDES/opt/vigil/desktop"
+    # configs/desktop is what an installed system gets; configs/desktop-live is
+    # what only makes sense on the live image (autologin, the serial probe).
+    # The ISO copies both, in this order; the installer copies only the first.
+    # The split is the rule, not a list of files to remember to delete.
+    cp -r "$KIT/configs/desktop-live" "$INCLUDES/opt/vigil/desktop-live"
 fi
 cp "$KEYRING"   "$INCLUDES/etc/apt/keyrings/vigil-archive.gpg"
 
@@ -629,7 +634,20 @@ fi
 cp /opt/vigil/desktop/xdg/mimeapps.list /etc/xdg/mimeapps.list
 # a live image boots into a session instead of a greeter
 mkdir -p /etc/lightdm/lightdm.conf.d
-cp /opt/vigil/desktop/etc/lightdm/lightdm.conf.d/50-vigil-autologin.conf /etc/lightdm/lightdm.conf.d/
+cp /opt/vigil/desktop-live/etc/lightdm/lightdm.conf.d/50-vigil-autologin.conf /etc/lightdm/lightdm.conf.d/
+# the gate. LightDM resolves greeter-session=vigil-greeter against
+# /usr/share/xgreeters, and autologin wins over it on the live image, so this
+# shows on an installed system or when autologin fails. lightdm-gtk-greeter
+# stays installed: if the gate cannot start, the seat is one rename away from
+# a working greeter rather than a dead one.
+cp /opt/vigil/desktop/etc/lightdm/lightdm.conf.d/60-vigil-greeter.conf /etc/lightdm/lightdm.conf.d/
+mkdir -p /usr/share/xgreeters
+cp /opt/vigil/desktop/usr/share/xgreeters/vigil-greeter.desktop /usr/share/xgreeters/
+# the serial-console probe: live only, and it does nothing unless /dev/ttyS0
+install -m 0644 /opt/vigil/desktop-live/etc/systemd/system/vigil-probe.service /etc/systemd/system/vigil-probe.service
+install -m 0644 /opt/vigil/desktop-live/etc/systemd/system/vigil-probe-session.service /etc/systemd/system/vigil-probe-session.service
+install -m 0755 /opt/vigil/desktop-live/usr/local/bin/vigil-probe /usr/local/bin/vigil-probe
+install -m 0755 /opt/vigil/desktop-live/usr/local/bin/vigil-probe-session /usr/local/bin/vigil-probe-session
 # the greeter's own look: our wallpaper and theme, and no host indicator in the
 # top bar (Debian's default is what put "debian" on the login screen)
 cp /opt/vigil/desktop/etc/lightdm/lightdm-gtk-greeter.conf /etc/lightdm/lightdm-gtk-greeter.conf

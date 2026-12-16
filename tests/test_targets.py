@@ -60,6 +60,33 @@ def main():
           (group_at, user_at))
     check("and it is created idempotently", "-f" in flat[group_at], flat[group_at])
 
+    # The plan asserts its own dependency: sudo has to be in the list it installs,
+    # or the account it makes cannot administer anything.
+    ok, why = installplan.check_admin_packages(os.path.join(HERE, ".."))
+    check("the tree's own package list includes sudo", ok, why)
+    check("and the assertion names it", "sudo" in (why or "sudo"), why)
+
+    import shutil
+    import tempfile
+    tmp = tempfile.mkdtemp()
+    try:
+        os.makedirs(os.path.join(tmp, "configs", "desktop"))
+        with open(os.path.join(tmp, "configs", "desktop",
+                               "packages-desktop.txt"), "w") as fh:
+            fh.write("xfce4-panel\n")
+        r = installplan.plan("main", "/dev/nvme0n1", tree_root=tmp,
+                             account={"user": "ahmed", "password": "x" * 12})
+        check("a list without sudo refuses the plan", not r["ok"], r)
+        check("and says what would go wrong", "become root" in r.get("why", ""), r)
+        with open(os.path.join(tmp, "configs", "desktop",
+                               "packages-desktop.txt"), "w") as fh:
+            fh.write("xfce4-panel\nsudo\n")
+        r = installplan.plan("main", "/dev/nvme0n1", tree_root=tmp,
+                             account={"user": "ahmed", "password": "x" * 12})
+        check("a list with sudo builds the plan", r["ok"], r)
+    finally:
+        shutil.rmtree(tmp)
+
     print("\n%d passed, %d failed" % (len(PASS), len(FAIL)))
     return 1 if FAIL else 0
 

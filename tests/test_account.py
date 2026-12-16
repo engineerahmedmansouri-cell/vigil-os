@@ -54,8 +54,9 @@ def main():
     check("and the refusal explains itself", "log into" in r.get("why", ""), r)
 
     acct = {"user": "ahmed", "password": PW}
-    r = installplan.plan("main", "/dev/nvme0n1", tree_root="/tmp/none",
-                         account=acct)
+    # The real tree root, because the plan also asserts its own package list.
+    r = installplan.plan("main", "/dev/nvme0n1",
+                         tree_root=os.path.join(HERE, ".."), account=acct)
     check("with an account the main plan builds", r["ok"], r)
 
     text = installplan.as_text(r)
