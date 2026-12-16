@@ -151,6 +151,31 @@ run() {
   fi
 }
 echo "VIGIL: installing first-party packages"
+# apt-listbugs aborts any apt run that touches a package with a grave bug, which
+# stops an unattended image build (dosfstools #1121742 during the bootloader
+# stage). For the build only, its pre-install hook is emptied; a binary-stage
+# hook removes this file again before the squashfs is made, so the shipped image
+# keeps apt-listbugs working exactly as Debian ships it.
+mkdir -p "$INCLUDES/etc/apt/apt.conf.d"
+printf '// build-time only, removed before the squashfs is created\nDPkg::Pre-Install-Pkgs { ";" };\n' \
+    > "$INCLUDES/etc/apt/apt.conf.d/99vigil-build-nobugs"
+
+cat > config/hooks/live/9999-vigil-listbugs.hook.binary <<'HOOKBIN'
+#!/bin/sh
+# Remove the build-only apt-listbugs override so the shipped image keeps the
+# hook Debian ships. Runs in the binary stage, before the squashfs is made.
+set -e
+removed=0
+for p in ../chroot/etc/apt/apt.conf.d/99vigil-build-nobugs \
+         chroot/etc/apt/apt.conf.d/99vigil-build-nobugs; do
+    if [ -f "$p" ]; then rm -f "$p"; echo "removed $p"; removed=1; fi
+done
+if [ "$removed" -eq 0 ]; then
+    echo "WARNING: the build-only apt-listbugs override was not found; check that it is not in the image"
+fi
+HOOKBIN
+chmod +x config/hooks/live/9999-vigil-listbugs.hook.binary
+
 # apt-listbugs reads apt's proxy setting and treats an empty one as fatal, so the
 # chroot gets an explicit DIRECT setting before any apt call in this hook.
 printf 'Acquire::http::Proxy "DIRECT";\nAcquire::https::Proxy "DIRECT";\n' \
