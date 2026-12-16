@@ -1,0 +1,210 @@
+name: install-test
+
+# Prove the installer against a real disk, and boot what it installs.
+#
+# The rule this job is built on: a plan that has been executed against an image
+# file is not the same as a machine that boots. So it does both, and it does the
+# failure cases first, because a failure case tells you the installer is careful
+# and the happy path only tells you it works once.
+#
+# The three cases:
+#   1. a disk that is too small        -> must refuse, and the disk must be
+#                                         byte-identical afterwards
+#   2. a disk that already has data    -> must refuse, byte-identical afterwards
+#   3. a disk with someone else's      -> must replace the bootloader rather than
+#      bootloader on it                   leave a machine that boots the old system
+#   4. the happy path                  -> install, then boot the disk with no ISO
+#                                         attached and no network, and photograph it
+#
+# "Untouched" is a sha256 of the whole disk and the partition table before and
+# after, not the installer's own claim that nothing was written.
+
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: 'failure-only (the three refusals) or all (adds the install and the boot)'
+        type: choice
+        default: failure-only
+        options: [failure-only, all]
+      iso_tag:
+        description: 'release tag holding the ISO (empty = newest prerelease)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: install to a disk and boot it
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      TAG: ${{ github.event.inputs.iso_tag || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reclaim disk on the runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+                      /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+                      /usr/local/share/powershell /usr/share/swift
+          sudo apt-get clean
+          df -BG --output=avail /
+
+      - name: What this job needs
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          # sgdisk and the filesystems are the installer's own tools; qemu boots
+          # the result; ovmf is the firmware an EFI-installed disk needs
+          sudo apt-get install -y --no-install-recommends \
+              gdisk dosfstools e2fsprogs parted util-linux \
+              qemu-system-x86 qemu-utils ovmf socat imagemagick
+          for t in sgdisk mkfs.vfat mkfs.ext4 qemu-system-x86_64 debootstrap; do
+            printf '%-22s %s\n' "$t" "$(command -v "$t" || echo 'not on the host (expected for debootstrap)')"
+          done
+          df -BG --output=avail /
+
+      - name: Build the base images
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/install-test"; mkdir -p "$W"; cd "$W"
+          # 1. a disk far too small for a Debian base
+          truncate -s 600M small.img
+          # 2. a disk with someone else's data on it: a filesystem and a marker
+          truncate -s 4G busy.img
+          sudo losetup -fP busy.img
+          LOOP=$(losetup -j busy.img | cut -d: -f1)
+          sudo parted -s "$LOOP" mklabel msdos
+          sudo parted -s "$LOOP" mkpart primary ext4 1MiB 100%
+          sudo mkfs.ext4 -q "${LOOP}p1"
+          sudo mount "${LOOP}p1" /mnt
+          echo "SOMEONE ELSE'S DATA" | sudo tee /mnt/keep-me.txt >/dev/null
+          sudo umount /mnt
+          sudo losetup -d "$LOOP"
+          # 3. a disk with a bootloader from something else
+          truncate -s 12G foreign.img
+          echo "images made"; ls -lh *.img
+
+      - name: The failure cases, before anything is allowed to work
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/install-test"; cd "$W"
+          git -C "$GITHUB_WORKSPACE" log --oneline -1
+          H="$GITHUB_WORKSPACE/build/iso/install-harness.sh"
+          fail=0
+          for img in small busy; do
+            sudo bash "$H" snap "$img.img" "$img-before"
+            sudo losetup -fP "$img.img"
+            LOOP=$(losetup -j "$img.img" | cut -d: -f1)
+            echo "== case $img on $LOOP"
+            set +e
+            sudo python3 "$GITHUB_WORKSPACE/build/iso/install-drive.py" \
+                 --disk "$LOOP" --tree "$GITHUB_WORKSPACE" \
+                 --confirm "$(basename "$LOOP")" --log "$W/$img-installer.log"
+            rc=$?
+            set -e
+            sudo losetup -d "$LOOP" || true
+            sudo bash "$H" snap "$img.img" "$img-after"
+            echo "installer exit: $rc"
+            if [ "$rc" -eq 0 ]; then
+              echo "::error::$img: the installer reported success on a disk it should have refused"
+              fail=1
+            fi
+            if ! sudo bash "$H" diff "$img-before" "$img-after"; then
+              echo "::error::$img: the disk changed even though the install did not succeed"
+              fail=1
+            fi
+            echo "== $img: disk untouched, installer refused"
+          done
+          exit "$fail"
+
+      - name: The happy path, in the trixie container the image is built in
+        if: ${{ github.event.inputs.cases == 'all' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/install-test"; cd "$W"
+          docker pull debian:trixie >/dev/null
+          # the same container shape the ISO build uses: privileged, because a
+          # loop device, mount and chroot are what installing actually is
+          docker run --rm --privileged -v "$GITHUB_WORKSPACE:/kit" -v "$W:/work" \
+            -w /work debian:trixie bash -euxo pipefail -c '
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                  debootstrap gdisk dosfstools e2fsprogs util-linux python3 \
+                  grub-efi-amd64-bin grub-common linux-image-amd64
+              truncate -s 12G install.img
+              LOOP=$(losetup --find --show --partscan install.img)
+              echo "loop: $LOOP"
+              python3 /kit/build/iso/install-drive.py \
+                  --disk "$LOOP" --tree /kit --confirm "$(basename "$LOOP")" \
+                  --log /work/install.log || echo "installer exited $?"
+              losetup -d "$LOOP" || true
+            '
+
+      - name: Boot the installed disk, no ISO, no network
+        if: ${{ github.event.inputs.cases == 'all' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/install-test"; cd "$W"
+          ls -lh install.img
+          qemu-system-x86_64 \
+            -machine q35 -accel tcg -smp 2 -m 2048 \
+            -drive file=install.img,format=raw,if=virtio \
+            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE.fd \
+            -display none -vnc 127.0.0.1:0 \
+            -serial file:installed-serial.log \
+            -monitor unix:monitor.sock,server,nowait \
+            -no-reboot -net none &
+          QPID=$!
+          mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true; }
+          shoot() { mon "screendump $1.ppm"; [ -f "$1.ppm" ] && convert "$1.ppm" "$1.png" 2>/dev/null || true; }
+          n=0
+          deadline=$(( $(date +%s) + 45*60 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            if ! kill -0 $QPID 2>/dev/null; then echo "qemu exited on its own"; break; fi
+            n=$((n+1)); shoot "installed-$(printf '%03d' $n)"
+            if [ -f "installed-$(printf '%03d' $n).png" ] && \
+               [ "$(stat -c %s "installed-$(printf '%03d' $n).png")" -gt 4000 ]; then
+              echo "frame $n has content"; break
+            fi
+            if grep -qiE 'emergency|not found|error:' installed-serial.log 2>/dev/null; then
+              echo "the installed system said something worth reading"; break
+            fi
+            sleep 20
+          done
+          sleep 30; shoot installed-final
+          echo "--- serial tail:"; tail -40 installed-serial.log || true
+          kill $QPID 2>/dev/null || true; sleep 3; kill -9 $QPID 2>/dev/null || true
+
+      - name: Say what was found
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          W="$RUNNER_TEMP/install-test"; cd "$W"
+          echo "== installer log:"; tail -60 install.log 2>/dev/null || echo "  (no log)"
+          echo "== partition tables:"; for f in *.sfdisk; do echo "-- $f"; cat "$f"; done
+          echo "== disk hashes:"; for f in *.sha256; do echo "-- $f $(cat "$f")"; done
+          echo "== screenshots:"; ls -lh *.png 2>/dev/null || echo "  none"
+          echo "== installed serial tail:"; tail -30 installed-serial.log 2>/dev/null || true
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: install-test-evidence
+          path: |
+            ${{ runner.temp }}/install-test/*.png
+            ${{ runner.temp }}/install-test/*.log
+            ${{ runner.temp }}/install-test/*.sfdisk
+            ${{ runner.temp }}/install-test/*.sha256

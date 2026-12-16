@@ -34,6 +34,8 @@ on:
     # image is made of trigger one.
     paths-ignore:
       - '.github/workflows/boot-test.yml'
+      # the install proof is its own workflow; adding it must not rebuild the ISO
+      - '.github/workflows/install-test.yml'
       - 'docs/**'
       - 'HANDOVER.md'
       - 'SECURITY.md'
