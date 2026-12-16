@@ -330,7 +330,12 @@ if [ "$PROFILE" = "minimal" ]; then
 else
     # strip full-line comments AND trailing ones: 'firmware-iwlwifi  # most laptop
     # wifi' must reach apt as one package name, not as five words
+    # A line may hold more than one name, separated by commas (the desktop list
+    # does: seven packages on one line). One name per line for live-build, and
+    # the version column and the trailing note are dropped.
     sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$KIT/build/iso/minimal/packages-minimal.txt" \
+        | tr ',' '\n' \
+        | awk '{ if ($1 != "") print $1 }' \
         | grep -v '^$' > config/package-lists/vigil.list.chroot
     say "package list: $(grep -c . config/package-lists/vigil.list.chroot) packages from packages-minimal.txt"
 fi
@@ -552,8 +557,9 @@ cp /opt/vigil/desktop/xdg/xfce4/xfconf/xfce-perchannel-xml/*.xml /etc/xdg/xfce4/
 cp /opt/vigil/desktop/usr/share/backgrounds/vigil/*.png /usr/share/backgrounds/vigil/
 mkdir -p /usr/share/themes
 cp -r /opt/vigil/desktop/usr/share/themes/Vigil /usr/share/themes/
-cp -r /opt/vigil/desktop/usr/share/themes/Kali-Dark /usr/share/themes/ 2>/dev/null || true
-cp -r /opt/vigil/desktop/usr/share/themes/Kali-Orange-Dark /usr/share/themes/ 2>/dev/null || true
+# The two Kali theme trees are gone from the kit, and xsettings.xml asks for
+# Vigil-Dark, so there is nothing to copy here. A cp of a directory that is not
+# there would fail the build under set -e, which is why this is a comment.
 # the dark GTK theme is what removes the light frame; without it GTK falls back to light Adwaita
 cp -r /opt/vigil/desktop/usr/share/themes/Vigil-Dark /usr/share/themes/
 # The session's own entry point. lightdm starts this instead of xfce4-session,
