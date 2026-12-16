@@ -218,7 +218,12 @@ jobs:
           else
             echo "::error::/etc/sudoers does not name the sudo group"; fail=1
           fi
-          if sudo grep -qE '^sudo:.*(^|,|\s)vigil(,|$)' /mnt/installed/etc/group; then
+          # the group line is sudo:x:27:vigil - the separator before the name is
+          # a colon, and the old pattern wanted a comma or a space there, so this
+          # check failed on a correct install and said the account was missing
+          # from a group it was in.
+          if sudo awk -F: '$1=="sudo"{n=split($4,a,","); for(i=1;i<=n;i++) if(a[i]=="vigil") f=1} END{exit !f}' \
+                  /mnt/installed/etc/group; then
             echo "ok: the created account is in the sudo group"
           else
             echo "::error::the created account is not in the sudo group"; fail=1

@@ -271,6 +271,19 @@ MIN_MAIN_GB = 12
 MAIN_TOOLS = ["sgdisk", "blockdev", "mkfs.vfat", "mkfs.ext4", "debootstrap",
               "mount", "chroot", "grub-install", "update-grub", "apt-get", "dpkg"]
 
+# The tree's own configuration is copied into the installed root before the
+# packages that own the same files are installed, because the tree is the source
+# of truth for them. dpkg's response to that is a conffile prompt, and in a
+# chroot with no stdin the prompt is end of file: install test 11 stopped with
+# "dpkg: error processing package lightdm-gtk-greeter (--configure): end of file
+# at conffile prompt" and exit 100, on a disk that already had a base system on
+# it. These two options answer the prompt in advance and keep our file.
+DPKG_CONF = ["-o", "Dpkg::Options::=--force-confdef",
+             "-o", "Dpkg::Options::=--force-confold"]
+# dpkg has the same answer as its own switches; -o is an apt option and dpkg
+# rejects it, so the two are separate on purpose.
+DPKG_CONF_DIRECT = ["--force-confdef", "--force-confold"]
+
 MAIN_TREE_FILES = [
     os.path.join("configs", "desktop", "packages-desktop.txt"),
     os.path.join("configs", "desktop", "etc", "apt", "sources.list"),
@@ -488,7 +501,7 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                 "live system and the installed one cannot drift apart.",
          "cmds": [["chroot", "/mnt", "apt-get", "update"],
                   ["chroot", "/mnt", "apt-get", "install", "-y"]
-                  + read_packages(tree_root)]},
+                  + DPKG_CONF + read_packages(tree_root)]},
         {"title": "Put VIGIL's own packages on it",
          "why": "The three packages that make this a VIGIL are not in Debian: they "
                 "are the signed .debs on the medium the machine was installed "
@@ -498,7 +511,7 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
          "cmds": [["mkdir", "-p", "/mnt/var/tmp/vigil-debs"]]
                  + [["cp", os.path.join(deb_dir, n),
                      "/mnt/var/tmp/vigil-debs/" + n] for n in vigil_debs(deb_dir)]
-                 + [["chroot", "/mnt", "dpkg", "-i"]
+                 + [["chroot", "/mnt", "dpkg", "-i"] + DPKG_CONF_DIRECT
                     + ["/var/tmp/vigil-debs/" + n for n in vigil_debs(deb_dir)]]},
         {"title": "Write the bootloader",
          "why": "EFI only, into the partition we just made. No MBR install: the "

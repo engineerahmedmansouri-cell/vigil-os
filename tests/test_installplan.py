@@ -58,6 +58,24 @@ class MainPathRefusesBeforeWriting(unittest.TestCase):
         titles = [st["title"] for st in result["steps"]]
         self.assertIn("Put VIGIL's own packages on it", titles)
 
+    def test_the_package_steps_cannot_stop_at_a_conffile_prompt(self):
+        # install test 11 stopped with "end of file at conffile prompt" and exit
+        # 100, after the tree's own /etc/lightdm files were copied in and the
+        # package that owns them was installed on top. Both package steps have
+        # to answer that prompt in advance, and keep our file.
+        path = image(self.dir, "big.img", 20)
+        result = installplan.plan("main", path, tools=lambda t: "/usr/bin/" + t,
+                                  net=lambda: True, account=ACCOUNT, deb_dir=DEBS)
+        self.assertTrue(result["ok"])
+        cmds = [c for st in result["steps"] for c in st["cmds"]]
+        apt = [c for c in cmds if "apt-get" in c and "install" in c]
+        self.assertTrue(apt, "no apt-get install in the plan")
+        self.assertIn("-o", apt[0])
+        self.assertIn("Dpkg::Options::=--force-confold", apt[0])
+        dpkg = [c for c in cmds if "dpkg" in c]
+        self.assertTrue(dpkg, "no dpkg -i in the plan")
+        self.assertIn("--force-confold", dpkg[0])
+
     def test_a_missing_tool_refuses_before_the_disk_is_touched(self):
         path = image(self.dir, "big.img", 20)
         result = installplan.plan(
