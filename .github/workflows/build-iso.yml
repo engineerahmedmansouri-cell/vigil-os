@@ -81,8 +81,11 @@ jobs:
           docker pull debian:trixie >/dev/null
           docker run --rm debian:trixie cat /etc/debian_version | sed 's/^/container debian version: /'
 
-          # Disk. The build needs 20 GB free on the volume it runs from.
-          need=20
+          # Disk. The build needs 24 GB free on the volume it runs from: the
+          # vendored tools (ghidra, burpsuite, zaproxy, jadx and the rest) add
+          # about 1.2 GB of downloads and about 2 GB installed, and the ISO they
+          # produce is roughly 1.5 GB larger than the one without them.
+          need=24
           best_dir=""; best_gb=0
           for d in /mnt "$GITHUB_WORKSPACE" /tmp; do
             [ -d "$d" ] || continue
