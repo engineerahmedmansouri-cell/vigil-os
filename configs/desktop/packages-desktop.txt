@@ -24,4 +24,10 @@ firefox-esr                   (trixie)     # in Debian, updates with the system
 
 # already part of the XFCE base, listed so the dependency is explicit
 xfce4-panel, xfce4-session, xfce4-terminal, thunar, xfdesktop4, xfwm4, firefox-esr
+# the display manager and the greeter the gate needs. Without lightdm an
+# installed VIGIL boots to a text console: the gate's drop-in and its
+# xgreeters entry are copied by the installer but nothing reads them, so
+# the machine has no login screen and no way into the session.
+lightdm                        1.32.0-6+b2    # starts the session and shows the gate
+lightdm-gtk-greeter            2.0.9-1        # kept as the fallback greeter: a bad gate costs one rename
 gir1.2-lightdm-1

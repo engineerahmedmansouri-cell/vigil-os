@@ -281,7 +281,7 @@ ARCHIVE_HOST = ("deb.debian.org", 80)
 # The parts of the desktop the session cannot start without. sudo is checked by
 # check_admin_packages(); these are the two that make a session a session, and
 # they were on the list's comma-separated line, which the reader used to skip.
-DESKTOP_ESSENTIALS = ("xfwm4", "xfce4-session")
+DESKTOP_ESSENTIALS = ("xfwm4", "xfce4-session", "lightdm")
 
 
 def human_size(n):
@@ -389,8 +389,9 @@ def preflight(disk, tree_root=".", tools=None, net=None):
         absent = [p for p in DESKTOP_ESSENTIALS if p not in packages]
         if absent:
             problems.append("the package list does not name %s, so the installed "
-                            "machine would have no desktop session to start; "
-                            "nothing has been written." % ", ".join(absent))
+                            "machine would have no session to start, or no login "
+                            "screen to reach it from; nothing has been written."
+                            % ", ".join(absent))
     reach = net or archive_reachable
     try:
         reachable = reach()
