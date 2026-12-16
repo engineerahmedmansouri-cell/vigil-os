@@ -28,6 +28,9 @@ jobs:
     timeout-minutes: 90
     env:
       TAG: ${{ github.event.inputs.tag || '' }}
+      # /mnt is root-owned on a hosted runner; RUNNER_TEMP is writable and is
+      # wiped with the job, which is what we want for a 1.8 GB ISO.
+      WORK: ${{ runner.temp }}/boot-test
 
     steps:
       - name: Work out which release to test
@@ -46,7 +49,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /mnt/boot-test && cd /mnt/boot-test
+          mkdir -p "$WORK"
+          cd "$WORK"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.iso' --pattern 'ISO.sha256'
           ls -lh
           echo "--- published hash:"; cat ISO.sha256
@@ -55,7 +59,7 @@ jobs:
           PUB=$(awk '{print $1}' ISO.sha256)
           GOT=$(sha256sum "$ISO" | awk '{print $1}')
           if [ "$PUB" != "$GOT" ]; then echo "::error::hash mismatch: published $PUB, got $GOT"; exit 1; fi
-          echo "ISO=/mnt/boot-test/$ISO" >> "$GITHUB_ENV"
+          echo "ISO=$WORK/$ISO" >> "$GITHUB_ENV"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -70,7 +74,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd /mnt/boot-test
+          cd "$WORK"
+          ls -lh "$ISO"   # fail loudly here if the path from the previous step is wrong
           # TCG, no KVM: -accel tcg. -no-reboot so a panic loop cannot run forever.
           qemu-system-x86_64 \
             -machine q35 -accel tcg -smp 2 -m 2048 \
@@ -110,10 +115,11 @@ jobs:
           kill -9 $QPID 2>/dev/null || true
 
       - name: Say what was found
+        if: always()
         shell: bash
         run: |
-          set -euo pipefail
-          cd /mnt/boot-test
+          set -uo pipefail
+          cd "$WORK"
           echo "screenshots:"; ls -lh *.png 2>/dev/null || echo "  none"
           if grep -qiE 'login:|Reached target graphical' serial.log; then
             echo "serial log shows a graphical session was reached"
@@ -127,7 +133,7 @@ jobs:
         with:
           name: boot-test-evidence
           path: |
-            /mnt/boot-test/serial.log
-            /mnt/boot-test/*.png
+            ${{ runner.temp }}/boot-test/serial.log
+            ${{ runner.temp }}/boot-test/*.png
           if-no-files-found: warn
           retention-days: 30
