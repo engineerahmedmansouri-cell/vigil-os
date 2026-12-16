@@ -639,6 +639,23 @@ else
     FAILED="$FAILED  - the launch check could not run: launchcheck.py or the catalogue is missing\n"
 fi
 
+# ------------------------------------------------------------ install gate
+# A tool that is not in the image because it cannot come into a trixie image is
+# a fact worth showing, not a gap. Every catalogue package that is not installed
+# is simulated here, against the sources this image actually has, and the verdict
+# with its reason ships inside the image for the launcher to read. Nothing is
+# installed by this step: apt-get -s resolves and prints.
+if [ -f /usr/lib/vigil/vigil/toolgate.py ] && [ -f /usr/lib/vigil/vigil/data/tools.json ]; then
+    echo "VIGIL: install gate over the catalogue"
+    python3 /usr/lib/vigil/vigil/toolgate.py \
+        --catalogue /usr/lib/vigil/vigil/data/tools.json \
+        --out /usr/lib/vigil/vigil/data/tool-install.json \
+        --missing-only > /tmp/vigil-toolgate.log 2>&1 || true
+    head -1 /tmp/vigil-toolgate.log || true
+else
+    echo "VIGIL: install gate skipped, toolgate.py or the catalogue is missing"
+fi
+
 # --------------------------------------------------------- datacenter firmware
 # The image pulled in firmware-nvidia-tesla-535-gsp: the GSP firmware blob for
 # datacenter Tesla cards, 38 MB, and 83 open CVEs with nothing to patch because

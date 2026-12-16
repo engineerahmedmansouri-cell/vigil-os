@@ -39,12 +39,12 @@ if command -v unsquashfs >/dev/null 2>&1; then
     if [ -z "$LIST" ]; then
         bad "could not list the live filesystem (unsquashfs found no squashfs)"
     else
-        echo "$LIST" | grep -q 'squashfs-root/usr/bin/vigil'          && ok "vigil CLI in the image"      || bad "vigil CLI missing from the image"
-        echo "$LIST" | grep -q 'squashfs-root/usr/share/vigil'        && ok "VIGIL data in the image"     || bad "VIGIL data missing"
-        echo "$LIST" | grep -q 'vigil-archive-keyring.gpg'            && ok "repository key in the image" || bad "repository key missing"
-        echo "$LIST" | grep -q 'usr/lib/vigil'                        && ok "library files present"       || bad "library files missing"
+        grep -q 'squashfs-root/usr/bin/vigil' <<<"$LIST"          && ok "vigil CLI in the image"      || bad "vigil CLI missing from the image"
+        grep -q 'squashfs-root/usr/share/vigil' <<<"$LIST"        && ok "VIGIL data in the image"     || bad "VIGIL data missing"
+        grep -q 'vigil-archive-keyring.gpg' <<<"$LIST"            && ok "repository key in the image" || bad "repository key missing"
+        grep -q 'usr/lib/vigil' <<<"$LIST"                        && ok "library files present"       || bad "library files missing"
         # nothing from Kali, Parrot or Arch may be inside
-        if echo "$LIST" | grep -qiE 'kali|parrot|blackarch'; then
+        if grep -qiE 'kali|parrot|blackarch' <<<"$LIST"; then
             bad "image contains Kali/Parrot/BlackArch paths — the no-mixing rule was broken"
         else
             ok "no Kali/Parrot/BlackArch paths"

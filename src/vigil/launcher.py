@@ -24,6 +24,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk  # noqa: E402
 
 from . import launchcheck  # noqa: E402
+from . import toolgate  # noqa: E402
 from . import ui  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "tools.json")
@@ -193,6 +194,10 @@ class Launcher(Gtk.Popover):
             self.state[t["name"]] = state
             self.why[t["name"]] = why
         self.record_present = record is not None
+        # why a tool that is not in the image is not in it: the build's own
+        # verdict, written into the image, so a gap on screen has a sentence
+        # under it instead of nothing
+        self.refusals = toolgate.load()
 
     def _sections(self):
         seen = []
@@ -486,7 +491,10 @@ class Launcher(Gtk.Popover):
         if not ready:
             cmd.get_style_context().add_class("missing")
         cmd.set_xalign(0)
-        desc = Gtk.Label(label=t.get("ar") or t.get("description", ""))
+        refused = None
+        if not ready:
+            refused = toolgate.refusal_reason(t.get("package"), getattr(self, "refusals", {}))
+        desc = Gtk.Label(label=refused or t.get("ar") or t.get("description", ""))
         desc.get_style_context().add_class("desc")
         if not ready:
             desc.get_style_context().add_class("missing")
