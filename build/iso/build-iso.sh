@@ -482,11 +482,17 @@ fi
     printf 'credential. Change it at build time with VIGIL_LIVE_PASSWORD=...\n'
 } > /etc/vigil/live-credentials.txt
 chmod 0644 /etc/vigil/live-credentials.txt
+# /etc/issue is expanded by agetty, so it carries agetty's escapes; /etc/motd
+# is printed verbatim by the login shell, so a copy of the same file showed
+# "VIGIL OS \n \1" on tty2 in boot test 19 - the escapes, not the hostname.
 {
     printf 'VIGIL OS \\n \\l\n\n'
     printf '  live user: %s    password: %s\n\n' "$LIVE_USER" "$LIVE_PASSWORD"
 } > /etc/issue
-cp /etc/issue /etc/motd
+{
+    printf 'VIGIL OS\n\n'
+    printf '  live user: %s    password: %s\n\n' "$LIVE_USER" "$LIVE_PASSWORD"
+} > /etc/motd
 
 # A shipped image must not carry a passwordless sudo. Checked at build time,
 # because live-config only writes its NOPASSWD file at boot.

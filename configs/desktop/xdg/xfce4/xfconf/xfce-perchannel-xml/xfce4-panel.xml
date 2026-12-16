@@ -33,7 +33,11 @@
     <property name="panel-2" type="empty">
       <property name="position" type="string" value="p=10;x=0;y=0"/>
       <property name="length" type="double" value="14"/>
-      <property name="length-adjust" type="bool" value="false"/>
+      <!-- boot test 19, 1280x800: five launchers at icon-size 26 need about
+           220 px and 14% is 179 px, so the fifth icon was cut off by the
+           panel's own edge. Growing to fit the contents keeps the dock on
+           every width instead of moving the clip somewhere else. -->
+      <property name="length-adjust" type="bool" value="true"/>
       <property name="position-locked" type="bool" value="true"/>
       <property name="size" type="uint" value="40"/>
       <property name="icon-size" type="uint" value="26"/>
