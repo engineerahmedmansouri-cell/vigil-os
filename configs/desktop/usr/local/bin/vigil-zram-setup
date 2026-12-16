@@ -38,5 +38,12 @@ echo "$size" > /sys/block/zram0/disksize 2>/dev/null || { say "could not set the
 mkswap /dev/zram0 >/dev/null 2>&1 || { say "mkswap refused /dev/zram0"; exit 0; }
 swapon /dev/zram0 2>/dev/null || { say "swapon refused /dev/zram0"; exit 0; }
 
-say "zram0 swap active, $((size / 1024 / 1024)) MB"
-exit 0
+# The unit's exit code has to mean "swap is on", so the last thing this does is
+# read the kernel's own table back. A service that cannot prove it changed
+# something must fail, not finish.
+if swapon --show=NAME --noheadings 2>/dev/null | grep -q zram0; then
+    say "zram0 swap active, $((size / 1024 / 1024)) MB"
+    exit 0
+fi
+say "zram0 is not in the swap table after swapon, so this boot has no swap in RAM"
+exit 1

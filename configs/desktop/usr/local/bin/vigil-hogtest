@@ -45,7 +45,16 @@ if [ -z "$trigger" ]; then
         fi
     done
 fi
-[ -n "$trigger" ] || exit 0
+# No trigger is a failure, not a quiet pass: a harness that cannot find what
+# asked it to run must say so, or a green run means nothing.
+if [ -z "$trigger" ]; then
+    echo "vigil-hogtest: no trigger found, so nothing was measured." >&2
+    echo "  looked for vigil.hogtest=1 on /proc/cmdline" >&2
+    echo "  looked for VIGIL-HOGTEST-1 in /sys/class/dmi/id/product_serial and chassis_serial" >&2
+    echo "  looked in the first 64 bytes of /dev/vd? and /dev/sd?" >&2
+    echo "  session user: $(id -un 2>/dev/null), uid $(id -u 2>/dev/null)" >&2
+    exit 1
+fi
 
 out=/dev/ttyS0
 say() {
