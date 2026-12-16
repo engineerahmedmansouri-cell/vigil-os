@@ -74,10 +74,15 @@ jobs:
         # The first run of this job died at step 8 of 9 with "debootstrap is not
         # on this system", after a disk had already been partitioned. A missing
         # tool in the harness is not a finding about the installer, so it is
-        # checked here, first, and fails in seconds with one line per tool.
+        # installed and then asserted here, before any disk exists: the install
+        # is 30 seconds, the assertion is the proof that it worked.
         shell: bash
         run: |
           set -uo pipefail
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq --no-install-recommends \
+               debootstrap gdisk dosfstools e2fsprogs util-linux socat ovmf \
+               qemu-system-x86 qemu-utils imagemagick >/dev/null || true
           missing=0
           for t in debootstrap sgdisk mkfs.vfat mkfs.ext4 parted losetup sfdisk \
                    sha256sum truncate python3 docker qemu-system-x86_64 socat; do
