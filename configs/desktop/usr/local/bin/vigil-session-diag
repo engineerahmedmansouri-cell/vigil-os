@@ -3,7 +3,7 @@
 # afterwards. A screenshot cannot show a property type or an exit code, and
 # guessing at either has already cost this build a cycle.
 
-LOG=/var/log/vigil-session.log
+LOG=/tmp/vigil-diag.log
 {
     echo "=== vigil session diagnostics $(date -Is)"
     echo "--- cmdline: $(cat /proc/cmdline 2>/dev/null)"
@@ -19,7 +19,4 @@ LOG=/var/log/vigil-session.log
     echo "=== end"
 } >"$LOG" 2>&1
 
-# /dev/console depends on which console the kernel picked; /dev/ttyS0 does not.
-if [ -e /dev/ttyS0 ]; then
-    cat "$LOG" > /dev/ttyS0 2>/dev/null || true
-fi
+

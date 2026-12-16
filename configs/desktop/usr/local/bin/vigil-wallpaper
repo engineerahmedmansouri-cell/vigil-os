@@ -11,6 +11,9 @@
 WALL=/usr/share/backgrounds/vigil/wallpaper-1920x1080.png
 [ -f "$WALL" ] || { echo "vigil-wallpaper: no $WALL"; exit 0; }
 
+{
+echo "=== vigil-wallpaper $(date -Is)"
+
 i=0
 while [ "$i" -lt 30 ]; do
     paths=$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E '/backdrop/.*/last-image$')
@@ -38,7 +41,11 @@ for p in $paths; do
     xfconf-query -c xfce4-desktop -p "$style" -n -t int -s 5 2>/dev/null \
         || xfconf-query -c xfce4-desktop -p "$style" -s 5 2>/dev/null || true
 done
+echo "--- names found: ${paths:-NONE}"
+echo "--- set on $n"
+echo "=== end"
+} >> /tmp/vigil-wallpaper.log 2>&1
+
 msg="vigil-wallpaper: set on $n backdrop properties; names: $paths"
 echo "$msg"
-echo "$msg" >> /var/log/vigil-wallpaper.log 2>/dev/null || true
-[ -e /dev/ttyS0 ] && echo "$msg" > /dev/ttyS0 2>/dev/null || true
+echo "$msg" >> /tmp/vigil-wallpaper.log 2>/dev/null || true

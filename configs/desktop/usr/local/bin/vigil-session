@@ -11,7 +11,7 @@
 # neither may hold up the session, and the diagnostics wait until xfconf has the
 # properties it is meant to report.
 
-SESSION_LOG=/var/log/vigil-session.log
+SESSION_LOG=/tmp/vigil-session.log
 {
     echo "=== vigil-session $(date -Is)"
     echo "--- XDG_CONFIG_DIRS=${XDG_CONFIG_DIRS:-unset}"
@@ -19,7 +19,6 @@ SESSION_LOG=/var/log/vigil-session.log
     echo "--- XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-unset}"
     echo "--- HOME=$HOME USER=$(id -un 2>/dev/null)"
 } >"$SESSION_LOG" 2>&1
-[ -e /dev/ttyS0 ] && cat "$SESSION_LOG" > /dev/ttyS0 2>/dev/null
 
 /usr/local/bin/vigil-wallpaper >/dev/null 2>&1 &
 ( sleep 25; /usr/local/bin/vigil-session-diag >/dev/null 2>&1 ) &

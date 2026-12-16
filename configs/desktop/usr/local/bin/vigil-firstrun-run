@@ -6,7 +6,7 @@
 # leaves no trace when it fails. This keeps the log, and on a machine with a
 # serial console it also prints it there, which is how the boot test reads it.
 
-LOG=/var/log/vigil-firstrun.log
+LOG=/tmp/vigil-firstrun.log
 {
     echo "=== vigil-firstrun $(date -Is)"
     echo "--- marker before: $(ls -l "$HOME/.config/vigil/firstrun.done" 2>&1)"
@@ -15,7 +15,4 @@ LOG=/var/log/vigil-firstrun.log
     echo "--- marker after: $(ls -l "$HOME/.config/vigil/firstrun.done" 2>&1)"
 } >"$LOG" 2>&1
 
-# /dev/console depends on which console the kernel picked; /dev/ttyS0 does not.
-if [ -e /dev/ttyS0 ]; then
-    cat "$LOG" > /dev/ttyS0 2>/dev/null || true
-fi
+

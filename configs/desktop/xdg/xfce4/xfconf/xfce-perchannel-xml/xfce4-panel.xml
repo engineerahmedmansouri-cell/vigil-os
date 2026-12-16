@@ -25,7 +25,6 @@
         <value type="int" value="3"/>
         <value type="int" value="4"/>
         <value type="int" value="5"/>
-        <value type="int" value="9"/>
         <value type="int" value="6"/>
         <value type="int" value="7"/>
         <value type="int" value="8"/>
@@ -79,16 +78,10 @@
       <property name="loadavg" type="bool" value="false"/>
       <property name="cpu" type="bool" value="true"/>
       <property name="mem" type="bool" value="true"/>
-      <property name="swap" type="bool" value="true"/>
+      <property name="swap" type="bool" value="false"/>
       <property name="net" type="bool" value="false"/>
       <property name="update-interval" type="uint" value="3"/>
       <property name="color" type="string" value="#ff6a00"/>
-    </property>
-    <property name="plugin-9" type="string" value="genmon">
-      <property name="command" type="string" value="/usr/local/bin/vigil-meter"/>
-      <property name="period" type="uint" value="3"/>
-      <property name="use-label" type="bool" value="false"/>
-      <property name="font" type="string" value="JetBrains Mono 9"/>
     </property>
     <property name="plugin-6" type="string" value="systray">
       <property name="square-icons" type="bool" value="true"/>
