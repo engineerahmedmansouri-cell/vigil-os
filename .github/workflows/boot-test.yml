@@ -77,10 +77,19 @@ jobs:
           WORK="${RUNNER_TEMP:-/tmp}/boot-test"
           cd "$WORK"
           ls -lh "$ISO"
+          # The hog test is asked for with a 16-byte disk rather than by typing
+          # into the boot menu. Typing depended on a keysym the menu accepts and
+          # on the menu still being open; when either failed the test silently
+          # did not run, and a green run then meant nothing. A disk is either
+          # attached or not, and the guest reports which trigger it saw.
+          printf 'VIGIL-HOGTEST-1\n' > flag.img
+          ls -l flag.img
+
           # TCG, no KVM: -accel tcg. -no-reboot so a panic loop cannot run forever.
           qemu-system-x86_64 \
             -machine q35 -accel tcg -smp 2 -m 2048 \
             -cdrom "$ISO" -boot d \
+            -drive file=flag.img,format=raw,if=virtio,readonly=on \
             -display none -vnc 127.0.0.1:0 \
             -serial file:serial.log \
             -monitor unix:monitor.sock,server,nowait \
@@ -102,22 +111,6 @@ jobs:
           drawn() {
             [ -f "$1.png" ] && [ "$(stat -c %s "$1.png" 2>/dev/null || echo 0)" -gt 4000 ]
           }
-
-          # The hog test runs on every boot test. TAB at the menu opens the
-          # entry for editing, the parameter is typed into it, ENTER boots it.
-          # The menu's own timeout is 10 seconds, so this has to happen early.
-          sleep 6
-          mon 'sendkey tab'
-          sleep 2
-          for k in space v i g i l dot h o g t e s t equal 1; do
-            mon "sendkey $k"
-            sleep 1
-          done
-          sleep 1
-          mon 'sendkey ret'
-          sleep 8
-          # in case the edit did not take and the menu is still waiting
-          mon 'sendkey ret'
 
           # Phase 1: wait for the graphical target.
           deadline=$(( $(date +%s) + 30*60 ))
@@ -181,6 +174,19 @@ jobs:
             shoot last-state
           fi
 
+          # The hog test starts with the session and can take several minutes on
+          # an emulated machine. Killing QEMU before it ends is how a run would
+          # come back with no verdict at all.
+          deadline=$(( $(date +%s) + 15*60 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            if grep -q '=== end hogtest' serial.log 2>/dev/null; then
+              echo "hog test finished"
+              break
+            fi
+            if ! kill -0 $QPID 2>/dev/null; then echo "qemu exited on its own"; break; fi
+            sleep 15
+          done
+
           echo "--- serial tail:"; tail -60 serial.log || true
           kill $QPID 2>/dev/null || true
           sleep 3
@@ -192,12 +198,14 @@ jobs:
           set -euo pipefail
           WORK="${RUNNER_TEMP:-/tmp}/boot-test"
           cd "$WORK"
-          echo "--- kernel command line seen by the guest:"
-          grep -m1 'Command line:' serial.log || true
           echo "--- hog test:"
           sed -n '/=== hogtest/,/=== end hogtest/p' serial.log || true
-          if ! grep -q 'vigil.hogtest=1' serial.log; then
-            echo "::error::the kernel never received vigil.hogtest=1 — the menu edit did not take, so the hog test did not run"
+          if ! grep -q -- '--- trigger: ' serial.log; then
+            echo "::error::the hog test never started: the guest saw neither the flag disk nor vigil.hogtest=1 on the kernel command line, so nothing was measured"
+            exit 1
+          fi
+          if ! grep -q '=== end hogtest' serial.log; then
+            echo "::error::the hog test started but never finished — the machine most likely stopped responding, which is the failure it exists to catch"
             exit 1
           fi
           if grep -q 'HOGTEST PASS' serial.log; then

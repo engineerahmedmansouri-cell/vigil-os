@@ -82,6 +82,25 @@ class Guard(unittest.TestCase):
         self.assertEqual(rec["peak_bytes"], 1610612736)
         self.assertEqual(rec["limit"], "45%")
 
+    def test_the_unit_survives_its_exit_so_the_kill_can_be_named(self):
+        self.run_guard()
+        with open(self.log, encoding="utf-8") as fh:
+            argv = fh.read()
+        self.assertIn("CollectMode=inactive-or-failed", argv)
+
+    def test_a_signal_death_is_recorded_without_inventing_a_cause(self):
+        with open(os.path.join(self.bin, "systemctl"), "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\nexit 0\n")   # unit already gone, no Result
+        os.chmod(os.path.join(self.bin, "systemctl"), 0o755)
+        out = self.run_guard()
+        self.assertEqual(out.returncode, 137)
+        self.assertIn("was killed", out.stdout)
+        with open(self.record, encoding="utf-8") as fh:
+            rec = json.loads(fh.read().strip().splitlines()[-1])
+        self.assertEqual(rec["reason"], "signal-9")
+        self.assertNotEqual(rec["reason"], "oom-kill",
+                            "an unproven cause must not be reported as an OOM kill")
+
     def test_a_normal_exit_leaves_no_record(self):
         with open(os.path.join(self.bin, "systemctl"), "w", encoding="utf-8") as fh:
             fh.write("#!/bin/sh\necho success\n")

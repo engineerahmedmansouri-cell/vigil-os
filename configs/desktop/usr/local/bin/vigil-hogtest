@@ -6,14 +6,32 @@
 #   1. the tool was stopped, and a record naming it exists;
 #   2. the session still answers — a new terminal opens and writes a file.
 #
-# It runs only when the kernel command line carries vigil.hogtest=1, so it never
-# happens on a normal boot. Everything it finds goes to /dev/ttyS0, which is how
-# the boot test reads it.
+# It runs only when something asks for it, and there are two ways to ask:
+#   - vigil.hogtest=1 on the kernel command line, for a person testing by hand;
+#   - a small disk attached to the machine whose first bytes read VIGIL-HOGTEST-1,
+#     which is how the automated boot test asks.
+# The disk is the automated path because it does not depend on typing into the
+# boot menu: a keysym the menu does not accept, or a menu that closes early,
+# would silently skip the test and leave a green run that proved nothing. A disk
+# either is attached or is not, and either way the guest can say which.
+# Everything it finds goes to /dev/ttyS0, which is how the boot test reads it.
 
+trigger=""
 case "$(cat /proc/cmdline 2>/dev/null)" in
-    *vigil.hogtest=1*) ;;
-    *) exit 0 ;;
+    *vigil.hogtest=1*) trigger="cmdline" ;;
 esac
+flagdisk=""
+if [ -z "$trigger" ]; then
+    for d in /dev/vd? /dev/sd?; do
+        [ -b "$d" ] || continue
+        if head -c 64 "$d" 2>/dev/null | grep -q 'VIGIL-HOGTEST-1'; then
+            trigger="disk"
+            flagdisk="$d"
+            break
+        fi
+    done
+fi
+[ -n "$trigger" ] || exit 0
 
 out=/dev/ttyS0
 say() {
@@ -27,6 +45,7 @@ ALIVE=/tmp/vigil-terminal-alive
 rm -f "$RECORD" "$ALIVE" 2>/dev/null || true
 
 say "=== hogtest $(date -Is)"
+say "--- trigger: $trigger${flagdisk:+ ($flagdisk)}"
 say "--- ram: $(awk '/MemTotal/{printf "%.0f MB", $2/1024}' /proc/meminfo)"
 say "--- swap: $(awk '/SwapTotal/{printf "%.0f MB", $2/1024}' /proc/meminfo)"
 say "--- guard limits: high=${VIGIL_MEM_HIGH:-60%} max=${VIGIL_MEM_MAX:-75%}"
@@ -41,10 +60,10 @@ done
 say "--- starting the hog through vigil-guard"
 ( printf '\n' | VIGIL_MEM_HIGH=40% VIGIL_MEM_MAX=45% /usr/local/bin/vigil-guard vigil-hog >/tmp/vigil-hog.out 2>&1 ) &
 
-# the kill should land inside two minutes on a 2 GB machine
+# the kill should land well inside five minutes, even on an emulated machine
 i=0
 stopped=no
-while [ "$i" -lt 120 ]; do
+while [ "$i" -lt 300 ]; do
     if [ -s "$RECORD" ] && grep -q '"tool":"vigil-hog"' "$RECORD" 2>/dev/null; then
         stopped=yes
         break
@@ -58,7 +77,7 @@ say "--- stopped: $stopped after ${i}s"
 timeout 45 xfce4-terminal --disable-server \
     --command="sh -c 'echo terminal-alive > $ALIVE'" >/dev/null 2>&1
 i=0
-while [ "$i" -lt 30 ]; do
+while [ "$i" -lt 60 ]; do
     [ -f "$ALIVE" ] && break
     i=$((i + 1)); sleep 1
 done

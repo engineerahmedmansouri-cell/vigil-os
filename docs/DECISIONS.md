@@ -210,6 +210,61 @@ cannot drift far.
 
 ---
 
+## D-012 — Containment: one launch path, a ceiling per tool, one OOM guard
+
+**Decision:** every tool the panel or the launcher starts goes through
+`/usr/local/bin/vigil-guard`, which runs it inside a `systemd-run --user --scope`
+unit with `MemoryHigh=60%`, `MemoryMax=75%` and `MemorySwapMax=0` of this
+machine's RAM. `/usr/bin/vigil-run` is a shim that execs the guard, so no caller
+can start a tool outside it. zram gives half the RAM as compressed swap, and
+**systemd-oomd is the only OOM killer installed**. A scope that dies with
+`Result=oom-kill` writes one JSON line (tool, time, reason, peak) to
+`$XDG_RUNTIME_DIR/vigil-kills.jsonl` and prints a sentence where the tool ran;
+the panel shows the newest line and nothing when there is none.
+
+**Why a scope and not a prediction:** a launcher cannot know which tool will
+misbehave. Enforcement does not need to. The ceilings are percentages, so the
+same image behaves sensibly on 2 GB and on 16 GB.
+
+**Why oomd and not earlyoom:** two killers racing produce kills nobody can
+explain, and the whole point of this work is that a kill has a name. systemd-oomd
+acts on cgroups at a memory-pressure threshold, so the unit it kills is a whole
+tool and the kill is attributable through that unit's `Result`. earlyoom picks a
+single process by RSS, which can take the terminal or the session's own shell
+instead of the tool, and leaves nothing to attribute afterwards. If oomd is ever
+replaced, earlyoom must not be added alongside it.
+
+**Why swap is capped at zero for a tool:** with zram underneath, a runaway tool
+that can push the machine into compressed swap is exactly how a session stops
+answering while nothing appears to be at fault.
+
+**Status: built, not measured.** The scripts, the drop-ins and the packages are
+in the tree; nothing in this decision has been run on a booted image yet. What
+proves it is D-013's test.
+
+---
+
+## D-013 — The hog test is the product, and it is asked for with a disk
+
+**Decision:** every boot test starts a 3 GB memory hog through the real launch
+path on a 2 GB machine and passes only if (a) the tool was stopped and a record
+naming it exists, and (b) a new terminal still opens and writes a file
+afterwards. The test is asked for by attaching a 16-byte disk whose first bytes
+read `VIGIL-HOGTEST-1`; `vigil.hogtest=1` on the kernel command line still works
+for a person testing by hand.
+
+**Why a disk and not typing at the boot menu:** the first version TABbed at the
+isolinux menu and typed the parameter. That depends on a keysym the menu accepts
+and on the menu still being open, and both were unverifiable without a boot.
+When either fails the test does not run and the run goes green having measured
+nothing, which is worse than no test. A disk is attached or it is not, the guest
+reports which trigger it saw, and the verdict step fails loudly when the test
+never started or never finished.
+
+**Status: written, never run.** No image containing it has been built.
+
+---
+
 ## Open questions, in the order they block work
 
 1. ~~D-001 — Debian or Kali base.~~ **Resolved 16 Dec 2026: Debian 13 trixie.**
