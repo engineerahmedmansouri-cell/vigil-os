@@ -34,8 +34,17 @@ fi
 # for a password on purpose (configs/desktop/etc/live/config/0045-vigil-sudo).
 # So the automated trigger is the machine's own serial number, which every user
 # can read: qemu -smbios type=1,serial=VIGIL-HOGTEST-1.
+#
+# product_serial and chassis_serial are mode 0400 - root only - so on the live
+# image, where this runs as the session user, that check could never succeed.
+# product_name and product_version come from the same SMBIOS table and are
+# world-readable, so the marker is put there too and the trigger works without
+# root. Boot test 19 found neither the disk, the serial number nor fw_cfg: the
+# fw_cfg sysfs file needs the qemu_fw_cfg module, which Debian does not load on
+# its own, and the other two need root. The test reported no trigger at all.
 if [ -z "$trigger" ]; then
-    for f in /sys/class/dmi/id/product_serial /sys/class/dmi/id/chassis_serial; do
+    for f in /sys/class/dmi/id/product_name /sys/class/dmi/id/product_version \
+             /sys/class/dmi/id/product_serial /sys/class/dmi/id/chassis_serial; do
         [ -r "$f" ] || continue
         if grep -q 'VIGIL-HOGTEST-1' "$f" 2>/dev/null; then
             trigger="smbios"
@@ -60,7 +69,8 @@ fi
 if [ -z "$trigger" ]; then
     echo "vigil-hogtest: no trigger found, so nothing was measured." >&2
     echo "  looked for vigil.hogtest=1 on /proc/cmdline" >&2
-    echo "  looked for VIGIL-HOGTEST-1 in /sys/class/dmi/id/product_serial and chassis_serial" >&2
+    echo "  looked for VIGIL-HOGTEST-1 in /sys/class/dmi/id/product_name, product_version," >&2
+    echo "    product_serial and chassis_serial" >&2
     echo "  looked for /sys/firmware/qemu_fw_cfg/by_name/opt/vigil/hogtest/raw" >&2
     echo "  looked in the first 64 bytes of /dev/vd? and /dev/sd?" >&2
     echo "  session user: $(id -un 2>/dev/null), uid $(id -u 2>/dev/null)" >&2

@@ -444,7 +444,15 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   # sgdisk writes the table; the kernel does not always read it
                   # back, and on a loop device it does not: the first proof run
                   # reached mkfs.vfat with /dev/loop0p1 not existing at all.
-                  ["blockdev", "--rereadpt", disk]]},
+                  ["blockdev", "--rereadpt", disk],
+                  # and re-reading the table is not the same as the node
+                  # existing. On a live image udev makes /dev/loop0p1; in the
+                  # container the install proof runs in, nothing does, so the
+                  # node is waited for and then made from sysfs. Without this
+                  # the install stops one command later, with a disk already
+                  # partitioned and no filesystem on it.
+                  ["python3", os.path.join(tree_root, "build", "iso",
+                                           "ensure-parts.py"), p1, p2]]},
         {"title": "Make the filesystems",
          "why": "FAT32 on the EFI partition, ext4 on the root. No swap partition: "
                 "a swap file inside the root is one thing to resize, not two.",

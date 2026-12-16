@@ -390,6 +390,7 @@ cp "$KIT"/src/vigil/*.py "$INCLUDES/opt/vigil/py/"
 mkdir -p "$INCLUDES/opt/vigil/base"
 cp "$KIT/configs/desktop/etc/nftables.conf"                           "$INCLUDES/opt/vigil/base/"
 cp "$KIT/configs/desktop/etc/live/config/0035-vigil-password"         "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/etc/live/config/0037-vigil-serial"           "$INCLUDES/opt/vigil/base/"
 cp "$KIT/configs/desktop/etc/live/config/0045-vigil-sudo"             "$INCLUDES/opt/vigil/base/"
 cp "$KIT/configs/desktop/etc/apt/apt.conf.d/20auto-upgrades"          "$INCLUDES/opt/vigil/base/"
 cp "$KIT/configs/desktop/etc/apt/apt.conf.d/51vigil-unattended.conf"  "$INCLUDES/opt/vigil/base/"
@@ -463,6 +464,7 @@ echo "VIGIL: live session credentials"
 mkdir -p /etc/vigil /lib/live/config
 install -m 0644 /opt/vigil/base/live-password /etc/vigil/live-password
 install -m 0755 /opt/vigil/base/0035-vigil-password /lib/live/config/0035-vigil-password
+install -m 0755 /opt/vigil/base/0037-vigil-serial /lib/live/config/0037-vigil-serial
 install -m 0755 /opt/vigil/base/0045-vigil-sudo /lib/live/config/0045-vigil-sudo
 
 LIVE_USER="$(head -n 1 /opt/vigil/base/live-user 2>/dev/null)"

@@ -31,11 +31,15 @@ ls -lh "$ISO"
 printf 'VIGIL-HOGTEST-1\n' > flag.img
 ls -l flag.img
 
+# The trigger the guest reads is product_name, not product_serial:
+# /sys/class/dmi/id/product_serial is mode 0400, so the session user -
+# who is not root - cannot read it, and the marker has to be somewhere
+# any user can read. Both are set, and the guest says which it saw.
 # TCG, no KVM: -accel tcg. -no-reboot so a panic loop cannot run forever.
 qemu-system-x86_64 \
   -machine q35 -accel tcg -smp 2 -m 2048 \
   -cdrom "$ISO" -boot d \
-  -smbios type=1,serial=VIGIL-HOGTEST-1 \
+  -smbios type=1,serial=VIGIL-HOGTEST-1,product=VIGIL-HOGTEST-1 \
   -fw_cfg name=opt/vigil/hogtest,string=1 \
   -drive file=flag.img,format=raw,if=virtio,readonly=on \
   -display none -vnc 127.0.0.1:0 \

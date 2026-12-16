@@ -116,9 +116,21 @@ jobs:
             exit 1
           fi
           echo "--- boot health:"
-          if grep -qE 'Job .*/start running \(([3-9][0-9]|[0-9]{3,})s' serial.log; then
-            grep -E 'Job .*/start running \(([3-9][0-9]|[0-9]{3,})s' serial.log | tail -3
-            echo "::error::a unit sat waiting for more than 30 seconds; whatever is ordered behind it did not start. This is how the desktop was lost on iso-20261216-1511 (dev-zram0.device, 90s)."
+          # Two different faults look the same in a serial log: a job blocked
+          # behind hardware that never appears, and a service that is simply
+          # slow under software emulation. live-config.service legitimately
+          # takes 57-67 s of emulated CPU on this runner; dev-zram0.device
+          # waiting 90 s cost the desktop on iso-20261216-1511. So a device or
+          # mount job over 30 s is a fault, any job over two minutes is a
+          # fault, and a slow service is slow.
+          if grep -qE 'Job .*(\.device|\.mount)/start running \(([3-9][0-9]|[0-9]{3,})s' serial.log; then
+            grep -E 'Job .*(\.device|\.mount)/start running \(([3-9][0-9]|[0-9]{3,})s' serial.log | tail -3
+            echo "::error::a device or mount job sat waiting for more than 30 seconds; whatever is ordered behind it did not start. This is how the desktop was lost on iso-20261216-1511 (dev-zram0.device, 90s)."
+            exit 1
+          fi
+          if grep -qE 'Job .*/start running \(([0-9]+min|[0-9]{3,})s' serial.log; then
+            grep -E 'Job .*/start running \(([0-9]+min|[0-9]{3,})s' serial.log | tail -3
+            echo "::error::a unit waited more than two minutes to start; that is not emulation being slow, that is a unit that never got what it needed."
             exit 1
           fi
           if grep -q 'Timed out' serial.log; then
@@ -126,7 +138,7 @@ jobs:
             echo "::error::a unit timed out during boot"
             exit 1
           fi
-          echo "no unit waited more than 30 seconds"
+          echo "no device or mount job waited more than 30 seconds, and no unit waited over two minutes"
 
           if ! grep -q '=== end hogtest' serial.log; then
             echo "::error::the hog test started but never finished — the machine most likely stopped responding, which is the failure it exists to catch"
