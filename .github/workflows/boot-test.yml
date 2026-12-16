@@ -147,6 +147,13 @@ jobs:
             sleep 30
             shoot session-later
 
+            # Close the first-run chooser the way a person would (it closes on
+            # Escape) and photograph the desktop without it, so the wallpaper
+            # and the panel can be judged on their own.
+            mon 'sendkey esc'
+            sleep 15
+            shoot desktop
+
             # The live user has no password. Prove a stray Log In click cannot
             # strand him: switch to tty2 and log in as user with an empty
             # password. The picture either shows a shell prompt or "Login
