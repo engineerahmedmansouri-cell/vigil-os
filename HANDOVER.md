@@ -9,7 +9,7 @@ QEMU بإقلاع برمجي (من غير KVM)، ووصلت لسطح مكتب XF
 الجاية، وأرقام على اللوحة (فيها شرايط بس، والأرقام لسه)، وحزمنا لسه مش متزامنة مع `src/`
 في ملف واحد لأن مفتاح التوقيع مش موجود هنا.
 
-آخر تحديث: 16 ديسمبر 2026، 13:30 (توقيت القاهرة).
+آخر تحديث: 16 ديسمبر 2026، 14:45 (توقيت القاهرة).
 
 ---
 
@@ -17,8 +17,8 @@ QEMU بإقلاع برمجي (من غير KVM)، ووصلت لسطح مكتب XF
 
 | الحاجة | إيه اللي اتقاس بالظبط | الدليل |
 |---|---|---|
-| صورة ISO | `vigil-os-0.1.0-amd64-amd64.hybrid.iso`، 1,893,974,016 بايت، والهاش المنشور طابق اللي اتحمّل | release `iso-20261216-1108` على `engineerahmedmansouri-cell/vigil-os` |
-| الإقلاع | QEMU TCG (من غير KVM)، والسيريال وصل لـ `Reached target graphical.target` و`Started lightdm.service` | `serial.log` في artifact `boot-test-evidence` |
+| صورة ISO | `vigil-os-0.1.0-amd64-amd64.hybrid.iso`، 1,893,974,016 بايت، وهاشها `b1a8412d…d3da4739` | release `iso-20261216-1223` على `engineerahmedmansouri-cell/vigil-os` (الوحيد الباقي) |
+| الإقلاع | QEMU TCG (من غير KVM)، والسيريال وصل لـ `Reached target graphical.target` و`Started lightdm.service` | run `49797060242`، artifact `boot-test-evidence` |
 | منيو الإقلاع | مكتوب عليها VIGIL OS، مدخلين بس (live و fail-safe) وواحد للتحقق من الفلاشة، مهلة 10 ثواني، والشعار بتاعنا | نفس الرن، ولقطة المنيو |
 | الدخول التلقائي | المستخدم `user` بيدخل جلسة من غير كلمة سر؛ واتأكد كمان من tty2: `vigil login: user (automatic login)` وبعدها شل | لقطة `tty2-login.png` |
 | شاشة أول تشغيل | ظهرت: العنوان VIGIL OS، كرتين SIMPLE و ADVANCED، وزر ابدأ | لقطة `session.png` |
