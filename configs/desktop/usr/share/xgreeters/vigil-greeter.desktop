@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=VIGIL Greeter
+Comment=The VIGIL entry and login screen
+Exec=vigil-greeter
+Type=Application

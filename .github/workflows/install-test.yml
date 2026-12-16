@@ -22,6 +22,11 @@ name: install-test
 on:
   workflow_dispatch:
     inputs:
+      cases:
+        description: 'failure-only (the three refusals) or all (adds the install and the boot)'
+        type: choice
+        default: failure-only
+        options: [failure-only, all]
       iso_tag:
         description: 'release tag holding the ISO (empty = newest prerelease)'
         required: false
@@ -122,6 +127,7 @@ jobs:
           exit "$fail"
 
       - name: The happy path, in the trixie container the image is built in
+        if: ${{ github.event.inputs.cases == 'all' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -145,6 +151,7 @@ jobs:
             '
 
       - name: Boot the installed disk, no ISO, no network
+        if: ${{ github.event.inputs.cases == 'all' }}
         shell: bash
         run: |
           set -euo pipefail
