@@ -111,6 +111,11 @@ jobs:
             -e VIGIL_VERSION="${VIGIL_VERSION:-0.1.0}" \
             debian:trixie bash -lc '
               set -euo pipefail
+              # The runner passes empty proxy variables into the container, and
+              # apt-listbugs (installed in the image on purpose, for update
+              # review) treats an empty proxy as an error and aborts apt.
+              unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY || true
+              export APT_LISTBUGS_FRONTEND=none
               apt-get update
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
                 live-build debootstrap squashfs-tools xorriso gpgv curl ca-certificates
