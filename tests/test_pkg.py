@@ -61,3 +61,28 @@ class Plan(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ArgumentInjection(unittest.TestCase):
+    """A package name is never allowed to become an apt option."""
+
+    def test_plan_puts_a_separator_before_the_package(self):
+        cmd = pkg.plan_cmd("install", "-o APT::Get::AllowUnauthenticated=true")
+        self.assertEqual(cmd[:4], ["apt-get", "-s", "install", "--"])
+        self.assertIn("--", cmd)
+        self.assertLess(cmd.index("--"), cmd.index("-o APT::Get::AllowUnauthenticated=true"))
+
+    def test_apply_puts_a_separator_before_the_package(self):
+        cmd = pkg.apply_cmd("install", "--allow-unauthenticated")
+        self.assertEqual(cmd[:4], ["apt-get", "install", "-y", "--"])
+        self.assertLess(cmd.index("--"), cmd.index("--allow-unauthenticated"))
+
+    def test_no_separator_when_there_is_no_package(self):
+        self.assertEqual(pkg.plan_cmd("upgrade"), ["apt-get", "-s", "upgrade"])
+        self.assertEqual(pkg.apply_cmd("upgrade"), ["apt-get", "upgrade", "-y"])
+
+    def test_a_dash_name_never_lands_in_option_position(self):
+        for name in ("-y", "--force-yes", "-o", "--"):
+            cmd = pkg.plan_cmd("install", name)
+            self.assertEqual(cmd[3], "--", "the separator must come first")
+            self.assertEqual(cmd[4], name)

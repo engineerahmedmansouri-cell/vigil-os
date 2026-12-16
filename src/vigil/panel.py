@@ -14,6 +14,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gtk, GLib  # noqa: E402
 
 from . import checks as chk  # noqa: E402
+from . import summary  # noqa: E402
 from . import ui  # noqa: E402
 from .launcher import CSS as LAUNCHER_CSS, Launcher  # noqa: E402
 
@@ -236,26 +237,10 @@ class Panel(Gtk.Window):
         for r in self.results:
             self.rows_box.pack_start(self._row(r), False, False, 0)
 
-        counts = {}
-        for r in self.results:
-            counts[r["state"]] = counts.get(r["state"], 0) + 1
-        bad = counts.get("warn", 0) + counts.get("fail", 0)
-        unknown = counts.get("unknown", 0)
-        measured = len(self.results) - unknown
-
-        if bad:
-            self.state_lbl.set_markup('<span foreground="#FFC53D">ACTION RECOMMENDED</span>')
-        elif unknown == len(self.results):
-            self.state_lbl.set_markup('<span foreground="#8B93A1">NOTHING MEASURED</span>')
-        else:
-            self.state_lbl.set_markup('<span foreground="#3DDC84">NO ACTION NEEDED</span>')
-
-        parts = ["%d of %d checks measured" % (measured, len(self.results))]
-        if bad:
-            parts.append("%d need attention" % bad)
-        if unknown:
-            parts.append("%d could not be measured" % unknown)
-        self.sub_lbl.set_text(" · ".join(parts))
+        s = summary.summarise(self.results)
+        self.state_lbl.set_markup('<span foreground="%s">%s</span>'
+                                  % (s["colour"], s["text"]))
+        self.sub_lbl.set_text(s["sub"])
         self.time_lbl.set_text("last checked " + __import__("time").strftime("%H:%M:%S"))
         self.rows_box.show_all()
 

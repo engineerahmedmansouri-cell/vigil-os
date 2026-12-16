@@ -22,6 +22,22 @@ def _have_apt():
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
 
 
+def plan_cmd(action, package=None):
+    """The exact argv used to ask apt what it would do.
+
+    The `--` matters: without it apt reads a package name that starts with `-`
+    as one of its own options, so `vigil pkg install --allow-unauthenticated`
+    would change apt's behaviour instead of naming a package. With it, such a
+    name is passed through literally and apt simply does not find it.
+    """
+    return [APT, "-s", action] + (["--", package] if package else [])
+
+
+def apply_cmd(action, package=None):
+    """The exact argv used to make the change. Same `--` rule as plan_cmd."""
+    return [APT, action, "-y"] + (["--", package] if package else [])
+
+
 def parse_simulation(text):
     """Read apt's simulated transaction. Returns what apt says it would do."""
     install, remove, upgrade = [], [], []
@@ -56,7 +72,7 @@ def plan(action, package=None):
         return {"ok": False, "error": "unknown action %r" % action}
     if not _have_apt():
         return {"ok": False, "error": "apt-get is not on this machine, so nothing can be planned"}
-    cmd = [APT, "-s", action] + ([package] if package else [])
+    cmd = plan_cmd(action, package)
     p = subprocess.run(cmd, capture_output=True, text=True)
     out = (p.stdout or "") + (p.stderr or "")
     if p.returncode != 0:
@@ -106,6 +122,6 @@ def apply(action, package=None, assume_yes=False, out=print):
     if os.geteuid() != 0:
         return False, "needs root: sudo vigil pkg %s%s" % (
             action, (" " + package) if package else "")
-    p2 = subprocess.run([APT, action, "-y"] + ([package] if package else []))
+    p2 = subprocess.run(apply_cmd(action, package))
     return p2.returncode == 0, ("done" if p2.returncode == 0
                                 else "apt failed with code %d" % p2.returncode)
