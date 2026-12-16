@@ -102,6 +102,20 @@ dnsrecon
 recon-ng
 sherlock
 
+# --- toolkit, batch 2: Network, tier 0 -----------------------------------
+# Same rule as batch 1: each of these is launched once at build time and only a
+# command that answered reads READY. Deliberately not in this batch: bettercap
+# and wireshark. bettercap pulls its own iptables rules and would sit next to the
+# nftables policy added this round; wireshark is the Qt build and is worth its
+# own measurement rather than riding along with the network basics.
+nmap
+tcpdump
+socat
+netcat-traditional        # nc
+openssh-client            # ssh
+masscan
+ettercap-text-only        # ettercap
+
 # --- VIGIL --------------------------------------------------------------
 python3-gi
 gir1.2-gtk-3.0
