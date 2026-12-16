@@ -5,6 +5,7 @@ installer partitioned it, made two filesystems, and only stopped at debootstrap.
 The disk was gone by the time anything asked whether it was big enough.
 """
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -24,6 +25,11 @@ def image(dirname, name, gb):
 class MainPathRefusesBeforeWriting(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+
+    def tearDown(self):
+        # the images are sparse, but their length still counts against disk:
+        # 20 GB each, so they go as soon as the case is done
+        shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_a_disk_too_small_is_refused_and_names_both_numbers(self):
         path = image(self.dir, "small.img", 0.6)
