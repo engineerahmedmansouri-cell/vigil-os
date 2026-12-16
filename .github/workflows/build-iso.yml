@@ -27,6 +27,14 @@ on:
         type: choice
         default: full
         options: [full, minimal]
+      release:
+        # A push to main builds the image to prove main still builds it; it does
+        # not publish. Build 50 published a release from main's tree because a
+        # push could, and a release is what "latest" points at. Publishing is now
+        # something a person asks for on purpose.
+        description: 'publish this image as a prerelease (dispatch only)'
+        type: boolean
+        default: false
   push:
     branches: [main]
     # A change to the test harness or to a document does not change the image,
@@ -160,6 +168,7 @@ jobs:
           echo "ISO_PATH=$ISO" >> "$GITHUB_ENV"
 
       - name: Attach the ISO to a GitHub Release
+        if: ${{ inputs.release == true || startsWith(github.ref, 'refs/tags/') }}
         # Decision from the project owner, 16 Dec: the image goes on a Release,
         # not on an Actions artifact, because artifact storage on a free plan is
         # not something to spend on a 2-3 GB file.
@@ -212,6 +221,14 @@ jobs:
           GitHub runner; verify the hash before use.${join_note}" \
             --prerelease
           echo "release: $(gh release view "$tag" --json url -q .url)"
+
+      - name: Say why this run published nothing
+        if: ${{ !(inputs.release == true || startsWith(github.ref, 'refs/tags/')) }}
+        shell: bash
+        run: |
+          echo "This run built the image and did not publish it."
+          echo "reason: ref is ${GITHUB_REF}, and a release is only published for a tag"
+          echo "or for a dispatch with release=true. Nothing about 'latest' changed."
 
       - name: Upload the build log even when the build fails
         if: always()

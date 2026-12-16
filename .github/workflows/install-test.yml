@@ -70,6 +70,29 @@ jobs:
           done
           df -BG --output=avail /
 
+      - name: The harness's own prerequisites, before a disk is made
+        # The first run of this job died at step 8 of 9 with "debootstrap is not
+        # on this system", after a disk had already been partitioned. A missing
+        # tool in the harness is not a finding about the installer, so it is
+        # checked here, first, and fails in seconds with one line per tool.
+        shell: bash
+        run: |
+          set -uo pipefail
+          missing=0
+          for t in debootstrap sgdisk mkfs.vfat mkfs.ext4 parted losetup sfdisk \
+                   sha256sum truncate python3 docker qemu-system-x86_64 socat; do
+            if command -v "$t" >/dev/null 2>&1; then
+              echo "present: $t"
+            else
+              echo "::error::the harness needs $t and this runner does not have it"
+              missing=1
+            fi
+          done
+          [ -f /usr/share/OVMF/OVMF_CODE.fd ] || {
+            echo "::error::the boot case needs /usr/share/OVMF/OVMF_CODE.fd (ovmf)"; missing=1; }
+          [ "$missing" -eq 0 ] || exit 1
+          echo "the harness has everything it needs"
+
       - name: Build the base images
         shell: bash
         run: |

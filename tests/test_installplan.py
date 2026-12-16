@@ -35,9 +35,26 @@ class MainPathRefusesBeforeWriting(unittest.TestCase):
 
     def test_a_big_enough_disk_is_planned(self):
         path = image(self.dir, "big.img", 20)
-        result = installplan.plan("main", path)
+        result = installplan.plan("main", path, tools=lambda t: "/usr/bin/" + t,
+                                  net=lambda: True)
         self.assertTrue(result["ok"])
         self.assertEqual(6, len(result["steps"]))
+
+    def test_a_missing_tool_refuses_before_the_disk_is_touched(self):
+        path = image(self.dir, "big.img", 20)
+        result = installplan.plan(
+            "main", path, tools=lambda t: None if t == "debootstrap" else "/usr/bin/" + t,
+            net=lambda: True)
+        self.assertFalse(result["ok"])
+        self.assertIn("debootstrap", result["why"])
+        self.assertIn("nothing has been written", result["why"])
+
+    def test_an_unreachable_archive_refuses_before_the_disk_is_touched(self):
+        path = image(self.dir, "big.img", 20)
+        result = installplan.plan("main", path, tools=lambda t: "/usr/bin/" + t,
+                                  net=lambda: False)
+        self.assertFalse(result["ok"])
+        self.assertIn("cannot be reached", result["why"])
 
     def test_a_size_that_cannot_be_read_is_not_guessed_at(self):
         result = installplan.plan("main", os.path.join(self.dir, "missing.img"))

@@ -27,6 +27,8 @@ ignored. https://manpages.debian.org/unstable/live-boot-doc/persistence.conf.5.e
 
 import os
 import shlex
+import shutil
+import socket
 import stat
 
 EFI_PART = "ef00"      # EFI system partition
@@ -187,6 +189,68 @@ def _size_gb(size_gb):
     return max(4, int(size_gb))
 
 
+# Everything the main path runs before it runs it. The rule is one line: a
+# precondition that can be checked without writing must be checked before the
+# first write. The first proof run found the installer partitioning a disk and
+# then failing at debootstrap because debootstrap was not installed, which is a
+# precondition that costs nothing to check and cost the disk everything.
+MAIN_TOOLS = ["sgdisk", "mkfs.vfat", "mkfs.ext4", "debootstrap", "mount",
+              "chroot", "grub-install", "update-grub", "apt-get"]
+
+# Files the plan copies, and the file the package list is read from.
+MAIN_TREE_FILES = [
+    os.path.join("configs", "desktop", "packages-desktop.txt"),
+    os.path.join("configs", "desktop", "etc", "apt", "sources.list"),
+]
+
+ARCHIVE_HOST = ("deb.debian.org", 80)
+
+
+def archive_reachable(host=ARCHIVE_HOST, timeout=4):
+    """Whether the Debian archive answers. debootstrap needs it, so it is checked
+    before the disk is touched rather than discovered at step 8 of 9."""
+    try:
+        sock = socket.create_connection(host, timeout=timeout)
+        sock.close()
+        return True
+    except OSError:
+        return False
+
+
+def preflight(disk, tree_root=".", tools=None, net=None):
+    """Every reason this install cannot finish, found before anything is written.
+
+    Returns a list of sentences. Empty means the plan can run.
+    """
+    which = tools or shutil.which
+    problems = []
+    missing = [t for t in MAIN_TOOLS if not which(t)]
+    if missing:
+        problems.append("this system does not have %s, which the install needs "
+                        "before it starts; nothing has been written to %s."
+                        % (", ".join(missing), disk))
+    for rel in MAIN_TREE_FILES:
+        path = os.path.join(tree_root, rel) if tree_root else rel
+        if not os.path.exists(path):
+            problems.append("%s is missing from the tree, so the installed "
+                            "system would not have it; nothing has been written."
+                            % rel)
+    if not read_packages(tree_root):
+        problems.append("the package list configs/desktop/packages-desktop.txt "
+                        "is empty or unreadable, so the install would put a base "
+                        "system on the disk and stop; nothing has been written.")
+    reach = net or archive_reachable
+    try:
+        reachable = reach()
+    except Exception:
+        reachable = False
+    if not reachable:
+        problems.append("the Debian archive at %s cannot be reached, and the "
+                        "base system comes from it; nothing has been written."
+                        % ARCHIVE_HOST[0])
+    return problems
+
+
 def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root="."):
     """Install over a whole disk. This is the destructive one."""
     p1 = part_name(disk, 1)
@@ -311,6 +375,10 @@ def plan(path, target, **kw):
                            "it installs, so nothing has been written to it. Use a "
                            "larger disk, or the virtual machine path."
                            % (target, human_size(size), MIN_MAIN_GB)}
+        problems = preflight(target, tree_root,
+                             tools=kw.pop("tools", None), net=kw.pop("net", None))
+        if problems:
+            return {"ok": False, "why": " ".join(problems)}
         return {"ok": True, "steps": main_plan(target, tree_root=tree_root, **kw)}
     if path == "flash":
         if not target:
