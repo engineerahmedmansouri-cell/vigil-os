@@ -37,6 +37,22 @@ jobs:
       - name: Check out the kit
         uses: actions/checkout@v4
 
+      - name: Reclaim disk on the runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "before:"; df -BG --output=avail / /mnt /tmp
+          # The hosted runner arrives with toolchains this build never uses, and
+          # they sit on the same volume the build runs from. Removing them is the
+          # difference between 15 GB free and enough for a live ISO. None of this
+          # is part of the image; the runner is thrown away after the job.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+                      /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+                      /usr/local/share/powershell /usr/share/swift
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          sudo apt-get clean
+          echo "after:"; df -BG --output=avail / /mnt /tmp
+
       - name: What the build needs, and whether this runner can give it
         shell: bash
         run: |
@@ -64,9 +80,8 @@ jobs:
           fi
 
           # 3. Disk. The script needs 20 GB free on the directory it runs from.
-          #    The workspace lives on a small volume, so the build runs from a
-          #    copy on the runner's scratch disk. Fail here, loudly, rather than
-          #    at 90 percent.
+          #    The step above reclaimed what the runner wastes; this measures
+          #    what is actually left. Fail here, loudly, rather than at 90 percent.
           need=20
           best_dir=""; best_gb=0
           for d in /mnt "$GITHUB_WORKSPACE" /tmp; do
