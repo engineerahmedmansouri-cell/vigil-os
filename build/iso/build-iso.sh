@@ -105,6 +105,20 @@ add_lb_opt --image-name "$NAME-$VERSION-$ARCH"
 
 lb config "${LBARGS[@]}"
 
+# Feed our own package list to live-build. Without this the image is only the
+# base system plus whatever the hook installs: no desktop, no browser, no X.
+mkdir -p config/package-lists
+if [ "$PROFILE" = "minimal" ]; then
+    # base + the pieces our three packages need; no desktop layer
+    printf 'python3\npython3-gi\ngir1.2-gtk-3.0\nca-certificates\ncurl\n' \
+        > config/package-lists/vigil.list.chroot
+    say "minimal profile: package list is base + our packages only"
+else
+    grep -vE '^\s*(#|$)' "$KIT/build/iso/minimal/packages-minimal.txt" \
+        > config/package-lists/vigil.list.chroot
+    say "package list: $(grep -c . config/package-lists/vigil.list.chroot) packages from packages-minimal.txt"
+fi
+
 # live-build's own package list installs apt-listbugs, which aborts any apt run
 # that touches a package with a grave bug (dosfstools #1121742 arrives with grub
 # in the bootloader stage). It is not in our list either; this removes it from
