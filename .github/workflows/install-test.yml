@@ -276,6 +276,33 @@ jobs:
             fi
             sleep 20
           done
+          # --- the authentication step, typed at the machine, not summarised.
+          # The greeter is the gate: a wrong password must be refused and stay on
+          # the card, the right one must hand off to the session. Both are sent
+          # as keystrokes through the monitor, and both are photographed.
+          send_text() {
+            printf '%s' "$1" | fold -w1 | while read -r c; do
+              case "$c" in
+                -) k=minus ;; .) k=dot ;; ' ') k=spc ;; *) k=$c ;;
+              esac
+              mon "sendkey $k"; sleep 0.12
+            done
+            mon "sendkey ret"
+          }
+          echo "--- waiting for the gate to be on screen"
+          sleep 45
+          shoot auth-before
+          echo "--- typing a wrong password"
+          send_text 'not-the-password'
+          sleep 10
+          shoot auth-wrong
+          echo "--- typing the password the installer set"
+          send_text 'vigil-test-only'
+          sleep 30
+          shoot auth-right
+          echo "--- serial: the greeter and the session"
+          grep -aiE 'vigil-greeter|lightdm|greeter|session|demo auth|password' installed-serial.log | tail -25 || true
+
           sleep 30; shoot installed-final
           echo "--- serial tail:"; tail -40 installed-serial.log || true
           kill $QPID 2>/dev/null || true; sleep 3; kill -9 $QPID 2>/dev/null || true
@@ -291,6 +318,8 @@ jobs:
           echo "== disk hashes:"; for f in *.sha256; do echo "-- $f $(cat "$f")"; done
           echo "== screenshots:"; ls -lh *.png 2>/dev/null || echo "  none"
           echo "== installed serial tail:"; tail -30 installed-serial.log 2>/dev/null || true
+          echo "== the gate and the session:"
+          grep -aiE 'vigil-greeter|lightdm|demo auth|authentication|session' installed-serial.log 2>/dev/null | tail -20 || true
 
       - name: Keep the evidence
         if: always()
