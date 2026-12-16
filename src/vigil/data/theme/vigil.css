@@ -1,0 +1,440 @@
+/*
+ * VIGIL shared GTK 3.24 theme.
+ * Palette source: brand/brand.conf plus the supplied UI baseline.
+ * Keep selectors scoped where surfaces reuse class names (.card, .foot).
+ */
+
+/* Global defaults */
+* {
+    outline: none;
+    font-family: "Inter", "Ubuntu", sans-serif;
+    color: #F2F4F8;
+}
+
+window, .root {
+    background-color: #080A0E;
+}
+
+/* Security panel */
+.root .header {
+    background-color: #0C0F14;
+    border-bottom: 1px solid #2A3240;
+    padding: 14px 22px;
+}
+
+.brand {
+    font-family: "Inter", "Ubuntu", sans-serif;
+    font-weight: 900;
+    font-size: 19px;
+    letter-spacing: 1.6px;
+    color: #F2F4F8;
+}
+
+.brand-os {
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 2.4px;
+    color: #FF6A00;
+}
+
+.sect {
+    font-size: 11px;
+    letter-spacing: 1.4px;
+    color: #6E7683;
+}
+
+.host {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: #6E7683;
+}
+
+.root .card {
+    background-color: #12161E;
+    border: 1px solid #2A3240;
+    border-radius: 12px;
+}
+
+.summary {
+    padding: 18px 20px;
+}
+
+.sum-state {
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: .2px;
+}
+
+.sum-sub {
+    font-size: 12px;
+    color: #8B93A1;
+}
+
+.sum-time, .t {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: #5A626F;
+}
+
+button.primary, button.go {
+    background-image: none;
+    background-color: #FF6A00;
+    color: #140A02;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-weight: 700;
+    font-size: 12px;
+}
+
+button.primary:hover, button.go:hover {
+    background-color: #FF7E1F;
+}
+
+button.ghost {
+    background-image: none;
+    background-color: #161B24;
+    color: #C9D1DB;
+    border: 1px solid #2A3240;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 12px;
+}
+
+.root .row {
+    padding: 14px 20px;
+    border-bottom: 1px solid #1E242F;
+}
+
+.root .row:last-child {
+    border-bottom: none;
+}
+
+.title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #EDF1F6;
+}
+
+.detail {
+    font-size: 12px;
+    color: #98A0AD;
+}
+
+.reason {
+    font-size: 11px;
+    color: #6E7683;
+}
+
+.state {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    letter-spacing: 1.2px;
+}
+
+.root .t {
+    font-size: 10px;
+}
+
+.foot {
+    font-size: 11px;
+    color: #6E7683;
+}
+
+.root .foot {
+    padding: 12px 22px;
+    border-top: 1px solid #2A3240;
+}
+
+.markbtn {
+    background-image: none;
+    background-color: transparent;
+    border: none;
+    padding: 0;
+}
+
+.markbtn:hover {
+    background-color: #14181F;
+    border-radius: 8px;
+}
+
+/* Launcher popover */
+popover, popover.background, .launcher {
+    background-color: #0C0F14;
+    background-image: none;
+}
+
+popover, popover.background {
+    border: 1px solid #2A3240;
+    border-radius: 10px;
+}
+
+.launcher {
+    border: none;
+}
+
+.launcher viewport,
+.launcher scrolledwindow,
+.launcher scrolledwindow undershoot,
+.launcher scrolledwindow overshoot {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.launch-head {
+    padding: 14px 18px 2px 18px;
+}
+
+.launch-kicker {
+    font-size: 10px;
+    letter-spacing: 2.2px;
+    font-weight: 700;
+    color: #FF6A00;
+}
+
+.launch-count {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    color: #6E7683;
+}
+
+.launcher entry {
+    background-image: none;
+    background-color: #12161E;
+    border: 1px solid #2A3240;
+    border-radius: 8px;
+    color: #EDF1F6;
+    padding: 7px 10px;
+    font-size: 12px;
+    box-shadow: none;
+}
+
+.launcher entry image {
+    color: #6E7683;
+}
+
+.hint, .meta, .note, .launch-count {
+    font-family: "JetBrains Mono", monospace;
+}
+
+.hint {
+    font-size: 10px;
+    color: #5A626F;
+}
+
+.side {
+    padding: 2px 8px 12px 12px;
+}
+
+.side button {
+    background-image: none;
+    background-color: transparent;
+    border: none;
+    border-radius: 7px;
+    padding: 6px 10px;
+    color: #98A0AD;
+    font-size: 12px;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+.side button:hover {
+    background-color: #161B24;
+    color: #EDF1F6;
+}
+
+.side button.active {
+    background-color: #1B2129;
+    color: #FF6A00;
+}
+
+.side .n {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    color: #5A626F;
+}
+
+.side-note {
+    font-size: 9px;
+    color: #4C5460;
+}
+
+.toolicon {
+    margin-right: 2px;
+}
+
+.meta {
+    font-size: 10px;
+    color: #5A626F;
+}
+
+button.mode {
+    background-image: none;
+    background-color: #12161E;
+    color: #98A0AD;
+    border: 1px solid #2A3240;
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+    letter-spacing: 1.2px;
+}
+
+button.mode:hover {
+    color: #EDF1F6;
+    border-color: #FF6A00;
+}
+
+.side button.active .n {
+    color: #FF6A00;
+}
+
+.tool {
+    padding: 9px 14px 9px 4px;
+    border-bottom: 1px solid #161B24;
+}
+
+.tool .cmd {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: #EDF1F6;
+}
+
+.tool .cmd.missing {
+    color: #79808C;
+    font-weight: 400;
+}
+
+.tool .desc {
+    font-size: 11px;
+    color: #98A0AD;
+}
+
+.tool .desc.missing {
+    color: #4C5460;
+}
+
+button.toolbtn {
+    background-image: none;
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+button.toolbtn:hover {
+    background-color: #161B24;
+}
+
+button.toolbtn:hover .cmd {
+    color: #FF6A00;
+}
+
+.note {
+    font-size: 10px;
+    color: #8B93A1;
+}
+
+.pill {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+    letter-spacing: 1.1px;
+    padding: 3px 7px;
+    border-radius: 5px;
+}
+
+.pill.ready {
+    color: #3DDC84;
+    background-color: #0E1A13;
+}
+
+.pill.missing {
+    color: #6E7683;
+    background-color: #161B24;
+}
+
+.launch-foot {
+    padding: 10px 18px;
+    border-top: 1px solid #2A3240;
+    font-size: 10px;
+    color: #6E7683;
+}
+
+/* First-run chooser */
+window.firstrun {
+    background-color: #0C0F14;
+}
+
+.kicker {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+    letter-spacing: 2.4px;
+    color: #FF6A00;
+}
+
+.head {
+    font-size: 22px;
+    font-weight: 700;
+    color: #EDF1F6;
+}
+
+.sub {
+    font-size: 11px;
+    color: #98A0AD;
+}
+
+.preview {
+    border: 1px solid #2A3240;
+    border-radius: 9px;
+    background-color: #12161E;
+}
+
+.firstrun .card {
+    background-image: none;
+    background-color: #10141B;
+    border: 1px solid #2A3240;
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: none;
+}
+
+.firstrun .card:hover {
+    border-color: #3A4453;
+}
+
+.firstrun .card.selected {
+    border: 2px solid #FF6A00;
+    background-color: #141922;
+}
+
+.firstrun .card .name {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 1.8px;
+    color: #EDF1F6;
+    font-weight: 700;
+}
+
+.firstrun .card.selected .name {
+    color: #FF6A00;
+}
+
+.firstrun .card .what {
+    font-size: 11px;
+    color: #98A0AD;
+}
+
+.firstrun .foot {
+    font-size: 10px;
+    color: #5A626F;
+}
+
+.foot-mono {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+    color: #4C5460;
+}

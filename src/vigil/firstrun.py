@@ -184,10 +184,11 @@ def main(argv=None):
     if "--print" in argv:
         print(ui.read_view_mode())
         return 0
-    prov = Gtk.CssProvider()
-    prov.load_from_data(CSS)
-    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov,
-                                             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    if not ui.install_theme():
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     win = FirstRun()
     win.show_all()
     Gtk.main()

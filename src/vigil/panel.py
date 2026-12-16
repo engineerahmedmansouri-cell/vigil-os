@@ -246,14 +246,16 @@ class Panel(Gtk.Window):
 
 
 def main():
-    provider = Gtk.CssProvider()
-    provider.load_from_data(CSS)
-    Gtk.StyleContext.add_provider_for_screen(
-        Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-    lprovider = Gtk.CssProvider()
-    lprovider.load_from_data(LAUNCHER_CSS)
-    Gtk.StyleContext.add_provider_for_screen(
-        Gdk.Screen.get_default(), lprovider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    # One stylesheet for the panel, the launcher and the first-run chooser. The
+    # inline strings stay only as a fallback for the case where the file cannot
+    # be read at all.
+    if not ui.install_theme():
+        for data in (CSS, LAUNCHER_CSS):
+            provider = Gtk.CssProvider()
+            provider.load_from_data(data)
+            Gtk.StyleContext.add_provider_for_screen(
+                Gdk.Screen.get_default(), provider,
+                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     win = Panel()
     win.connect("destroy", Gtk.main_quit)
     win.show_all()

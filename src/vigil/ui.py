@@ -11,9 +11,29 @@ import cairo
 import gi
 
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, GdkPixbuf  # noqa: E402
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, GdkPixbuf, Gtk  # noqa: E402
 
 MARK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "mark-256.png")
+THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                     "data", "theme", "vigil.css")
+
+
+def install_theme():
+    """Load the shared stylesheet for every VIGIL surface.
+
+    One file, loaded once per process. Returns True when it was applied, so a
+    caller can fall back to its own inline styling instead of drawing unstyled.
+    """
+    try:
+        provider = Gtk.CssProvider()
+        provider.load_from_path(THEME)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        return True
+    except Exception:
+        return False
 
 
 def paint_mark(cr, width, height, mark_height=300, alpha=0.10,
