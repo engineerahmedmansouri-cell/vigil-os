@@ -12,6 +12,12 @@ Four rules, each one from something that goes wrong in real installers:
    and the last screen shows its path.
 4. No shell. Every command is an argv list, so nothing in a path or a hostname
    can turn into a second command.
+
+A secret never leaves the process that typed it. `passwd` reads the password on
+stdin, so the command line, the command list on screen and the log all show the
+command with a note instead of the value; and every line that reaches the log is
+scrubbed of the secret first, in case a program echoes something we did not
+expect.
 """
 import os
 import shlex
@@ -20,6 +26,19 @@ import subprocess
 import time
 
 LOG_DIR = "/var/log/vigil"
+
+SECRET_MARK = "********"
+
+
+def shown(cmd):
+    """How a command is written down, wherever it is written down."""
+    if isinstance(cmd, dict):
+        if "write" in cmd:
+            return "write " + cmd["write"]
+        if "argv" in cmd:
+            return shlex.join(cmd["argv"])
+        return "?"
+    return shlex.join(cmd)
 
 
 def confirm_token(disk):
@@ -57,17 +76,30 @@ def log_path(when=None):
 class Run(object):
     """One execution of a plan. Feed it steps, watch it work or stop."""
 
-    def __init__(self, steps, log=None, on_line=None):
+    def __init__(self, steps, log=None, on_line=None, secrets=None):
         self.steps = steps
         self.log = log or log_path()
         self.on_line = on_line or (lambda line: None)
+        self.secrets = [x for x in (secrets or []) if x]
+        for step in steps:
+            for cmd in step.get("cmds", []):
+                if isinstance(cmd, dict) and cmd.get("stdin"):
+                    self.secrets.extend(x for x in cmd["stdin"] if x)
         self.done = []          # (step title, command) that succeeded
         self.not_reached = []   # commands after the failure
         self.failed = None      # {"step", "cmd", "code", "output"}
         self.ok = False
 
     # -- the log -----------------------------------------------------------
+    def _scrub(self, line):
+        """No secret reaches the screen or the log, whatever a program prints."""
+        for secret in self.secrets:
+            if secret and secret in line:
+                line = line.replace(secret, SECRET_MARK)
+        return line
+
     def _write(self, line):
+        line = self._scrub(line)
         self.on_line(line)
         try:
             with open(self.log, "a") as fh:
@@ -108,7 +140,16 @@ class Run(object):
                         continue
                 self.done.append((title, ["write", cmd["write"]]))
                 continue
-            self._write("$ " + shlex.join(cmd))
+            secret_stdin = None
+            if isinstance(cmd, dict) and "argv" in cmd:
+                self._write("$ " + shlex.join(cmd["argv"])
+                            + "   (input on stdin, not shown)")
+                secret_stdin = "\n".join(cmd.get("stdin") or []) + "\n"
+                if not cmd.get("stdin"):
+                    secret_stdin = ""
+                cmd = cmd["argv"]
+            else:
+                self._write("$ " + shlex.join(cmd))
             if dry:
                 self.done.append((title, cmd))
                 continue
@@ -126,7 +167,9 @@ class Run(object):
             try:
                 proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT,
-                                        universal_newlines=True, bufsize=1)
+                                        universal_newlines=True, bufsize=1,
+                                        stdin=subprocess.PIPE
+                                        if secret_stdin is not None else None)
             except FileNotFoundError:
                 self.failed = {"step": title, "cmd": cmd, "code": 127,
                                "output": "%s is not on this system" % cmd[0]}
@@ -137,6 +180,12 @@ class Run(object):
                                "output": "not permitted"}
                 self._write("!! not permitted: this needs root")
                 continue
+            if secret_stdin is not None:
+                try:
+                    proc.stdin.write(secret_stdin)
+                    proc.stdin.close()
+                except OSError:
+                    pass
             for line in proc.stdout:
                 self._write("   " + line.rstrip("\n"))
             code = proc.wait()
@@ -161,9 +210,9 @@ class Run(object):
         if ran == 0:
             return ("Stopped before anything was written: %s failed with %s. The "
                     "disk %s is exactly as it was."
-                    % (shlex.join(f["cmd"]), f["code"], disk))
+                    % (shown(f["cmd"]), f["code"], disk))
         half = ("%s stopped on %s (exit %s) after %d commands had already run."
-                % (path.upper(), shlex.join(f["cmd"]), f["code"], ran))
+                % (path.upper(), shown(f["cmd"]), f["code"], ran))
         if path == "main":
             if ran <= 4:
                 return (half + " The disk has been partitioned, and possibly "
@@ -183,10 +232,10 @@ class Run(object):
         lines = []
         lines.append("steps that completed: %d" % len(self.done))
         if self.failed:
-            lines.append("failed: %s (exit %s)" % (shlex.join(self.failed["cmd"]),
+            lines.append("failed: %s (exit %s)" % (shown(self.failed["cmd"]),
                                                    self.failed["code"]))
         lines.append("commands not reached: %d" % len(self.not_reached))
         for title, cmd in self.not_reached:
-            lines.append("   not run: " + shlex.join(cmd))
+            lines.append("   not run: " + shown(cmd))
         lines.append("log: %s" % self.log)
         return "\n".join(lines)

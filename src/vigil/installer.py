@@ -26,6 +26,8 @@ CSS = """
 .stepno { font-family: "JetBrains Mono", monospace; font-size: 10px; color: #6E7683; letter-spacing: 2px; }
 .steplabel { font-family: "JetBrains Mono", monospace; font-size: 11px; color: #8A929E; letter-spacing: 1.4px; }
 .steplabel.on { color: #EDF1F6; }
+.steplabel.done { color: #5C6673; }
+.steplabel.skipped { color: #4A5260; }
 .headline { font-size: 22px; font-weight: 700; color: #EDF1F6; }
 .sub { font-size: 12px; color: #8A929E; }
 .card { background-color: #12161E; background-image: none; box-shadow: none;
@@ -41,6 +43,14 @@ CSS = """
 .devmeta { font-size: 10px; color: #6E7683; }
 .plan { font-family: "JetBrains Mono", monospace; font-size: 10px; color: #C8CFDA; }
 .foot { font-family: "JetBrains Mono", monospace; font-size: 10px; color: #FFC53D; }
+.flabel { font-family: "JetBrains Mono", monospace; font-size: 10px; color: #6E7683; letter-spacing: 1.6px; }
+.field { background-color: #0C0F14; background-image: none; border: 1px solid #2A3240;
+         border-radius: 6px; color: #EDF1F6; font-family: "JetBrains Mono", monospace;
+         font-size: 13px; padding: 7px 10px; }
+.field:focus { border-color: #FF6A00; }
+.makes { font-size: 12px; color: #EDF1F6; }
+.notmakes { font-size: 12px; color: #8A929E; }
+.bad { font-family: "JetBrains Mono", monospace; font-size: 11px; color: #FF5C5C; }
 button.go { background-color: #FF6A00; background-image: none; box-shadow: none;
             color: #0A0E14; font-weight: 700;
             border: none; border-radius: 6px; padding: 7px 18px; }
@@ -52,21 +62,29 @@ button.back { background: none; background-image: none; box-shadow: none;
 
 
 def block_devices():
-    """Real disks, read from /sys/block. Loop and ram are not candidates."""
-    out = []
+    """Disks that could hold an install, and the ones that cannot with the reason.
+
+    `installplan.target_reason()` decides; this only reads /sys/block. A device
+    that is not storage is still reported, because "why is my disk not here" is a
+    question the screen should answer without a terminal.
+    """
+    offer, skipped = [], []
     try:
         names = sorted(os.listdir("/sys/block"))
     except OSError:
-        return out
+        return offer, skipped
     for name in names:
-        if name.startswith(("loop", "ram", "zram", "dm-", "sr")):
-            continue
         base = os.path.join("/sys/block", name)
         try:
             with open(os.path.join(base, "size")) as fh:
                 sectors = int(fh.read().strip())
-            size_gb = sectors * 512 / (1000 ** 3)
         except (OSError, ValueError):
+            sectors = 0
+        size_bytes = sectors * 512
+        reason = installplan.target_reason(name, size_bytes)
+        if reason:
+            skipped.append({"dev": "/dev/" + name, "reason": reason,
+                            "short": installplan.short_reason(name)})
             continue
         model = ""
         for cand in ("device/model", "device/name"):
@@ -80,14 +98,14 @@ def block_devices():
             removable = open(os.path.join(base, "removable")).read().strip() == "1"
         except OSError:
             removable = False
-        out.append({"dev": "/dev/" + name, "size_gb": size_gb, "model": model,
-                    "removable": removable})
-    return out
+        offer.append({"dev": "/dev/" + name, "size_gb": size_bytes / (1000 ** 3),
+                      "model": model, "removable": removable})
+    return offer, skipped
 
 
 class Installer(Gtk.Window):
-    STEP_NAMES = (("01", "WHERE"), ("02", "TARGET"), ("03", "PLAN"),
-                  ("04", "CONFIRM"), ("05", "RUN"))
+    STEP_NAMES = (("01", "WHERE"), ("02", "TARGET"), ("03", "ACCOUNT"),
+                  ("04", "PLAN"), ("05", "CONFIRM"), ("06", "RUN"))
 
     def __init__(self):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
@@ -101,6 +119,10 @@ class Installer(Gtk.Window):
         self.queue = []
         self.typed = ""
         self.mismatch = ""
+        self.user = ""
+        self.pw1 = ""
+        self.pw2 = ""
+        self.account_why = ""
 
         self.get_style_context().add_class("installer")
         # An EventBox paints its own background, so the surface is our colour and
@@ -188,10 +210,23 @@ class Installer(Gtk.Window):
     FOOT_RUN = "commands run as root. every line is also in the log named below."
 
     def _paint(self):
-        self.foot.set_text(self.FOOT_RUN if self.step == 4 else self.FOOT_NOT_YET)
+        self.foot.set_text(self.FOOT_RUN if self.step == 5 else self.FOOT_NOT_YET)
         for i, lab in enumerate(self.step_labels):
             ctx = lab.get_style_context()
-            ctx.add_class("on") if i == self.step else ctx.remove_class("on")
+            for cls in ("on", "done", "skipped"):
+                ctx.remove_class(cls)
+            if i == 2 and self.path == "flash":
+                # Struck through as well as dimmed: a skipped step has to read as
+                # skipped at a glance, not as the next thing that will happen.
+                lab.set_markup("<span size=\"small\"><s>%s</s>  not on this path"
+                               "</span>" % self.STEP_NAMES[i][1])
+                ctx.add_class("skipped")
+            else:
+                lab.set_text(self.STEP_NAMES[i][1])
+                if i == self.step:
+                    ctx.add_class("on")
+                elif i < self.step:
+                    ctx.add_class("done")
         self._clear()
         self.back.set_sensitive(self.step > 0)
         if self.step == 0:
@@ -199,8 +234,10 @@ class Installer(Gtk.Window):
         elif self.step == 1:
             self._paint_targets()
         elif self.step == 2:
-            self._paint_plan()
+            self._paint_account()
         elif self.step == 3:
+            self._paint_plan()
+        elif self.step == 4:
             self._paint_confirm()
         else:
             self._paint_run()
@@ -268,12 +305,19 @@ class Installer(Gtk.Window):
             if not self.target:
                 self.target = entry.get_text()
         else:
-            devices = block_devices()
+            devices, skipped = block_devices()
             if not devices:
-                empty = Gtk.Label(label="No block devices were readable from this "
-                                        "machine, so there is nothing to offer.")
+                # Every device was ruled out. Say which and why, in words: an
+                # empty list with no explanation reads as a broken window.
+                lines = ["No device on this machine can hold an install:"]
+                for d in skipped:
+                    lines.append("    %s - %s" % (d["dev"], d["reason"]))
+                lines.append("Attach a disk, or use the image-file path, which "
+                             "needs no device at all.")
+                empty = Gtk.Label(label="\n".join(lines))
                 empty.get_style_context().add_class("cardbody")
                 empty.set_xalign(0)
+                empty.set_line_wrap(True)
                 self.body.pack_start(empty, False, False, 0)
             for d in devices:
                 row = Gtk.EventBox()
@@ -287,9 +331,13 @@ class Installer(Gtk.Window):
                 inner.set_margin_end(14)
                 name = Gtk.Label(label=d["dev"])
                 name.get_style_context().add_class("dev")
-                meta = Gtk.Label(label="%s  %.0f GB  %s" % (
-                    "removable" if d["removable"] else "fixed", d["size_gb"],
-                    d["model"] or "no model reported"))
+                # No model is not a fact worth a sentence: a virtio disk simply
+                # has no model file, and "no model reported" reads as a fault.
+                bits = ["removable" if d["removable"] else "fixed",
+                        "%.0f GB" % d["size_gb"]]
+                if d["model"]:
+                    bits.append(d["model"])
+                meta = Gtk.Label(label="  ".join(bits))
                 meta.get_style_context().add_class("devmeta")
                 meta.set_xalign(0)
                 inner.pack_start(name, False, False, 0)
@@ -297,6 +345,13 @@ class Installer(Gtk.Window):
                 row.add(inner)
                 row.connect("button-press-event", self._on_pick, self._pick_target, d["dev"])
                 self.body.pack_start(row, False, False, 0)
+            if skipped:
+                notoff = Gtk.Label(label="not offered: "
+                                   + installplan.summarise_skipped(skipped))
+                notoff.get_style_context().add_class("devmeta")
+                notoff.set_xalign(0)
+                notoff.set_line_wrap(True)
+                self.body.pack_start(notoff, False, False, 0)
             warn = Gtk.Label(label="A disk that holds this running system is not a "
                                    "target: the plan would be writing to the device "
                                    "it is reading from.")
@@ -306,11 +361,120 @@ class Installer(Gtk.Window):
             self.body.pack_start(warn, False, False, 0)
         self.next.set_sensitive(bool(self.target))
 
+    def _paint_account(self):
+        self.headline.set_text("The account you will log in with")
+        self.sub.set_text(
+            "Made by this installer, before the disk is touched, so the machine is "
+            "finished when it boots: it comes up to the greeter and asks for this "
+            "password. Nothing is written while you type.")
+        self.next.set_label("BUILD THE PLAN")
+
+        fields = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        fields.set_margin_top(14)
+        fields.set_margin_bottom(14)
+        fields.set_margin_start(16)
+        fields.set_margin_end(16)
+
+        def labelled(text, value, secret):
+            lab = Gtk.Label(label=text)
+            lab.get_style_context().add_class("flabel")
+            lab.set_xalign(0)
+            entry = Gtk.Entry()
+            entry.get_style_context().add_class("field")
+            entry.set_text(value)
+            entry.set_width_chars(28)
+            if secret:
+                entry.set_visibility(False)
+                entry.set_invisible_char("*")
+            entry.connect("changed", self._on_account_typed)
+            fields.pack_start(lab, False, False, 0)
+            fields.pack_start(entry, False, False, 0)
+            return entry
+
+        self.user_entry = labelled("USERNAME", self.user, False)
+        self.pw1_entry = labelled("PASSWORD", self.pw1, True)
+        self.pw2_entry = labelled("PASSWORD, AGAIN", self.pw2, True)
+        rules = Gtk.Label(label="lowercase, starting with a letter, up to 32 "
+                                "characters; eight characters minimum for the "
+                                "password. Both fields are masked and neither is "
+                                "written anywhere.")
+        rules.get_style_context().add_class("devmeta")
+        rules.set_xalign(0)
+        rules.set_line_wrap(True)
+        fields.pack_start(rules, False, False, 0)
+        card = Gtk.EventBox()
+        card.get_style_context().add_class("card")
+        card.add(fields)
+        self.body.pack_start(card, False, False, 0)
+
+        # The preview: what this step creates, and what it deliberately does not.
+        prev = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        prev.set_margin_top(12)
+        prev.set_margin_bottom(12)
+        prev.set_margin_start(16)
+        prev.set_margin_end(16)
+        self.makes_lbl = Gtk.Label(label="")
+        self.makes_lbl.get_style_context().add_class("makes")
+        self.makes_lbl.set_xalign(0)
+        self.makes_lbl.set_line_wrap(True)
+        self.not_lbl = Gtk.Label(label="")
+        self.not_lbl.get_style_context().add_class("notmakes")
+        self.not_lbl.set_xalign(0)
+        self.not_lbl.set_line_wrap(True)
+        head_a = Gtk.Label(label="THIS STEP CREATES")
+        head_a.get_style_context().add_class("flabel")
+        head_a.set_xalign(0)
+        head_b = Gtk.Label(label="IT DOES NOT")
+        head_b.get_style_context().add_class("flabel")
+        head_b.set_xalign(0)
+        for w in (head_a, self.makes_lbl, head_b, self.not_lbl):
+            prev.pack_start(w, False, False, 0)
+        pcard = Gtk.EventBox()
+        pcard.get_style_context().add_class("card")
+        pcard.add(prev)
+        self.body.pack_start(pcard, False, False, 0)
+
+        self.account_lbl = Gtk.Label(label=self.account_why)
+        self.account_lbl.get_style_context().add_class("bad")
+        self.account_lbl.set_xalign(0)
+        self.account_lbl.set_line_wrap(True)
+        self.body.pack_start(self.account_lbl, False, False, 0)
+
+        self._refresh_account()
+
+    def _refresh_account(self):
+        """One place where the typed account becomes the preview and the gate."""
+        user = self.user or "(no name yet)"
+        self.makes_lbl.set_text(
+            "%s, in sudo, with /home/%s and /bin/bash. One password, and it is the "
+            "one the greeter asks for on the first boot."
+            % (user, self.user or "..."))
+        self.not_lbl.set_text(
+            "a root password, autologin of any kind, a second administrator, or "
+            "anything on the disk. This screen writes nothing.")
+        ok, why = installplan.check_account(self.user, self.pw1,
+                                           self.pw2 if self.pw2 else None)
+        if not self.pw2 and ok is False and "not the same" in why:
+            ok, why = installplan.check_account(self.user, self.pw1)
+        # Nothing typed yet is not an error: the rules are already on screen.
+        if not self.user and not self.pw1 and not self.pw2:
+            ok, why = False, ""
+        self.account_why = "" if ok else why
+        self.account_lbl.set_text(self.account_why)
+        self.next.set_sensitive(ok)
+
+    def _on_account_typed(self, _entry):
+        self.user = self.user_entry.get_text().strip()
+        self.pw1 = self.pw1_entry.get_text()
+        self.pw2 = self.pw2_entry.get_text()
+        self._refresh_account()
+
     def _paint_plan(self):
         self.headline.set_text("This is what would run")
         self.next.set_label("CONFIRM")
         self.next.set_sensitive(True)
-        result = installplan.plan(self.path, self.target)
+        result = installplan.plan(self.path, self.target,
+                                  account=self._account())
         self.sub.set_text("Read it. Every line is a command that would run as root, "
                           "in this order.")
         view = Gtk.ScrolledWindow()
@@ -414,18 +578,23 @@ class Installer(Gtk.Window):
     def _start_run(self):
         import threading
         try:
-            result = installplan.plan(self.path, self.target, tree_root=self._tree())
+            result = installplan.plan(self.path, self.target, tree_root=self._tree(),
+                                      account=self._account())
         except Exception as exc:                 # noqa: BLE001
             self.queue.append("!! the plan could not be built: %s" % exc)
             self.queue.append("!! nothing has been run.")
             self._run_thread = None
             return
         steps = result.get("steps") or []
-        self.run = executor.Run(steps, on_line=self.queue.append)
+        self.run = executor.Run(steps, on_line=self.queue.append,
+                                secrets=[self.pw1])
         self.run.steps = steps
         self._run_thread = threading.Thread(target=self.run.start, daemon=True)
         self._run_thread.start()
         GLib.timeout_add(120, self._drain)
+
+    def _account(self):
+        return {"user": self.user, "password": self.pw1}
 
     @staticmethod
     def _tree():
@@ -471,24 +640,40 @@ class Installer(Gtk.Window):
         if self.step == 0 and self.path:
             self.step = 1
         elif self.step == 1 and self.target:
-            self.step = 2
-        elif self.step == 2 and self.target:
+            # The flash path keeps the live system's own user; there is no
+            # account to make, so the step is skipped rather than shown empty.
+            self.step = 3 if self.path == "flash" else 2
+        elif self.step == 2:
+            ok, why = installplan.check_account(self.user, self.pw1,
+                                               self.pw2 if self.pw2 else None)
+            if not ok:
+                self.account_why = why
+                self._paint()
+                return
+            self.step = 3
+        elif self.step == 3 and self.target:
             ok, why = executor.check_confirmation(self.target, self.typed)
             self.mismatch = "" if ok else why
-            self.step = 3
-        elif self.step == 3:
+            self.step = 4
+        elif self.step == 4:
             ok, why = executor.check_confirmation(self.target, self.typed)
             if not ok:
                 self.mismatch = why
                 self._paint()
                 return
-            self.step = 4
+            self.step = 5
         self._paint()
 
     def _on_back(self, _btn):
         if self.step > 0:
-            self.step -= 1
+            if self.step == 3 and self.path == "flash":
+                self.step = 1
+            else:
+                self.step -= 1
             self._paint()
+
+
+DEMO_PASSWORD = "demo-password-not-a-real-one"
 
 
 def main(argv=None):
@@ -508,6 +693,13 @@ def main(argv=None):
             win.path = argv[argv.index("--path") + 1]
         if "--target" in argv:
             win.target = argv[argv.index("--target") + 1]
+        # Captures need a filled-in account. It is a demo value from this file,
+        # not an argument, so no password ever appears on a command line or in
+        # the capture log.
+        if "--demo-account" in argv:
+            win.user = "ahmed"
+            win.pw1 = DEMO_PASSWORD
+            win.pw2 = DEMO_PASSWORD if "--demo-mismatch" not in argv else "not-it"
         win.step = want
         win._paint()
     Gtk.main()

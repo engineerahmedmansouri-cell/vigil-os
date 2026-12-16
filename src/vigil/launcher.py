@@ -21,10 +21,8 @@ import time
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk  # noqa: E402
+from gi.repository import Gtk, Gdk  # noqa: E402
 
-from . import launchcheck  # noqa: E402
-from . import toolgate  # noqa: E402
 from . import ui  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "tools.json")
@@ -49,10 +47,8 @@ TERMINALS = [
     ("xterm", ["-e", "{runner}", "{cmd}"]),
 ]
 
-# One launch path for every tool: the guard, which puts the tool in a systemd
-# user scope with a memory ceiling and records what it stopped. There is no
-# second path on purpose.
-RUNNER = "/usr/local/bin/vigil-guard"
+RUNNER = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                      "..", "bin", "vigil-run"))
 
 CSS = b"""
 popover, popover.background, .launcher { background-color: #0C0F14; background-image: none; }
@@ -96,13 +92,34 @@ button.toolbtn:hover .cmd { color: #FF6A00; }
 .pill { font-family: "JetBrains Mono", monospace; font-size: 9px; letter-spacing: 1.1px; padding: 3px 7px; border-radius: 5px; }
 .pill.ready { color: #3DDC84; background-color: #0E1A13; }
 .pill.missing { color: #6E7683; background-color: #161B24; }
-/* installed and it will not start: neither ready nor absent, and it has to look
-   like a fault, not like an empty slot */
-.pill.failed { color: #FFB020; background-color: #241A08; }
 .launch-foot { padding: 10px 18px; border-top: 1px solid #2A3240; font-size: 10px; color: #6E7683; }
 .markbtn { background-image: none; background-color: transparent; border: none; padding: 0; }
 .markbtn:hover { background-color: #14181F; border-radius: 8px; }
 """
+
+
+def _arithmetic(text):
+    """Return the value of a plain arithmetic expression, or None.
+
+    Only numbers and the four operators, so the field can never run anything.
+    """
+    import ast
+    allowed = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant,
+               ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Mod, ast.Pow, ast.USub, ast.UAdd)
+    try:
+        tree = ast.parse(text, mode="eval")
+    except SyntaxError:
+        return None
+    for node in ast.walk(tree):
+        if not isinstance(node, allowed):
+            return None
+    try:
+        value = eval(compile(tree, "<field>", "eval"), {"__builtins__": {}}, {})
+    except Exception:                            # noqa: BLE001
+        return None
+    if isinstance(value, float):
+        return ("%.6f" % value).rstrip("0").rstrip(".")
+    return value if isinstance(value, int) else None
 
 
 def _theme_icon(cmd):
@@ -174,30 +191,11 @@ class Launcher(Gtk.Popover):
         return tools
 
     def _check(self):
-        """Ready means: on this machine, and launched once without failing.
-
-        Presence alone is not enough. A package can unpack a binary that cannot
-        load, and "installed" would then be a claim about a file rather than
-        about a tool. The build runs every command once and writes what happened
-        to /usr/share/vigil/launch-check.jsonl; this reads it. Where there is no
-        record at all - a development machine - presence is all there is, and
-        the footer says so rather than implying a launch that never happened.
-        """
-        record = launchcheck.load()
+        """Which of these binaries is on this machine, right now."""
         self.states = {}
-        self.state = {}
-        self.why = {}
         for t in self.tools:
             cmd = t.get("command") or t.get("name")
-            state, why = launchcheck.verdict(cmd, shutil.which(cmd) is not None, record)
-            self.states[t["name"]] = state == launchcheck.READY
-            self.state[t["name"]] = state
-            self.why[t["name"]] = why
-        self.record_present = record is not None
-        # why a tool that is not in the image is not in it: the build's own
-        # verdict, written into the image, so a gap on screen has a sentence
-        # under it instead of nothing
-        self.refusals = toolgate.load()
+            self.states[t["name"]] = shutil.which(cmd) is not None
 
     def _sections(self):
         seen = []
@@ -240,6 +238,7 @@ class Launcher(Gtk.Popover):
         self.search = Gtk.SearchEntry()
         self.search.set_placeholder_text("Search a tool, a command, or what it does")
         self.search.connect("search-changed", self._on_search)
+        self.search.connect("key-press-event", self._on_entry_key)
         wrap = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         wrap.set_margin_start(18)
         wrap.set_margin_end(18)
@@ -272,10 +271,8 @@ class Launcher(Gtk.Popover):
         foot = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         foot.get_style_context().add_class("launch-foot")
         rule = Gtk.Label(
-            label="Every entry is checked when this panel opens: the binary has to be "
-                  "on this machine, and the build has to have launched it once "
-                  "without failing. Missing tools stay listed and say so, and a tool "
-                  "that is installed but will not start says that instead of either.")
+            label="Every entry is looked up on this machine with which() when this panel opens. "
+                  "Missing tools stay listed and say so — none is hidden and none is shown as working.")
         rule.set_line_wrap(True)
         rule.set_xalign(0)
         foot.pack_start(rule, False, False, 0)
@@ -360,33 +357,70 @@ class Launcher(Gtk.Popover):
         self._fill()
 
     def _on_search(self, entry):
-        self.query = entry.get_text().strip().lower()
+        self.query = entry.get_text().strip()
         self._fill()
+
+    def _on_entry_key(self, _entry, event):
+        """Enter runs the first thing on the list, arrows move between rows."""
+        if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            first = self._first_target()
+            if first is not None:
+                first.clicked()
+            return True
+        if event.keyval in (Gdk.KEY_Down, Gdk.KEY_Up):
+            self._step_focus(1 if event.keyval == Gdk.KEY_Down else -1)
+            return True
+        return False
+
+    def _targets(self):
+        out = []
+        for child in self.list.get_children():
+            if isinstance(child, Gtk.Button):
+                out.append(child)
+        return out
+
+    def _first_target(self):
+        t = self._targets()
+        return t[0] if t else None
+
+    def _step_focus(self, step):
+        t = self._targets()
+        if not t:
+            return
+        try:
+            i = t.index(self.get_focus())
+        except ValueError:
+            i = -1
+        nxt = max(0, min(len(t) - 1, i + step))
+        t[nxt].grab_focus()
 
     def _on_show(self, *_):
         self._check()
         self._build_side()
         self._fill()
         ready = sum(1 for v in self.states.values() if v)
-        broken = sum(1 for s in self.state.values() if s == launchcheck.FAILED)
-        # the word after the count is the honest part: with a launch record,
-        # every READY above was started once at build time; without one, this
-        # machine has only been asked whether the file is there. A tool that is
-        # installed and will not start is counted separately, because it is a
-        # different fact from a tool that is not there.
-        self.count_lbl.set_text("%d of %d launched%s%s · checked %s"
-                                % (ready, len(self.tools),
-                                   ", %d failed to launch" % broken if broken else "",
-                                   "" if self.record_present else " (presence only, no launch record here)",
-                                   time.strftime("%H:%M:%S")))
+        self.count_lbl.set_text("%d of %d installed · checked %s"
+                                % (ready, len(self.tools), time.strftime("%H:%M:%S")))
         self.search.grab_focus()
 
     def _fill(self):
         for child in self.list.get_children():
             self.list.remove(child)
 
-        q = self.query
+        q = self.query.lower()
         shown = 0
+
+        # Before the catalogue: the three things a single field owes you that a
+        # list of tools cannot - a sum, a file, and our own verbs. KRunner is
+        # the reference for a field that answers instead of only filtering.
+        for extra in self._extras(self.query):
+            self.list.pack_start(self._action_row(extra), False, False, 0)
+            shown += 1
+
+        # Two characters match almost everything in a 96-entry catalogue, so the
+        # field does not filter until there are three of them.
+        if len(q) < 3:
+            q = ""
         for t in self.tools:
             if self.section != "All" and t["category"] != self.section:
                 continue
@@ -403,6 +437,84 @@ class Launcher(Gtk.Popover):
             empty.set_xalign(0)
             self.list.pack_start(empty, False, False, 0)
         self.list.show_all()
+
+    def _extras(self, raw):
+        """What else the field can answer: a sum, a path, one of our verbs."""
+        q = (raw or "").strip()
+        out = []
+        if not q:
+            return out
+
+        val = _arithmetic(q)
+        if val is not None:
+            out.append({"kind": "sum", "label": "%s = %s" % (q, val),
+                        "desc": "the field answers arithmetic; Enter copies the result",
+                        "value": str(val)})
+
+        low = q.lower()
+        for verb, target, desc in (
+                ("checks", "vigil-panel", "the six checks, measured now"),
+                ("vigil checks", "vigil-panel", "the six checks, measured now"),
+                ("panel", "vigil-panel", "the security panel"),
+                ("status", "vigil status", "the same six checks in text")):
+            if low == verb:
+                out.append({"kind": "verb", "label": verb, "desc": desc,
+                            "target": target})
+
+        if q.startswith("/") or q.startswith("~"):
+            import glob
+            hits = sorted(glob.glob(os.path.expanduser(q) + "*"))[:6]
+            for hit in hits:
+                out.append({"kind": "file", "label": os.path.basename(hit),
+                            "desc": hit, "target": hit})
+        return out
+
+    def _action_row(self, extra):
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        row.get_style_context().add_class("tool")
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        lab = Gtk.Label(label=extra["label"])
+        lab.get_style_context().add_class("cmd")
+        lab.set_xalign(0)
+        desc = Gtk.Label(label=extra["desc"])
+        desc.get_style_context().add_class("desc")
+        desc.set_xalign(0)
+        left.pack_start(lab, False, False, 0)
+        left.pack_start(desc, False, False, 0)
+        row.pack_start(left, True, True, 0)
+        btn = Gtk.Button()
+        btn.get_style_context().add_class("toolbtn")
+        btn.add(row)
+        btn.set_relief(Gtk.ReliefStyle.NONE)
+        btn.connect("clicked", lambda _b, e=extra: self._run_extra(e))
+        return btn
+
+    def _run_extra(self, extra):
+        if extra["kind"] == "sum":
+            try:
+                clip = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+                clip.set_text(extra["value"], -1)
+                self._note("%s - copied to the clipboard" % extra["label"])
+            except Exception:                    # noqa: BLE001
+                self._note(extra["label"])
+            return
+        target = extra["target"]
+        if extra["kind"] == "file":
+            import subprocess
+            try:
+                subprocess.Popen(["xdg-open", target],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self._note("opening %s" % target)
+            except Exception as exc:             # noqa: BLE001
+                self._note("could not open it: %s" % exc)
+            return
+        import subprocess
+        try:
+            subprocess.Popen(["vigil-panel"] if target == "vigil-panel" else target.split(),
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._note("running %s" % target)
+        except Exception as exc:                 # noqa: BLE001
+            self._note("could not start it: %s" % exc)
 
     # -- running ----------------------------------------------------------
     def _note(self, text):
@@ -455,7 +567,7 @@ class Launcher(Gtk.Popover):
         if not term:
             self._note("no terminal found to run %s in" % cmd)
             return
-        runner = RUNNER if os.path.exists(RUNNER) else "vigil-guard"
+        runner = RUNNER if os.path.exists(RUNNER) else "vigil-run"
         argv = [term] + [a.format(cmd=cmd, runner=runner) for a in template]
         try:
             subprocess.Popen(argv, close_fds=True)
@@ -491,10 +603,7 @@ class Launcher(Gtk.Popover):
         if not ready:
             cmd.get_style_context().add_class("missing")
         cmd.set_xalign(0)
-        refused = None
-        if not ready:
-            refused = toolgate.refusal_reason(t.get("package"), getattr(self, "refusals", {}))
-        desc = Gtk.Label(label=refused or t.get("ar") or t.get("description", ""))
+        desc = Gtk.Label(label=t.get("ar") or t.get("description", ""))
         desc.get_style_context().add_class("desc")
         if not ready:
             desc.get_style_context().add_class("missing")
@@ -523,27 +632,15 @@ class Launcher(Gtk.Popover):
             left.pack_start(meta, False, False, 0)
         row.pack_start(left, True, True, 0)
 
-        state = self.state.get(t["name"], launchcheck.MISSING)
-        if state == launchcheck.READY:
-            pill = Gtk.Label(label="READY")
-            pill.get_style_context().add_class("pill")
-            pill.get_style_context().add_class("ready")
-        elif state == launchcheck.FAILED:
-            pill = Gtk.Label(label="WON'T START")
-            pill.set_tooltip_text(self.why.get(t["name"]) or "installed, but it did not start")
-            pill.get_style_context().add_class("pill")
-            pill.get_style_context().add_class("failed")
-        else:
-            pill = Gtk.Label(label="NOT INSTALLED")
-            pill.get_style_context().add_class("pill")
-            pill.get_style_context().add_class("missing")
+        pill = Gtk.Label(label="READY" if ready else "NOT INSTALLED")
+        pill.get_style_context().add_class("pill")
+        pill.get_style_context().add_class("ready" if ready else "missing")
         pill.set_valign(Gtk.Align.CENTER)
         row.pack_end(pill, False, False, 0)
 
         if not ready:
-            row.set_tooltip_text("%s: %s"
-                                 % (t.get("command") or t["name"],
-                                    self.why.get(t["name"]) or "not installed on this machine"))
+            row.set_tooltip_text("%s is not installed on this machine (package %s). Nothing to run."
+                                 % (t.get("command") or t["name"], t.get("package", "?")))
             return row
 
         btn = Gtk.Button()

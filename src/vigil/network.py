@@ -95,6 +95,37 @@ def default_route():
     return best
 
 
+def link_state(name, operstate, carrier_raw, addrs):
+    """The link state, and how it was decided.
+
+    `operstate` is the driver's answer, and it is not always one of up/down:
+    loopback reports `unknown` on every Linux system, because a loopback device
+    has no carrier to report on. Showing that as UNKNOWN tells a person their
+    loopback is broken when it is working perfectly, so the rule is:
+
+      lo                                    -> up, by definition
+      operstate up                          -> up
+      operstate unknown + carrier 1         -> up (the driver just does not say)
+      operstate unknown + carrier unreadable-> up if it holds an address
+      anything else                         -> down
+
+    The second return value is the sentence that explains the answer, so a
+    state that really is unknown can say what was read instead of a bare word.
+    """
+    if name == "lo":
+        return "up", "loopback is up by definition; operstate %r is the kernel's way " \
+                     "of saying a loopback has no carrier to report" % (operstate or "?")
+    if operstate == "up":
+        return "up", "operstate up"
+    if operstate == "unknown":
+        if carrier_raw == "1":
+            return "up", "operstate unknown but carrier is 1"
+        if carrier_raw == "" and addrs:
+            return "up", "operstate unknown, no carrier file, and it holds an address"
+        return "unknown", "operstate unknown, carrier %s" % (carrier_raw or "unreadable")
+    return "down", "operstate %s" % (operstate or "unreadable")
+
+
 def interfaces():
     """One record per interface, everything measured, nothing assumed."""
     try:
@@ -115,8 +146,9 @@ def interfaces():
             kind = "virtual"
         else:
             kind = "wired"
-        state = _read(os.path.join(base, "operstate"), "unknown")
-        carrier = _read(os.path.join(base, "carrier"), "")
+        operstate = _read(os.path.join(base, "operstate"), "")
+        carrier_raw = _read(os.path.join(base, "carrier"), "")
+        state, why = link_state(name, operstate, carrier_raw, addrs.get(name))
         ssid = _run(["iwgetid", "-r", name]).strip() if wireless else ""
         pseudo = ("gre", "gretap", "ip6", "ip_vti", "sit", "tunl", "teql",
                   "erspan", "bond", "dummy", "ifb", "vti")
@@ -132,7 +164,9 @@ def interfaces():
             "name": name,
             "kind": kind,
             "state": state,
-            "carrier": carrier == "1",
+            "state_why": why,
+            "operstate": operstate,
+            "carrier": carrier_raw == "1",
             "mac": _read(os.path.join(base, "address"), "no address reported"),
             "addrs": addrs.get(name, []),
             "ssid": ssid,
@@ -206,6 +240,7 @@ class NetworkPanel(Gtk.Window):
             state = Gtk.Label(label=i["state"].upper())
             state.get_style_context().add_class(
                 "state-up" if i["state"] == "up" else "state-down")
+            state.set_tooltip_text(i.get("state_why", ""))
             top.pack_start(name, False, False, 0)
             top.pack_start(kind, False, False, 0)
             top.pack_end(state, False, False, 0)
@@ -226,6 +261,8 @@ class NetworkPanel(Gtk.Window):
                 detail.append("default route via " + i["gateway"])
             if i["ssid"]:
                 detail.append("ssid " + i["ssid"])
+            if i["state"] == "unknown":
+                detail.append("what was read: " + i.get("state_why", "nothing"))
             line = Gtk.Label(label="  ·  ".join(detail))
             line.get_style_context().add_class("detail")
             line.set_xalign(0)
@@ -246,11 +283,28 @@ class NetworkPanel(Gtk.Window):
 
 
     # -- an action is a preview before it is a change ----------------------
-    def _preview(self, _btn, ifname, want):
+    def _want_for(self, ifname):
+        """The action this row offers, derived from the row's own state.
+
+        The button label and the preview both come from here, so they cannot
+        describe different actions: that contradiction is exactly what a preview
+        exists to prevent.
+        """
+        for i in interfaces():
+            if i["name"] == ifname:
+                return ("down" if i["state"] == "up" else "up"), i
+        return "up", None
+
+    def _preview(self, _btn, ifname, want=None):
         """Show the exact command, then run it only if APPLY is pressed."""
+        derived, record = self._want_for(ifname)
+        if want is None:
+            want = derived
         cmd = ["ip", "link", "set", ifname, want]
         dialog = Gtk.Dialog(title="Change %s" % ifname, transient_for=self,
                             modal=True)
+        dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
+        dialog.set_resizable(False)
         dialog.add_buttons("CANCEL", Gtk.ResponseType.CANCEL,
                            "APPLY", Gtk.ResponseType.OK)
         area = dialog.get_content_area()
@@ -273,7 +327,9 @@ class NetworkPanel(Gtk.Window):
         for w in (head, line, note):
             area.pack_start(w, False, False, 0)
         dialog.show_all()
+        self.set_opacity(0.45)          # what is behind is not pressable; make it look it
         answer = dialog.run()
+        self.set_opacity(1.0)
         dialog.destroy()
         if answer != Gtk.ResponseType.OK:
             return
@@ -305,8 +361,7 @@ def main():
         # For the capture: open the preview for one interface without clicking.
         i = sys.argv.index("--preview")
         ifname = sys.argv[i + 1] if len(sys.argv) > i + 1 else "eth0"
-        want = sys.argv[i + 2] if len(sys.argv) > i + 2 else "up"
-        GLib.timeout_add(600, lambda: (win._preview(None, ifname, want), False)[1])
+        GLib.timeout_add(600, lambda: (win._preview(None, ifname), False)[1])
     Gtk.main()
     return 0
 

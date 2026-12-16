@@ -22,6 +22,10 @@ sys.path.insert(0, os.path.join(KIT, "src"))
 
 from vigil import executor, installplan  # noqa: E402
 
+# a throwaway password for a throwaway image; it is in the file, not on a
+# command line, so it cannot be read out of a process list
+TEST_PASSWORD = "vigil-test-only"
+
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
@@ -32,6 +36,10 @@ def main(argv=None):
     ap.add_argument("--log", required=True)
     ap.add_argument("--size-gb", type=float, default=None)
     ap.add_argument("--dry-run", action="store_true")
+    # the plan refuses to build a main plan with no account, so the proof has to
+    # name one. This is a throwaway disk in CI and the password is a literal in
+    # this file, not an argument, so it never appears in a process list.
+    ap.add_argument("--account-user", default="vigil")
     args = ap.parse_args(argv)
 
     if not os.path.exists(args.disk):
@@ -49,7 +57,9 @@ def main(argv=None):
     # driver goes through the same door: a proof that calls main_plan directly
     # would be proving a path no person can reach.
     result = installplan.plan("main", args.disk, size_gb=args.size_gb,
-                             tree_root=args.tree)
+                             tree_root=args.tree,
+                             account={"user": args.account_user,
+                                      "password": TEST_PASSWORD})
     if not result.get("ok"):
         print("driver: REFUSED, nothing was run: %s" % result.get("why"))
         return 1

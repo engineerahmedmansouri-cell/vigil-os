@@ -15,6 +15,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from vigil import installplan  # noqa: E402
 
 
+# the account the plan now requires before it will build a main or vm plan
+ACCOUNT = {"user": "vigil", "password": "throwaway-for-the-plan-only"}
+
+
 def image(dirname, name, gb):
     path = os.path.join(dirname, name)
     with open(path, "wb") as fh:
@@ -33,7 +37,7 @@ class MainPathRefusesBeforeWriting(unittest.TestCase):
 
     def test_a_disk_too_small_is_refused_and_names_both_numbers(self):
         path = image(self.dir, "small.img", 0.6)
-        result = installplan.plan("main", path)
+        result = installplan.plan("main", path, account=ACCOUNT)
         self.assertFalse(result["ok"])
         self.assertIn("600 MB", result["why"])
         self.assertIn("12 GB", result["why"])
@@ -42,14 +46,15 @@ class MainPathRefusesBeforeWriting(unittest.TestCase):
     def test_a_big_enough_disk_is_planned(self):
         path = image(self.dir, "big.img", 20)
         result = installplan.plan("main", path, tools=lambda t: "/usr/bin/" + t,
-                                  net=lambda: True)
+                                  net=lambda: True, account=ACCOUNT)
         self.assertTrue(result["ok"])
-        self.assertEqual(6, len(result["steps"]))
+        self.assertEqual(7, len(result["steps"]))
 
     def test_a_missing_tool_refuses_before_the_disk_is_touched(self):
         path = image(self.dir, "big.img", 20)
         result = installplan.plan(
-            "main", path, tools=lambda t: None if t == "debootstrap" else "/usr/bin/" + t,
+            "main", path, account=ACCOUNT,
+            tools=lambda t: None if t == "debootstrap" else "/usr/bin/" + t,
             net=lambda: True)
         self.assertFalse(result["ok"])
         self.assertIn("debootstrap", result["why"])
@@ -58,12 +63,12 @@ class MainPathRefusesBeforeWriting(unittest.TestCase):
     def test_an_unreachable_archive_refuses_before_the_disk_is_touched(self):
         path = image(self.dir, "big.img", 20)
         result = installplan.plan("main", path, tools=lambda t: "/usr/bin/" + t,
-                                  net=lambda: False)
+                                  net=lambda: False, account=ACCOUNT)
         self.assertFalse(result["ok"])
         self.assertIn("cannot be reached", result["why"])
 
     def test_a_size_that_cannot_be_read_is_not_guessed_at(self):
-        result = installplan.plan("main", os.path.join(self.dir, "missing.img"))
+        result = installplan.plan("main", os.path.join(self.dir, "missing.img"), account=ACCOUNT)
         self.assertFalse(result["ok"])
         self.assertIn("could not be read", result["why"])
 

@@ -1,0 +1,30 @@
+#!/bin/sh
+# The session's own diagnostics cannot reach the serial port: they run as the
+# live user, who is not in group tty, so writes to /dev/ttyS0 are refused. This
+# runs as root a minute after the graphical target and reads what the session
+# left behind: whether our session entry point is in the process tree at all,
+# and what the wallpaper, first-run and diagnostic scripts logged.
+#
+# Without this, "the desktop did not change" and "our session entry point never
+# ran" look exactly the same from outside, and they are different faults.
+
+out=/dev/ttyS0
+[ -e "$out" ] || exit 0
+sleep 60
+
+{
+    echo "=== vigil session probe $(date -Is)"
+    echo "--- session processes:"
+    ps -eo user,pid,args 2>/dev/null \
+        | grep -E 'xfce4-session|vigil-session|xfdesktop|vigil-wallpaper|vigil-firstrun' \
+        | grep -v grep
+    echo "--- /tmp/vigil-session.log:"
+    cat /tmp/vigil-session.log 2>&1
+    echo "--- /tmp/vigil-wallpaper.log:"
+    cat /tmp/vigil-wallpaper.log 2>&1
+    echo "--- /tmp/vigil-firstrun.log:"
+    cat /tmp/vigil-firstrun.log 2>&1
+    echo "--- /tmp/vigil-diag.log:"
+    cat /tmp/vigil-diag.log 2>&1
+    echo "=== end session probe"
+} >"$out" 2>&1

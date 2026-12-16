@@ -83,12 +83,13 @@ labelled as such.
 
 ## Disagreements, stated
 
-- **Autologin versus the gate.** `50-vigil-autologin.conf` logs the live image
-  straight in, so on the stick the gate is skipped and the entry is carried by
-  the boot menu plus the opening sweep of the session. The gate is what an
-  *installed* system shows. I did not change autologin: it was chosen on purpose
-  for a stick you hand to someone. Both files now say so, in
-  `60-vigil-greeter.conf`.
+- **Autologin versus the gate.** `configs/desktop-live/etc/lightdm/lightdm.conf.d/50-vigil-autologin.conf`
+  logs the live image straight in, so on the stick the gate is skipped and the
+  entry is carried by the boot menu plus the opening sweep of the session. The
+  gate is what an *installed* system shows, and it is not a matter of deleting a
+  file: autologin lives in `configs/desktop-live/`, which the installer never
+  copies, so an installed system cannot have it. `60-vigil-greeter.conf` and
+  `configs/README.md` both say so.
 - **The playlist is not a source for entry visuals.** It has no boot, no
   installer, no login, no splash and no loading pause in it. Only its two
   behaviours were taken (the numbered tool categories already in the launcher,
@@ -101,7 +102,7 @@ labelled as such.
 
 ## Proven, and not proven
 
-Proven: the stills from `configs/desktop/capture-entry.sh` are the real GTK3
+Proven: the stills from `tools/qa/capture-entry.sh` are the real GTK3
 surfaces from this tree, rendered at 1920x1080 in Xvfb, from the same code path
 the running greeter uses
 (`--state open` calls the same `_open()` a real login calls).
@@ -115,7 +116,7 @@ the card.
 ## Reproduce
 
 ```sh
-./configs/desktop/capture-entry.sh /tmp/shots
+./tools/qa/capture-entry.sh /tmp/shots
 ```
 
 Xvfb at 1920x1080, then `scrot` at each state: idle, typing, refused, three

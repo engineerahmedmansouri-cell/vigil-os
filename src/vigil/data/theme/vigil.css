@@ -438,3 +438,14 @@ window.firstrun {
     font-size: 9px;
     color: #4C5460;
 }
+
+/* Our own title bar. A stock light decoration on a black desktop is the one
+   thing that makes a VIGIL screen read as unfinished, so our windows draw it. */
+headerbar, headerbar.vigil-head {
+  background-color: #0C0F14; background-image: none;
+  border-bottom: 1px solid #1B222C; box-shadow: none; min-height: 30px;
+  color: #EDF1F6;
+}
+headerbar .title, headerbar label { color: #8A929E; font-family: "JetBrains Mono", monospace; font-size: 10px; letter-spacing: 1.6px; }
+headerbar button { background: none; border: none; box-shadow: none; color: #6E7683; }
+headerbar button:hover { color: #FF6A00; }

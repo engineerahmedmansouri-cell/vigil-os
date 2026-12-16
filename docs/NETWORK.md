@@ -2,7 +2,7 @@
 
     src/vigil/network.py        the panel and its one action
     src/bin/vigil-network       entry point
-    configs/desktop/capture-network.sh   the two captures
+    tools/qa/capture-network.sh   the two captures
 
 ## What it answers
 
@@ -23,7 +23,27 @@ Every field is read at the moment the window opens, from the source that owns it
 | SSID, wireless only | `iwgetid -r`, when wireless-tools is installed |
 
 A fact that cannot be read says so ("no IPv4 address", "no address reported")
-instead of showing a green dot. The kernel's pseudo-devices (`gre*`, `ip6*`,
+instead of showing a green dot.
+
+### The link state, and the loopback trap
+
+`operstate` is the driver's answer and it is not always one of up/down: loopback
+reports `unknown` on every Linux system, because a loopback has no carrier to
+report on. Printing that as UNKNOWN tells a person their loopback is broken when
+it is working, so `link_state()` decides instead:
+
+| what was read | state |
+|---|---|
+| `lo` | up, by definition |
+| operstate `up` | up |
+| operstate `unknown` + carrier `1` | up |
+| operstate `unknown` + no carrier file + holds an address | up |
+| operstate `unknown` + carrier `0`/unreadable + no address | unknown, with the reason shown in the row |
+| anything else | down |
+
+`tests/test_network.py` pins that rule, including the case the pixels cannot
+show: a genuinely unknown interface prints what was read rather than a bare
+word. The kernel's pseudo-devices (`gre*`, `ip6*`,
 `sit*`, `tunl*`, `bond*`, `erspan*` and friends) are left out unless they are up
 or hold an address: a list of eleven tunnels that nobody can act on is noise
 pretending to be information.
@@ -39,6 +59,15 @@ brief, applied literally:
 - **Make a wrong interface impossible rather than discouraged.** The interface is
   never typed: it comes from the row that was pressed. There is no free-text
   field to get wrong.
+
+The button label and the preview's command are derived from the same function,
+`_want_for()`, because an earlier version had the row offering "BRING DOWN"
+while the preview described `ip link set eth0 up`. That contradiction is exactly
+what a preview exists to prevent, and it was caught by looking at two captures
+side by side rather than by a test.
+
+While the preview is open the window behind it is dimmed and cannot be clicked
+through, so a row under the dialog never looks pressable.
 
 Without root the command is refused and the footer says what came back; nothing
 is pretended. There is no fake toggle and no icon that means "connected".

@@ -17,7 +17,6 @@ from . import checks as chk  # noqa: E402
 from . import summary  # noqa: E402
 from . import ui  # noqa: E402
 from .launcher import CSS as LAUNCHER_CSS, Launcher  # noqa: E402
-from . import contain  # noqa: E402
 
 CSS = b"""
 * { outline: none; font-family: "Inter", "Ubuntu", sans-serif; }
@@ -28,6 +27,10 @@ window, .root { background-color: #080A0E; }
 .brand-os { font-weight: 600; font-size: 11px; letter-spacing: 2.4px; color: #FF6A00; }
 .sect { font-size: 11px; letter-spacing: 1.4px; color: #6E7683; }
 .host { font-family: "JetBrains Mono", monospace; font-size: 11px; color: #6E7683; }
+.vigil-head { background-color: #0C0F14; color: #EDF1F6; border-bottom: 1px solid #1B222C; }
+.vigil-head .title { color: #EDF1F6; font-family: "JetBrains Mono", monospace; font-size: 10px; letter-spacing: 1.6px; }
+.vigil-head button { color: #6E7683; }
+.vigil-head button:hover { color: #FF6A00; }
 .card { background-color: #12161E; border: 1px solid #2A3240; border-radius: 12px; }
 .summary { padding: 18px 20px; }
 .sum-state { font-size: 21px; font-weight: 800; letter-spacing: .2px; }
@@ -46,9 +49,6 @@ button.ghost { background-image: none; background-color: #161B24; color: #C9D1DB
 .state { font-family: "JetBrains Mono", monospace; font-size: 10px; letter-spacing: 1.2px; }
 .t { font-family: "JetBrains Mono", monospace; font-size: 10px; color: #5A626F; }
 .foot { padding: 12px 22px; font-size: 11px; color: #6E7683; border-top: 1px solid #2A3240; }
-.killnotice { background-color: #1A1206; border: 1px solid #6B3A0A; border-radius: 10px;
-              padding: 10px 14px; margin: 0 20px 14px 20px; }
-.killtext { font-size: 12px; color: #FFB877; }
 """
 
 COLOURS = {"ok": "#3DDC84", "warn": "#FFC53D", "fail": "#FF5C5C", "unknown": "#6E7683"}
@@ -78,6 +78,15 @@ class Panel(Gtk.Window):
     def __init__(self):
         super().__init__(title="VIGIL OS — Security")
         self.set_default_size(1040, 764)
+        # Our own title bar, in our own colours. A stock grey decoration bar on a
+        # black desktop is the one thing that makes a screen read as unfinished,
+        # and it is also the one part of the window the system does not control
+        # unless the window draws it.
+        hb = Gtk.HeaderBar()
+        hb.set_show_close_button(True)
+        hb.set_title("VIGIL OS  ·  Security")
+        hb.get_style_context().add_class("vigil-head")
+        self.set_titlebar(hb)
         self.set_border_width(0)
         self.results = []
         self._build()
@@ -97,7 +106,6 @@ class Panel(Gtk.Window):
         root.pack_start(body, True, True, 0)
 
         body.pack_start(self._summary(), False, False, 0)
-        body.pack_start(self._kill_notice(), False, False, 0)
 
         listcard = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         listcard.get_style_context().add_class("card")
@@ -105,23 +113,6 @@ class Panel(Gtk.Window):
         self.rows_box = listcard
 
         root.pack_start(self._footer(), False, False, 0)
-
-    def _kill_notice(self):
-        """The newest tool VIGIL stopped, in words. Hidden when there is none:
-        an empty box would be a label with nothing behind it."""
-        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        text = contain.describe(contain.last_kill())
-        if not text:
-            box.set_no_show_all(True)
-            box.hide()
-            return box
-        box.get_style_context().add_class("killnotice")
-        lbl = Gtk.Label(label="Stopped: " + text)
-        lbl.set_xalign(0)
-        lbl.set_line_wrap(True)
-        lbl.get_style_context().add_class("killtext")
-        box.pack_start(lbl, True, True, 0)
-        return box
 
     def _header(self):
         h = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)

@@ -1,14 +1,15 @@
 # The installer
 
 Release 1 wants three install paths (VM, flash, main system) and a network
-panel, and it wants both tested before anyone sees them. This is the first slice:
-the three paths exist as a real screen and a real plan, and nothing is executed
-yet. The window says so on every step rather than letting the reader assume.
+panel, and it wants both tested before anyone sees them. This is the installer:
+three paths, a plan that is read before anything runs, an account made during the
+install, and an executor that runs the plan and says what happened when it stops.
 
-    src/vigil/installer.py      the window: WHERE, TARGET, PLAN
-    src/vigil/installplan.py    the planner: paths, steps, exact commands
+    src/vigil/installer.py      the window: WHERE, TARGET, ACCOUNT, PLAN, CONFIRM, RUN
+    src/vigil/installplan.py    the planner: paths, steps, exact commands, account rules
+    src/vigil/executor.py       running the plan, the log, the failure sentence
     src/bin/vigil-installer     the entry point
-    configs/desktop/capture-installer.sh   the four captures
+    tools/qa/capture-installer.sh   the eight captures
 
 ## Why three paths and not one
 
@@ -17,7 +18,7 @@ different sets of hardware:
 
 | Path | What it does | What it touches |
 |---|---|---|
-| MAIN SYSTEM | partitions the disk, installs Debian trixie into it, copies the tree in, writes the bootloader | the whole disk, destroyed |
+| MAIN SYSTEM | partitions the disk, installs Debian trixie into it, makes the account, copies the tree in, writes the bootloader | the whole disk, destroyed |
 | FLASH DRIVE | leaves the live system alone and adds one partition labelled `persistence` | one partition, never the live one |
 | VIRTUAL MACHINE | creates a disk image file and installs into it | host disk space only |
 
@@ -37,18 +38,82 @@ https://manpages.debian.org/unstable/live-boot-doc/persistence.conf.5.en.html
 ## The rule the window is built on
 
 An installer that can destroy a disk says what it is going to do, in the
-commands it will actually run, before it does any of it. The last step is
-therefore not a progress bar, it is the plan: every command, in order, with the
-reason next to it. The footer on every screen reads "nothing has been written.
-this build reads the machine and plans; it does not execute."
+commands it will actually run, before it does any of it. The plan step is not a
+progress bar, it is the plan: every command, in order, with the reason next to
+it, wrapped so it can be read without scrolling sideways. The footer on every
+screen before the run reads "nothing has been written yet. the plan is shown
+before any command runs."
+
+## The account, and why it is made here
+
+The installer makes the account, in its own step, before the disk is touched.
+A machine that boots into an unusable state and then asks you to fix it is worse
+than a machine that asks you one more question before it writes.
+
+Four decisions, each with the reason it was made:
+
+- **The installer creates the account, not first boot.** The step sits between
+  TARGET and PLAN, so the plan a person reads already contains the account
+  commands. Nothing about the machine is decided after the fact.
+- **No autologin on an installed system, ever.** This is enforced by the tree
+  split rather than by the installer remembering to delete a file: autologin
+  lives in `configs/desktop-live/`, and the installer copies only
+  `configs/desktop/`. See `configs/README.md`.
+- **No root password.** `passwd -l root` is in the plan as a command, and the
+  user is in `sudo` (`useradd -m -s /bin/bash -G sudo <user>`). One password to
+  remember on a fresh install is the honest default; a second one nobody can
+  remember is how machines get locked out.
+- **The step shows what it creates and what it does not.** "THIS STEP CREATES:
+  ahmed, in sudo, with /home/ahmed and /bin/bash. One password, and it is the one
+  the greeter asks for on the first boot." "IT DOES NOT: a root password,
+  autologin of any kind, a second administrator, or anything on the disk."
+
+A wrong account never becomes a plan. `installplan.check_account()` refuses a
+missing username, `root` as a login name, capitals, a leading digit, a password
+under eight characters, and two passwords that disagree; the refusal names the
+rule, the step shows it in red, and the CONTINUE button stays disabled. The gate
+is also in `_on_next`, so the step cannot be walked past with a keyboard.
+
+### The password never gets written down
+
+`passwd` reads the password on stdin. So:
+
+- the command list shows `chroot /mnt passwd ahmed` and, under it, "(the password
+  is fed on stdin, twice, as passwd asks; it is not in this command, not in the
+  log, and not on the screen)";
+- the executor's log line for that command reads
+  `$ chroot /mnt passwd ahmed   (input on stdin, not shown)`;
+- every line that reaches the log or the screen passes through `Run._scrub()`,
+  which replaces any occurrence of the secret with `********`, so even a program
+  that echoes what it was given cannot put it in the log;
+- both fields are masked, and the demo value the captures use lives in
+  `installer.py` as `DEMO_PASSWORD`, not on a command line, so it cannot land in
+  a shell history or the capture log either.
+
+`tests/test_account.py` checks all of that, including the echoing-program case.
+
+## One tree, two consumers
+
+`configs/desktop/` is what an installed system gets. `configs/desktop-live/` is
+what only makes sense on the live image: autologin and the serial-console probe.
+The ISO build copies both; the installer copies only `configs/desktop/`. One
+tree, two consumers, no exclusion list that grows. The rule is written down in
+`configs/README.md`, and the consequence is that an installed VIGIL has no
+autologin because autologin is in a tree the installer does not copy.
 
 ## What is proven, and how
 
 Proven on the build box:
 
-- The three paths render, the target list reads real block devices from
-  `/sys/block` (`/dev/nullb0` and `/dev/vda` here, with their real sizes), and
-  the plan renders for each path. Four captures in the message.
+- All six steps render: eight captures in the message, from a real GTK session
+  under Xvfb, at 1180x780 in a 1280x820 screen. They are not a booted image, and
+  nothing here claims to be.
+- The target list reads real block devices from `/sys/block` with their real
+  sizes, and the plan renders for each path, main and flash.
+- The account step refuses a mismatch: `04-account-mismatch.png` shows the two
+  masked fields disagreeing, the reason in red, and the button disabled.
+- The plan for the main path shows the account step in place, with `useradd`,
+  `passwd` and `passwd -l root`, and no password anywhere in the text.
 - The partitioning commands are not invented: the same `sgdisk` invocations the
   plan prints were run against a 256 MB image file and produced exactly the two
   partitions the plan claims:
@@ -66,13 +131,17 @@ Proven on the build box:
 - Partition naming is one function (`installplan.part_name`) because NVMe and
   eMMC need a `p` and SATA and virtio do not. Getting that wrong is how an
   installer formats the wrong device.
+- The failure path, on a device that cannot exist: the run stops at the first
+  command, says what is and is not on the disk, lists the commands not reached,
+  and shows the log path (`08-run-failed.png`).
 
 Not proven, and not claimed:
 
 - No install has been performed. `debootstrap` and `qemu-img` are not on the
-  build box, so the main and VM paths stop at the plan.
-- The executor does not exist yet. Nothing in this build runs a command.
-- The network panel is not written.
+  build box, so the main and VM paths stop at the plan. The real install into a
+  loop device belongs on a machine that has `debootstrap`.
+- The installed system has not been booted, so "it boots to the greeter and asks
+  for this password" is the design, not an observation.
 
 ## The executor
 
@@ -107,25 +176,33 @@ installed system's sources. One list and one sources file, two consumers, so the
 installed system and the live system cannot drift apart.
 
 No shell: every command is an argv list, so nothing in a path or a hostname can
-become a second command.
+become a second command. The two file writes in the plan (hostname,
+persistence.conf) are `{"write": path, "text": ...}` steps for the same reason.
 
-## What the executor's tests prove
+## What the tests prove
 
-    python3 tests/test_executor.py     ->  14 passed, 0 failed
+    python3 tests/test_executor.py     ->  16 passed, 0 failed
+    python3 tests/test_account.py      ->  23 passed, 0 failed
 
-Against a real image file in /tmp, with no root: the confirmation accepts the
-disk's name and refuses everything else (including `/dev/nvme0n1`, which is not
-what is asked for); a clean plan runs to the end and the partitions it promised
-exist on the image afterwards; a failing command stops the run, the command
-after it is never run, the state sentence names what is and is not on the disk,
-and the report carries the log path; a missing binary stops the run as "not on
-this system" (127) rather than as a permission problem; and a dry run creates no
-file at all.
+The executor suite, against a real image file in /tmp with no root: the
+confirmation accepts the disk's name and refuses everything else (including
+`/dev/nvme0n1`, which is not what is asked for); a clean plan runs to the end and
+the partitions it promised exist on the image afterwards; a failing command stops
+the run, the command after it is never run, the state sentence names what is and
+is not on the disk, and the report carries the log path; a missing binary stops
+the run as "not on this system" (127) rather than as a permission problem; and a
+dry run creates no file at all.
+
+The account suite: every rule above, the refusal of a plan with no account, the
+account step's place in the order, the plan text containing no password, the log
+containing no password, and a program that echoes the secret being scrubbed
+before the line is written.
 
 ## Next
 
-1. The network panel: interface list, wired and wireless, with what each is
-   actually connected to rather than an icon that says "connected".
-2. A real install into a loop device on a machine that has `debootstrap`,
-   because a plan that has been executed against an image file is not the same
-   as a machine that boots.
+1. A real install into a loop device on a machine that has `debootstrap`,
+   because a plan that has been executed against an image file is not the same as
+   a machine that boots.
+2. The first boot of that machine: it should reach the greeter, and the password
+   typed there should be the one this step created. That is the proof the
+   greeter's authentication has not had yet.

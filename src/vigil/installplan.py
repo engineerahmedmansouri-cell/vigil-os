@@ -26,10 +26,12 @@ ignored. https://manpages.debian.org/unstable/live-boot-doc/persistence.conf.5.e
 """
 
 import os
+import re
 import shlex
 import shutil
 import socket
 import stat
+import textwrap
 
 EFI_PART = "ef00"      # EFI system partition
 LINUX_PART = "8300"    # Linux filesystem
@@ -58,6 +60,127 @@ PATHS = {
         "cost": "Disk space for the image file, nothing else.",
     },
 }
+
+
+def check_account(user, password, again=None):
+    """The account rules, checked here so a wrong one cannot reach a disk.
+
+    A mismatch is not a warning: it is the reason the plan never gets built, so
+    nothing has been written when it is reported.
+    """
+    user = (user or "").strip()
+    password = password or ""
+    if again is not None and password != (again or ""):
+        return False, ("The two passwords are not the same. Nothing has been "
+                       "written and nothing will be until they match.")
+    if not user:
+        return False, ("No username. A system nobody can log into is not an "
+                       "installed system, so the plan is not built.")
+    if user == "root":
+        return False, ("root is not the account you log in as here. Pick a name "
+                       "of your own: it goes in sudo, and root gets no password.")
+    if not re.match(r"^[a-z][a-z0-9_-]{0,31}$", user):
+        return False, ("A username is lowercase letters, digits, - and _, starting "
+                       "with a letter, at most 32 characters. %r is not one." % user)
+    if len(password) < 8:
+        return False, ("The password is %d characters. Eight is the floor on this "
+                       "system; longer is better." % len(password))
+    return True, ""
+
+
+def account_step(account, root="/mnt"):
+    """The step that makes the machine loggable, before anything else is written.
+
+    The password is never an argument: `passwd` reads it on stdin, so it is not
+    in the command list, not in the log, and not on the screen. The step says so
+    rather than leaving a reader to wonder what the blank is.
+    """
+    user = account["user"]
+    return {
+        "title": "Create the account you will log in with",
+        "why": ("The account is made now, by the installer, not by a first boot "
+                "that leaves the machine unusable until someone repairs it. %s is "
+                "in sudo, so administering this machine is one password, not two; "
+                "root gets no password of its own. There is no autologin on an "
+                "installed system: it boots to the greeter and asks for this one."
+                % user),
+        "cmds": [
+            # The group first, because a debootstrap base has no sudo package and
+            # therefore no sudo group: `useradd -G sudo` would exit 6 with "group
+            # 'sudo' does not exist" on every real install. The account must not
+            # depend on what the package list happens to bring.
+            ["chroot", root, "groupadd", "-f", "sudo"],
+            ["chroot", root, "useradd", "-m", "-s", "/bin/bash", "-G", "sudo", user],
+            {"argv": ["chroot", root, "passwd", user],
+             "stdin": [account["password"], account["password"]],
+             "stdin_note": "the password is fed on stdin, twice, as passwd asks; "
+                           "it is not in this command, not in the log, and not on "
+                           "the screen"},
+            ["chroot", root, "passwd", "-l", "root"],
+        ],
+    }
+
+
+# Devices whose /sys/block entry exists but which are not storage a person can
+# install onto and boot from. The rule is one function so it is a rule, not a
+# filter applied once and forgotten.
+NOT_STORAGE = (
+    ("loop", "a loop device is a file pretending to be a disk", "loop devices"),
+    ("ram", "memory, not storage: nothing on it survives a reboot", "memory devices"),
+    ("zram", "compressed memory, not storage", "compressed-memory devices"),
+    ("nullb", "a kernel test device: it accepts writes and stores nothing",
+     "kernel test devices"),
+    ("nbd", "a network block device, which this installer cannot boot from",
+     "network block devices"),
+    ("dm-", "a device-mapper volume, not a disk", "device-mapper volumes"),
+    ("sr", "an optical drive", "optical drives"),
+    ("md", "an assembled array, not a disk; install onto its members",
+     "assembled arrays"),
+)
+
+
+def short_reason(name):
+    """The one-word class of a device that is not storage, for a summary line."""
+    for prefix, _reason, short in NOT_STORAGE:
+        if name.startswith(prefix):
+            return short
+    return "devices"
+
+
+def target_reason(name, size_bytes):
+    """Why this device is not an install target, or None when it is one.
+
+    A wrong answer here costs someone a disk or an evening: null_blk takes an
+    install, reports success and keeps nothing, so it has to be excluded by
+    knowing what it is, not by hoping nobody picks it.
+    """
+    for prefix, reason, _short in NOT_STORAGE:
+        if name.startswith(prefix):
+            return reason
+    if not size_bytes:
+        return "it reports zero size"
+    return None
+
+
+def summarise_skipped(skipped):
+    """One line, for a screen that has a real disk to show and no room for 20.
+
+    The full list, device by device with its reason, is what the screen shows
+    when nothing at all is offerable; this is what it shows when the only thing
+    worth knowing is that the rest was ruled out and on what grounds.
+    """
+    counts = {}
+    for d in skipped:
+        counts[d.get("short") or "devices"] = counts.get(
+            d.get("short") or "devices", 0) + 1
+    def named(n, short):
+        # "1 kernel test device", not "1 kernel test devices"
+        return "%d %s" % (n, short[:-1] if n == 1 and short.endswith("s") else short)
+
+    parts = [named(n, s) for s, n in
+             sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+    return "%d %s here cannot hold an install: %s." % (
+        len(skipped), "device" if len(skipped) == 1 else "devices", ", ".join(parts))
 
 
 def part_name(disk, n):
@@ -102,14 +225,30 @@ def read_packages(tree_root):
     return out
 
 
+def _size_gb(size_gb):
+    return max(4, int(size_gb))
+
+
 # The floor for the main path, and why it is this number: the EFI partition is
 # 512 MB, a trixie base is about 1.5 GB, and the packages this image installs
 # (a desktop, a compiler toolchain, ghidra, burpsuite, zaproxy, jadx) are a
-# further several GB before any work is done. The live image is 3.5 GB
-# compressed; the installed tree is bigger. 12 GB is the smallest disk that
-# leaves room to breathe, so a smaller one is refused before it is touched
-# rather than after its partition table is already gone.
+# further several GB before any work is done. 12 GB is the smallest disk that
+# leaves room to breathe, so a smaller one is refused before it is touched.
 MIN_MAIN_GB = 12
+
+# Everything the main path runs, checked before it runs it. The rule is one
+# line: a precondition that can be checked without writing must be checked
+# before the first write. The first proof run found the installer partitioning a
+# disk and then failing at debootstrap because debootstrap was not installed.
+MAIN_TOOLS = ["sgdisk", "mkfs.vfat", "mkfs.ext4", "debootstrap", "mount",
+              "chroot", "grub-install", "update-grub", "apt-get"]
+
+MAIN_TREE_FILES = [
+    os.path.join("configs", "desktop", "packages-desktop.txt"),
+    os.path.join("configs", "desktop", "etc", "apt", "sources.list"),
+]
+
+ARCHIVE_HOST = ("deb.debian.org", 80)
 
 
 def human_size(n):
@@ -125,8 +264,8 @@ def disk_size_bytes(target):
     """The measured size of a disk or image, or None if it cannot be read.
 
     Measured, not assumed: the kernel's own sector count for a block device,
-    the file's length for an image. A size that cannot be read is not a size
-    to guess at, because the guess decides whether someone's disk is written.
+    the file's length for an image. A size that cannot be read is not a size to
+    guess at, because the guess decides whether someone's disk is written.
     """
     if not target:
         return None
@@ -157,12 +296,7 @@ def _parent_disk(name):
 
 
 def target_in_use(disk):
-    """A sentence if any part of this disk is mounted, otherwise ''.
-
-    An installer that repartitions a disk with a mounted partition on it is
-    writing over a filesystem the running system is using. The kernel's own
-    mount table is the only source that knows, so it is what is read here.
-    """
+    """A sentence if any part of this disk is mounted, otherwise ''."""
     if not disk:
         return ""
     want = os.path.basename(os.path.realpath(disk))
@@ -185,30 +319,8 @@ def target_in_use(disk):
     return ""
 
 
-def _size_gb(size_gb):
-    return max(4, int(size_gb))
-
-
-# Everything the main path runs before it runs it. The rule is one line: a
-# precondition that can be checked without writing must be checked before the
-# first write. The first proof run found the installer partitioning a disk and
-# then failing at debootstrap because debootstrap was not installed, which is a
-# precondition that costs nothing to check and cost the disk everything.
-MAIN_TOOLS = ["sgdisk", "mkfs.vfat", "mkfs.ext4", "debootstrap", "mount",
-              "chroot", "grub-install", "update-grub", "apt-get"]
-
-# Files the plan copies, and the file the package list is read from.
-MAIN_TREE_FILES = [
-    os.path.join("configs", "desktop", "packages-desktop.txt"),
-    os.path.join("configs", "desktop", "etc", "apt", "sources.list"),
-]
-
-ARCHIVE_HOST = ("deb.debian.org", 80)
-
-
 def archive_reachable(host=ARCHIVE_HOST, timeout=4):
-    """Whether the Debian archive answers. debootstrap needs it, so it is checked
-    before the disk is touched rather than discovered at step 8 of 9."""
+    """Whether the Debian archive answers. debootstrap needs it."""
     try:
         sock = socket.create_connection(host, timeout=timeout)
         sock.close()
@@ -251,7 +363,8 @@ def preflight(disk, tree_root=".", tools=None, net=None):
     return problems
 
 
-def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root="."):
+def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
+              account=None):
     """Install over a whole disk. This is the destructive one."""
     p1 = part_name(disk, 1)
     p2 = part_name(disk, 2)
@@ -281,7 +394,10 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root="."):
         {"title": "Put VIGIL on it",
          "why": "The tree's own configs and the tree's own sources.list, so an "
                 "installed system cannot end up pointing at different archives "
-                "than the live one.",
+                "than the live one. Only configs/desktop is copied: "
+                "configs/desktop-live holds what only makes sense on the live "
+                "image (autologin, the serial probe), and an installed system "
+                "gets none of it.",
          "cmds": [["cp", "-a", os.path.join(tree_root, "configs", "desktop") + "/.", "/mnt/"],
                   ["cp", os.path.join(tree_root, "configs", "desktop", "etc",
                                       "apt", "sources.list"),
@@ -304,6 +420,9 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root="."):
                    "--efi-directory=/boot/efi", "--bootloader-id=VIGIL"],
                   ["chroot", "/mnt", "update-grub"]]},
     ]
+    # The account is made before the tree goes on, so the first thing the new
+    # system has is a way in.
+    steps.insert(3, account_step(account or {}, root="/mnt"))
     return steps
 
 
@@ -336,7 +455,7 @@ def flash_plan(disk, partition_number=None, size_gb=4):
     ]
 
 
-def vm_plan(image_path, size_gb=40, hostname="vigil"):
+def vm_plan(image_path, size_gb=40, hostname="vigil", account=None):
     """Install into an image file. The host's own disks are not addressed."""
     return [
         {"title": "Create the image",
@@ -350,14 +469,21 @@ def vm_plan(image_path, size_gb=40, hostname="vigil"):
          "cmds": [["losetup", "--find", "--show", "--partscan", image_path]]},
         {"title": "Install into it",
          "why": "Identical to the main path from here: same partitions, same "
-                "base, same tree. One installer, three targets.",
+                "base, same account, same tree. One installer, three targets.",
          "cmds": []},
+        account_step(account or {}, root="/mnt"),
     ]
 
 
 def plan(path, target, **kw):
     """The plan for one path, or a refusal that says what is missing."""
     tree_root = kw.pop("tree_root", ".")
+    account = kw.pop("account", None)
+    if path in ("main", "vm"):
+        ok, why = check_account((account or {}).get("user"),
+                                (account or {}).get("password"))
+        if not ok:
+            return {"ok": False, "why": why}
     if path == "main":
         if not target:
             return {"ok": False, "why": "no disk chosen"}
@@ -367,8 +493,8 @@ def plan(path, target, **kw):
         size = disk_size_bytes(target)
         if size is None:
             return {"ok": False,
-                    "why": "the size of %s could not be read, so it is not touched"
-                           % target}
+                    "why": "the size of %s could not be read, so it is not "
+                           "touched" % target}
         if size < MIN_MAIN_GB * 1000 ** 3:
             return {"ok": False,
                     "why": "%s is %s. VIGIL needs at least %d GB for the system "
@@ -379,7 +505,8 @@ def plan(path, target, **kw):
                              tools=kw.pop("tools", None), net=kw.pop("net", None))
         if problems:
             return {"ok": False, "why": " ".join(problems)}
-        return {"ok": True, "steps": main_plan(target, tree_root=tree_root, **kw)}
+        return {"ok": True, "steps": main_plan(target, tree_root=tree_root,
+                                               account=account, **kw)}
     if path == "flash":
         if not target:
             return {"ok": False, "why": "no stick chosen"}
@@ -387,22 +514,42 @@ def plan(path, target, **kw):
     if path == "vm":
         if not target:
             return {"ok": False, "why": "no image path given"}
-        return {"ok": True, "steps": vm_plan(target, **kw)}
+        return {"ok": True, "steps": vm_plan(target, account=account, **kw)}
     return {"ok": False, "why": "unknown path %r" % (path,)}
 
 
-def as_text(result):
-    """The plan as plain text, for a log or a terminal."""
+def as_text(result, width=104):
+    """The plan as plain text, for a log or a terminal.
+
+    Long reasons and long commands are wrapped to the width instead of running
+    off the edge of the window: a plan that has to be scrolled sideways to be
+    read is a plan that will be skimmed.
+    """
     if not result.get("ok"):
         return "cannot plan: %s" % result.get("why")
     out = []
+
+    def add(indent, text, hang=None):
+        pad = " " * indent
+        for i, line in enumerate(textwrap.wrap(text, width - indent,
+                                               subsequent_indent=hang or "",
+                                               break_long_words=False,
+                                               break_on_hyphens=False) or [""]):
+            out.append(pad + line)
+
     for i, step in enumerate(result["steps"], 1):
         out.append("%02d %s" % (i, step["title"]))
-        out.append("   why: %s" % step["why"])
+        add(3, "why: " + step["why"], hang="     ")
         for cmd in step["cmds"]:
             if isinstance(cmd, dict) and "write" in cmd:
-                out.append("   > write %s  (%s)" % (
-                    cmd["write"], cmd["text"].strip().replace("\n", " ")))
+                add(3, "> write %s  (%s)" % (
+                    cmd["write"], cmd["text"].strip().replace("\n", " ")),
+                    hang="    ")
+            elif isinstance(cmd, dict) and "argv" in cmd:
+                add(3, "$ " + shlex.join(cmd["argv"]), hang="    ")
+                add(5, "(%s)" % cmd.get("stdin_note",
+                                        "input fed on stdin, not shown"),
+                    hang="    ")
             else:
-                out.append("   $ %s" % shlex.join(cmd))
+                add(3, "$ " + shlex.join(cmd), hang="    ")
     return "\n".join(out)
