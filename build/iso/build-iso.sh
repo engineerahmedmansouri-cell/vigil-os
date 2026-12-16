@@ -391,6 +391,16 @@ run() {
 }
 echo "VIGIL: installing first-party packages"
 
+# The live system's own name. live-build leaves "debian" here, and live-config
+# only rewrites a hostname that is missing or says localhost.localdomain, so
+# this has to be set in the image.
+echo vigil > /etc/hostname
+if grep -q '^127\.0\.1\.1' /etc/hosts; then
+    sed -i 's/^127\.0\.1\.1.*/127.0.1.1\tvigil/' /etc/hosts
+else
+    printf '127.0.1.1\tvigil\n' >> /etc/hosts
+fi
+
 # apt-listbugs is not installed in this image yet (see packages-minimal.txt);
 # the guard that used to sit here is gone with it.
 # an explicit DIRECT setting, because an empty proxy is fatal to the same tool

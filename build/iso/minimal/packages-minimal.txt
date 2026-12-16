@@ -22,6 +22,15 @@ initramfs-tools
 firmware-linux-free
 firmware-iwlwifi          # most laptop wifi; drop for a wired-only build
 
+# --- live system ---------------------------------------------------------
+# live-config creates the live user at boot, but only if user-setup is
+# installed: its user-setup component checks for that package first and does
+# nothing when it is missing. live-build installs live-config and drops its
+# Recommends because this build sets --apt-recommends false, so without this
+# line there is no live user at all, lightdm's autologin has nobody to log in,
+# and the image stops at a greeter asking for a password that does not exist.
+user-setup
+
 # --- display ------------------------------------------------------------
 xorg
 xserver-xorg-video-intel
