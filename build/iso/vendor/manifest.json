@@ -1,5 +1,5 @@
 {
- "note": "Vendored tool packages, pinned by sha256. The build downloads each one, checks the hash, simulates the install against trixie alone, and refuses anything that would move a base package. A foreign repository is never added: these are bytes we take, verify and install ourselves. The four reversing and web tools are large on purpose: ghidra, jadx, zaproxy and burpsuite are what the catalogue promises for those sections, and image size is a download cost, not a RAM cost.",
+ "note": "Vendored tool packages, pinned by sha256. The build downloads each one, checks the hash, simulates the install against trixie alone, and refuses anything that would move a base package. A foreign repository is never added: these are bytes we take, verify and install ourselves. The four reversing and web tools are large on purpose: ghidra, jadx, zaproxy and burpsuite are what the catalogue promises for those sections, and image size is a download cost, not a RAM cost. Wheels are pure-python releases pinned by hash; their dependencies come from Debian where Debian has them, which is all five for volatility3.",
  "base_url": "https://http.kali.org/kali",
  "packages": [
   {
@@ -81,6 +81,25 @@
    "path": "pool/main/z/zaproxy/zaproxy_2.17.1-0kali1_all.deb",
    "sha256": "a707182a1a7778e9a18f7b222ee2cdb96d6e2d478b4c1e4c2bd7a1985fd39dd9",
    "size": 228216292
+  }
+ ],
+ "wheels": [
+  {
+   "package": "volatility3",
+   "version": "2.28.2",
+   "command": "vol",
+   "url": "https://files.pythonhosted.org/packages/8a/26/548439f5192e496fff7f54d41d8762fa8f3712d53c8441b9f57d7c7a8310/volatility3-2.28.2-py3-none-any.whl",
+   "filename": "volatility3-2.28.2-py3-none-any.whl",
+   "sha256": "0461d6dd71b9ddbaf70c96e079c06efdf174ac65383b3dcf10dd165181fbd3c3",
+   "size": 1424884,
+   "licence": "Volatility Software License 1.0 (not an OSI licence): free to use, share and build with, on condition that source for changes and additions is published. Shipped unmodified, with its licence file in place.",
+   "debian_deps": [
+    "python3-pefile",
+    "python3-capstone",
+    "python3-pycryptodome",
+    "python3-pil",
+    "python3-yara"
+   ]
   }
  ]
 }

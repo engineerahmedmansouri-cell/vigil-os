@@ -686,6 +686,60 @@ else
     echo "VIGIL: no vendored tools in this build"
 fi
 
+# --- wheels: pure-python releases with no Debian package -------------------
+# volatility3 is on PyPI under a licence Debian would not put in main, so it is
+# vendored as a pinned wheel and unpacked into dist-packages, with its console
+# scripts written from the wheel's own entry_points.txt. Its dependencies are
+# Debian packages, listed in the manifest and installed here, so nothing is
+# pip-installed from the network at build time.
+if [ -f /opt/vigil/vendor/manifest.json ]; then
+python3 - <<'WHEELPY'
+import json, os, subprocess, hashlib, zipfile, configparser, stat
+manifest = json.load(open("/opt/vigil/vendor/manifest.json"))
+record = __import__("json").load(open("/usr/lib/vigil/vigil/data/tool-install.json"))
+for w in manifest.get("wheels", []):
+    name, url, want = w["package"], w["url"], w["sha256"]
+    dest = os.path.join("/var/tmp/vigil-vendor", w["filename"])
+    rc = subprocess.call(["curl", "-fsSL", "-o", dest, url])
+    if rc != 0 or not os.path.exists(dest):
+        record[name] = {"state": "refused", "reason": "could not fetch the pinned wheel"}
+        print("VIGIL: wheel %s: fetch failed" % name)
+        continue
+    got = hashlib.sha256(open(dest, "rb").read()).hexdigest()
+    if got != want:
+        record[name] = {"state": "refused", "reason": "sha256 mismatch for the wheel"}
+        print("VIGIL: wheel %s: hash mismatch, refused" % name)
+        continue
+    deps = w.get("debian_deps") or []
+    if deps:
+        rc = subprocess.call(["apt-get", "install", "-y", "--no-install-recommends"] + deps)
+        if rc != 0:
+            record[name] = {"state": "refused",
+                            "reason": "its dependencies could not be installed: %s" % ", ".join(deps)}
+            print("VIGIL: wheel %s: dependencies failed" % name)
+            continue
+    target = "/usr/lib/python3/dist-packages"
+    with zipfile.ZipFile(dest) as z:
+        z.extractall(target)
+        entries = [n for n in z.namelist() if n.endswith(".dist-info/entry_points.txt")]
+        if entries:
+            cp = configparser.ConfigParser()
+            cp.read_string(z.read(entries[0]).decode("utf-8"))
+            for script, ref in (cp["console_scripts"].items() if cp.has_section("console_scripts") else []):
+                module, _, func = ref.partition(":")
+                path = os.path.join("/usr/bin", script)
+                with open(path, "w") as fh:
+                    fh.write("#!/usr/bin/python3\nimport sys\nfrom %s import %s\n"
+                             "sys.exit(%s())\n" % (module, func, func))
+                os.chmod(path, 0o755)
+                print("VIGIL: wheel %s: wrote /usr/bin/%s" % (name, script))
+    os.remove(dest)
+    record[name] = {"state": "allowed", "reason": "vendored from the pinned wheel (%s)" % w["version"]}
+    print("VIGIL: wheel %s %s installed" % (name, w["version"]))
+json.dump(record, open("/usr/lib/vigil/vigil/data/tool-install.json", "w"), indent=1, sort_keys=True)
+WHEELPY
+fi
+
 # ------------------------------------------------------------ install gate
 # A tool that is not in the image because it cannot come into a trixie image is
 # a fact worth showing, not a gap. Every catalogue package that is not installed
