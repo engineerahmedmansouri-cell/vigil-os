@@ -98,6 +98,21 @@ button.toolbtn:hover .cmd { color: #FF6A00; }
 """
 
 
+def _theme_icon(cmd):
+    """The installed package's own icon for this command, if the theme has one."""
+    name = (cmd or "").split()[0]
+    if not name:
+        return None
+    try:
+        theme = Gtk.IconTheme.get_default()
+        info = theme.lookup_icon(name, 24, 0)
+        if info is None and name.endswith("-ng"):
+            info = theme.lookup_icon(name[:-3], 24, 0)
+        return info.get_filename() if info is not None else None
+    except Exception:
+        return None
+
+
 class Launcher(Gtk.Popover):
     def __init__(self):
         super().__init__()
@@ -418,6 +433,13 @@ class Launcher(Gtk.Popover):
         row.get_style_context().add_class("tool")
 
         icon_path = t.get("icon_path")
+        if not icon_path:
+            # A tool that is installed carries its own icon in the icon theme.
+            # That is the real mark of the real project, shipped by the package
+            # itself, so nothing is drawn or invented here. A tool that is not
+            # installed, or one whose package ships no icon, shows a neutral
+            # glyph instead of a made-up logo.
+            icon_path = _theme_icon(t.get("command") or t["name"])
         if icon_path and os.path.exists(icon_path):
             img = Gtk.Image()
             img.set_from_file(icon_path)
