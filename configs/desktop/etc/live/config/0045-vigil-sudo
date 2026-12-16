@@ -1,0 +1,37 @@
+#!/bin/sh
+# VIGIL: sudo asks for the password.
+#
+# live-config's sudo component (0040) writes
+#     <user> ALL=(ALL) NOPASSWD: ALL
+# into /etc/sudoers.d/live on every boot. On a stick that boots straight into a
+# session, that is root with no credential at all: anyone who picks the stick up
+# is root, and the session does not even have to ask.
+#
+# This component runs right after it (0045 sorts after 0040), replaces that one
+# line with an entry that requires the password, and refuses to leave a sudoers
+# file that does not parse. If the rewrite cannot be verified, the file is
+# removed: the live user is still in the sudo group, so sudo keeps working and
+# asks for the password from /etc/sudoers instead. Failing closed here means
+# failing towards "asks for a password", never towards NOPASSWD.
+
+. /usr/lib/live/config.sh 2>/dev/null || true
+
+USER_NAME="${LIVE_USERNAME:-user}"
+F=/etc/sudoers.d/live
+
+[ -f "$F" ] || exit 0
+
+TMP="${F}.vigil.$$"
+# keep any line that is not about this user, so nothing else is lost
+grep -v "^${USER_NAME}[[:space:]]" "$F" > "$TMP" 2>/dev/null || : > "$TMP"
+printf '%s ALL=(ALL:ALL) ALL\n' "$USER_NAME" >> "$TMP"
+
+if visudo -cf "$TMP" >/dev/null 2>&1; then
+    chmod 0440 "$TMP"
+    mv "$TMP" "$F"
+    echo "vigil: sudo now asks for the password of ${USER_NAME}"
+else
+    rm -f "$TMP"
+    rm -f "$F"
+    echo "vigil: could not verify a rewritten sudoers file; removed $F so sudo falls back to the sudo group, which asks for a password" >&2
+fi

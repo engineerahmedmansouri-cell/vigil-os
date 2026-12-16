@@ -1,0 +1,29 @@
+#!/bin/sh
+# Write the live nftables ruleset somewhere an unprivileged session can read it.
+#
+# Why: `nft list ruleset` needs CAP_NET_ADMIN, so the panel's firewall check
+# could only ever answer "needs root to read" - honest, and useless. A started
+# service is not proof that a ruleset is loaded either, so the check must read
+# the rules themselves. This runs as root once per boot, after nftables.service,
+# and leaves the ruleset in /run (tmpfs, so it never outlives the boot).
+#
+# What it does not do: it does not read the user's session, it does not write
+# anywhere outside /run, and it does not apply anything. It copies what the
+# kernel already has.
+
+OUT=/run/vigil
+TMP="$OUT/firewall.ruleset.new"
+
+( umask 022; mkdir -p "$OUT" ) || exit 1
+
+if nft list ruleset > "$TMP" 2>/dev/null; then
+    chmod 0644 "$TMP"
+    mv "$TMP" "$OUT/firewall.ruleset"
+    date -Is > "$OUT/firewall.snapshot-at"
+    chmod 0644 "$OUT/firewall.snapshot-at"
+    echo "vigil-firewall-snapshot: $(wc -l < "$OUT/firewall.ruleset") lines"
+else
+    rm -f "$TMP"
+    echo "vigil-firewall-snapshot: nft list ruleset failed" >&2
+    exit 1
+fi

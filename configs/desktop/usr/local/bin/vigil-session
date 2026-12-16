@@ -21,7 +21,14 @@
 : "${XDG_CURRENT_DESKTOP:=XFCE}"
 export XDG_CONFIG_DIRS XDG_DATA_DIRS XDG_CURRENT_DESKTOP
 
-SESSION_LOG=/tmp/vigil-session.log
+# Session logs belong to the user who is logged in, not to /tmp. A fixed name in
+# /tmp is readable by every user on the machine, and what is in these files is
+# the user name, HOME and the desktop's own properties. One directory under the
+# user's cache, mode 0700, created before anything writes to it.
+LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/vigil"
+( umask 077; mkdir -p "$LOG_DIR" )
+SESSION_LOG="$LOG_DIR/session.log"
+
 {
     echo "=== vigil-session $(date -Is)"
     echo "--- XDG_CONFIG_DIRS=${XDG_CONFIG_DIRS:-unset}"
@@ -32,11 +39,14 @@ SESSION_LOG=/tmp/vigil-session.log
 
 # after xfdesktop exists, not before: a backdrop set on a session with no
 # desktop process is a property nobody reads
+# Nothing here goes to /dev/null: a step that fails leaves a line in the log,
+# because a session that silently did not do something looks exactly like a
+# session that had nothing to do.
 ( i=0; while [ "$i" -lt 60 ]; do pgrep -x xfdesktop >/dev/null 2>&1 && break; i=$((i+1)); sleep 1; done
-  /usr/local/bin/vigil-wallpaper ) >/dev/null 2>&1 &
-( sleep 25; /usr/local/bin/vigil-session-diag >/dev/null 2>&1 ) &
-/usr/local/bin/vigil-firstrun-run >/dev/null 2>&1 &
-# only on a boot that asks for it: vigil.hogtest=1 on the kernel command line
+  /usr/local/bin/vigil-wallpaper ) >>"$LOG_DIR/wallpaper.log" 2>&1 &
+( sleep 25; /usr/local/bin/vigil-session-diag ) >>"$LOG_DIR/diag.log" 2>&1 &
+/usr/local/bin/vigil-firstrun-run >>"$LOG_DIR/firstrun.log" 2>&1 &
+# only on a boot that asks for it: the flag disk or vigil.hogtest=1
 /usr/local/bin/vigil-hogtest >/dev/null 2>&1 &
 
 exec xfce4-session

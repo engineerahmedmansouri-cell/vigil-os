@@ -21,6 +21,18 @@ SUITE="${VIGIL_SUITE:-trixie}"
 ARCH="${VIGIL_ARCH:-amd64}"
 NAME="vigil-os"
 PROFILE="${VIGIL_PROFILE:-full}"     # full | minimal (minimal skips the desktop layer)
+# live-build runs the chroot hook as its own process, so a variable that is not
+# exported does not exist there. Without this line the hook's
+# [ "$PROFILE" = "minimal" ] is always false, and a minimal build silently gets
+# the full desktop layer - more than was asked for, and nothing says so.
+export PROFILE
+
+# The live session's password. It is documented on purpose - printed in
+# /etc/issue, in /etc/motd and in /etc/vigil/live-credentials.txt - because the
+# stick boots into a session and the password is the gate in front of sudo and
+# the console, not a secret. Set it here, or pass VIGIL_LIVE_PASSWORD=... .
+VIGIL_LIVE_USER="${VIGIL_LIVE_USER:-user}"
+VIGIL_LIVE_PASSWORD="${VIGIL_LIVE_PASSWORD:-vigil-live}"
 KIT="$PWD"                          # the kit root, before any cd into the work dir
 WORKDIR="${VIGIL_WORKDIR:-$PWD/build/iso/work}"
 IMAGES="$PWD/build/iso/images"
@@ -362,6 +374,20 @@ cp "$KEYRING"   "$INCLUDES/etc/apt/keyrings/vigil-archive.gpg"
 mkdir -p "$INCLUDES/opt/vigil/py"
 cp "$KIT"/src/vigil/*.py "$INCLUDES/opt/vigil/py/"
 
+# Files both profiles need, not only the desktop one: the firewall policy, the
+# two live-config components that give the session a password and take NOPASSWD
+# out of sudoers, the documented password itself, and the update policy.
+mkdir -p "$INCLUDES/opt/vigil/base"
+cp "$KIT/configs/desktop/etc/nftables.conf"                           "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/etc/live/config/0035-vigil-password"         "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/etc/live/config/0045-vigil-sudo"             "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/etc/apt/apt.conf.d/20auto-upgrades"          "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/etc/apt/apt.conf.d/51vigil-unattended.conf"  "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/usr/local/bin/vigil-firewall-snapshot"        "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/etc/systemd/system/vigil-firewall-snapshot.service" "$INCLUDES/opt/vigil/base/"
+printf '%s\n' "$VIGIL_LIVE_PASSWORD" > "$INCLUDES/opt/vigil/base/live-password"
+printf '%s\n' "$VIGIL_LIVE_USER"     > "$INCLUDES/opt/vigil/base/live-user"
+
 # base sources: Debian only, per docs/BASE.md — nothing else is added here
 cat > "$INCLUDES/etc/apt/sources.list" <<EOF
 deb http://deb.debian.org/debian $SUITE main contrib non-free-firmware
@@ -416,7 +442,73 @@ fi
 printf 'Acquire::http::Proxy "DIRECT";\nAcquire::https::Proxy "DIRECT";\n' \
     > /etc/apt/apt.conf.d/99vigil-direct
 export APT_LISTBUGS_FRONTEND=none
+# ------------------------------------------------------------ live credentials
+# live-config creates the live user with a password nobody chose, and writes
+# "<user> ALL=(ALL) NOPASSWD: ALL" into /etc/sudoers.d/live on every boot. On a
+# stick that boots straight into a session that is root behind no credential at
+# all. Two components run right after live-config's own and close both ends.
+echo "VIGIL: live session credentials"
+mkdir -p /etc/vigil /lib/live/config
+install -m 0644 /opt/vigil/base/live-password /etc/vigil/live-password
+install -m 0755 /opt/vigil/base/0035-vigil-password /lib/live/config/0035-vigil-password
+install -m 0755 /opt/vigil/base/0045-vigil-sudo /lib/live/config/0045-vigil-sudo
 
+LIVE_USER="$(head -n 1 /opt/vigil/base/live-user 2>/dev/null)"
+[ -n "$LIVE_USER" ] || LIVE_USER=user
+LIVE_PASSWORD="$(head -n 1 /etc/vigil/live-password 2>/dev/null)"
+if [ -z "$LIVE_PASSWORD" ]; then
+    FAILED="$FAILED  - /etc/vigil/live-password is empty: the live session would have no password\n"
+fi
+{
+    printf 'VIGIL OS live session\n\n'
+    printf '  user:     %s\n' "$LIVE_USER"
+    printf '  password: %s\n\n' "$LIVE_PASSWORD"
+    printf 'The stick boots straight into a session, so this password is asked for by\n'
+    printf 'sudo, by the console login on tty2, and by anything else that wants a\n'
+    printf 'credential. Change it at build time with VIGIL_LIVE_PASSWORD=...\n'
+} > /etc/vigil/live-credentials.txt
+chmod 0644 /etc/vigil/live-credentials.txt
+{
+    printf 'VIGIL OS \\n \\l\n\n'
+    printf '  live user: %s    password: %s\n\n' "$LIVE_USER" "$LIVE_PASSWORD"
+} > /etc/issue
+cp /etc/issue /etc/motd
+
+# A shipped image must not carry a passwordless sudo. Checked at build time,
+# because live-config only writes its NOPASSWD file at boot.
+if grep -qs 'NOPASSWD' /etc/sudoers /etc/sudoers.d/* 2>/dev/null; then
+    FAILED="$FAILED  - /etc/sudoers* carries NOPASSWD: a shipped image must ask for the password\n"
+fi
+
+# ------------------------------------------------------------------- firewall
+# nftables is installed and no rule set was shipped, so the panel's firewall
+# check had nothing to read and could never pass. One policy, one file, loaded
+# at boot. The ruleset is NOT applied here: this hook runs in a chroot that
+# shares the build machine's kernel, and "flush ruleset" would wipe the
+# runner's own firewall instead of the image's.
+echo "VIGIL: firewall policy"
+install -m 0644 /opt/vigil/base/nftables.conf /etc/nftables.conf
+run systemctl enable nftables.service
+
+# The panel cannot read the live ruleset: nft list ruleset needs CAP_NET_ADMIN,
+# and an ordinary session does not have it. So a copy is written at boot for the
+# check to read - the same rules, at most one boot old, and it says when it was
+# taken. "The service is running" is not used anywhere as evidence.
+install -m 0755 /opt/vigil/base/vigil-firewall-snapshot /usr/local/bin/vigil-firewall-snapshot
+install -m 0644 /opt/vigil/base/vigil-firewall-snapshot.service /etc/systemd/system/vigil-firewall-snapshot.service
+run systemctl enable vigil-firewall-snapshot.service
+
+# -------------------------------------------------------------------- updates
+# Security-only unattended upgrades for a system installed from this image. On
+# the live stick /var is a tmpfs, so this is inert until there is an install
+# path; the day there is one, the machine does not freeze at the build date.
+echo "VIGIL: update policy"
+mkdir -p /etc/apt/apt.conf.d
+install -m 0644 /opt/vigil/base/20auto-upgrades /etc/apt/apt.conf.d/20auto-upgrades
+install -m 0644 /opt/vigil/base/51vigil-unattended.conf /etc/apt/apt.conf.d/51vigil-unattended.conf
+run systemctl enable unattended-upgrades.service
+
+ 
 # the panel needs a session to draw in; the launcher needs a terminal.
 # Dependencies first, so our own packages configure on the first pass.
 if [ "$PROFILE" = "minimal" ]; then
@@ -463,8 +555,6 @@ cp /opt/vigil/desktop/usr/local/bin/vigil-session \
    /opt/vigil/desktop/usr/local/bin/vigil-meter \
    /opt/vigil/desktop/usr/local/bin/vigil-firstrun-run \
    /opt/vigil/desktop/usr/local/bin/vigil-session-diag \
-   /opt/vigil/desktop/usr/local/bin/vigil-probe \
-   /opt/vigil/desktop/usr/local/bin/vigil-probe-session \
    /opt/vigil/desktop/usr/local/bin/vigil-panel-settings \
    /opt/vigil/desktop/usr/local/bin/vigil-guard \
    /opt/vigil/desktop/usr/local/bin/vigil-hog \
@@ -472,7 +562,6 @@ cp /opt/vigil/desktop/usr/local/bin/vigil-session \
    /usr/local/bin/
 chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/local/bin/vigil-meter \
            /usr/local/bin/vigil-firstrun-run /usr/local/bin/vigil-session-diag \
-           /usr/local/bin/vigil-probe /usr/local/bin/vigil-probe-session \
            /usr/local/bin/vigil-panel-settings /usr/local/bin/vigil-guard \
            /usr/local/bin/vigil-hog /usr/local/bin/vigil-hogtest
 # --- memory: zram, one guard, one launch path -----------------------------
@@ -494,13 +583,11 @@ exec /usr/local/bin/vigil-guard "$@"
 SHIM
 chmod 0755 /usr/bin/vigil-run
 
-# the probe runs as a system service so that its absence is meaningful: if the
-# probe prints and the session's own autostart diagnostics do not, the fault is
-# in autostart, not in the scripts
-cp /opt/vigil/desktop/etc/systemd/system/vigil-probe.service /etc/systemd/system/
-cp /opt/vigil/desktop/etc/systemd/system/vigil-probe-session.service /etc/systemd/system/
-systemctl enable vigil-probe.service vigil-probe-session.service >/dev/null 2>&1 || \
-    echo "VIGIL: could not enable the probe services" 
+# The two probe units are gone, and so are the scripts behind them. They ran as
+# root from boot and printed session state - the process table and five log files
+# written by the unprivileged user - to /dev/ttyS0. That is a debug affordance:
+# it belongs in a test build, not in a stick that gets handed to someone. The
+# firewall snapshot below is what the panel reads instead.
 # dock entries and the five dock icons the panel config points at
 mkdir -p /usr/share/vigil
 cp -r /opt/vigil/desktop/usr/share/vigil/dock /usr/share/vigil/dock
@@ -523,6 +610,20 @@ cp /opt/vigil/desktop/etc/lightdm/lightdm.conf.d/50-vigil-autologin.conf /etc/li
 # top bar (Debian's default is what put "debian" on the login screen)
 cp /opt/vigil/desktop/etc/lightdm/lightdm-gtk-greeter.conf /etc/lightdm/lightdm-gtk-greeter.conf
 fi   # end of the desktop layer
+
+# --------------------------------------------------------- datacenter firmware
+# The image pulled in firmware-nvidia-tesla-535-gsp: the GSP firmware blob for
+# datacenter Tesla cards, 38 MB, and 83 open CVEs with nothing to patch because
+# it is a binary blob. Nothing in Debian depends on it - checked against the
+# trixie non-free-firmware index, where no Depends or Recommends anywhere names
+# it - and nothing in this kit asks for it, so removing it takes nothing else
+# with it. The desktop GPU firmware (firmware-nvidia-graphics) stays.
+echo "VIGIL: removing datacenter GPU firmware"
+apt-get purge -y firmware-nvidia-tesla-535-gsp >/dev/null 2>&1 || true
+if dpkg-query -W -f='${Status}' firmware-nvidia-tesla-535-gsp 2>/dev/null | grep -q 'install ok installed'; then
+    FAILED="$FAILED  - firmware-nvidia-tesla-535-gsp is still installed: datacenter GPU firmware with 83 open CVEs\n"
+fi
+
 # the desktop entry ships in the vigil-panel package; nothing to add here
 if [ -n "$FAILED" ]; then
   echo "VIGIL: THESE STEPS FAILED WHILE BUILDING THIS IMAGE:"

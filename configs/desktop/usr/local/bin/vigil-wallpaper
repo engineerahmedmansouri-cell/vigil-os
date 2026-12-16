@@ -8,6 +8,10 @@
 # applied, and the first boot showed a black desktop. Here the names are read
 # from the session and the wallpaper is set on all of them.
 
+LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/vigil"
+( umask 077; mkdir -p "$LOG_DIR" )
+LOG="$LOG_DIR/wallpaper.log"
+
 WALL=/usr/share/backgrounds/vigil/wallpaper-1920x1200.png
 [ -f "$WALL" ] || { echo "vigil-wallpaper: no $WALL"; exit 0; }
 
@@ -71,8 +75,8 @@ echo "--- set on $n"
 # xfdesktop does not always pick up a property written by another process
 xfdesktop --reload >/dev/null 2>&1 && echo "--- xfdesktop reloaded" || echo "--- xfdesktop reload failed"
 echo "=== end"
-} >> /tmp/vigil-wallpaper.log 2>&1
+} >> "$LOG" 2>&1
 
 msg="vigil-wallpaper: set on $n backdrop properties; names: $paths"
 echo "$msg"
-echo "$msg" >> /tmp/vigil-wallpaper.log 2>/dev/null || true
+echo "$msg" >> "$LOG" 2>/dev/null || true

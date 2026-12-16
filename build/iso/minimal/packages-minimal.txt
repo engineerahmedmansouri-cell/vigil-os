@@ -85,6 +85,11 @@ firefox-esr
 # install it with `sudo apt install apt-listbugs` and read docs/UPDATE-DISCIPLINE.md.
 apt-listchanges
 
+# security-only unattended upgrades: an installed system must not freeze at the
+# day the image was built. Config in configs/desktop/etc/apt/apt.conf.d/.
+# Inert on the live stick, where /var is a tmpfs.
+unattended-upgrades
+
 # --- VIGIL --------------------------------------------------------------
 python3-gi
 gir1.2-gtk-3.0

@@ -8,7 +8,9 @@
 # xfconf-query in the session is the mechanism that demonstrably works here, the
 # same one that puts the wallpaper up.
 
-LOG=/tmp/vigil-panel.log
+LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/vigil"
+( umask 077; mkdir -p "$LOG_DIR" )
+LOG="$LOG_DIR/panel.log"
 {
     echo "=== vigil-panel $(date -Is)"
 
