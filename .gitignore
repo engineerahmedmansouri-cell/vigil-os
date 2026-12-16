@@ -2,6 +2,10 @@
 build/keys/
 *.gpg
 *.key
+# the signed apt repository is an input to the image build, so it is committed;
+# the public keyring beside it is, and the private keys in build/keys/ never are
+!build/out/repo/
+!build/out/repo/**/*.gpg
 __pycache__/
 *.pyc
 build/iso/work/
