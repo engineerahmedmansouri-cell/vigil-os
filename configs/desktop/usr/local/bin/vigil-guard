@@ -10,6 +10,10 @@
 # something a launcher can do. Enforcement is. The limits are percentages of
 # this machine's RAM, so the same image behaves sensibly on 2 GB and on 16 GB.
 #
+# The scope goes into vigil-tools.slice, not into the session's own slice: the
+# OOM guard acts on that slice, and a guard that can kill the desktop is not a
+# guard. See configs/desktop/etc/systemd/system/vigil-tools.slice.d/.
+#
 # MemoryHigh is the point where the tool starts being throttled and reclaimed
 # from; MemoryMax is where the kernel kills inside the cgroup. Swap is capped at
 # zero for a tool on purpose: with zram underneath, letting a runaway tool push
@@ -45,7 +49,7 @@ if command -v systemd-run >/dev/null 2>&1; then
     # process is gone, which is the only reason the Result below can still be
     # read once the kernel has killed the tool. Without it the scope is
     # garbage-collected on exit and the kill has no name attached.
-    systemd-run --user --scope --quiet --unit="$unit" \
+    systemd-run --user --scope --quiet --unit="$unit" --slice=vigil-tools.slice \
         -p MemoryHigh="$MEM_HIGH" -p MemoryMax="$MEM_MAX" -p MemorySwapMax=0 \
         -p CollectMode=inactive-or-failed \
         -- "$cmd"

@@ -45,9 +45,12 @@ python3-cairo
 x11-xserver-utils
 
 # --- memory --------------------------------------------------------------
+# zram is set up by our own oneshot service, not by systemd-zram-generator: the
+# generator runs in the initramfs and, when the module is not loadable yet, it
+# fails and still leaves dev-zram0.device being expected. That stalled a boot for
+# 90 seconds on 16 December and cost the graphical session.
 # compressed swap, and exactly one OOM guard. earlyoom is deliberately absent:
 # two killers racing produce kills nobody can explain (see the drop-in note).
-systemd-zram-generator
 systemd-oomd
 
 # --- display ------------------------------------------------------------

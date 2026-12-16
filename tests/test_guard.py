@@ -82,6 +82,14 @@ class Guard(unittest.TestCase):
         self.assertEqual(rec["peak_bytes"], 1610612736)
         self.assertEqual(rec["limit"], "45%")
 
+    def test_tools_run_in_their_own_slice_not_the_sessions(self):
+        self.run_guard()
+        with open(self.log, encoding="utf-8") as fh:
+            argv = fh.read()
+        self.assertIn("--slice=vigil-tools.slice", argv,
+                      "the OOM guard acts on vigil-tools.slice; a tool in user.slice "
+                      "means the guard can kill the desktop instead of the tool")
+
     def test_the_unit_survives_its_exit_so_the_kill_can_be_named(self):
         self.run_guard()
         with open(self.log, encoding="utf-8") as fh:

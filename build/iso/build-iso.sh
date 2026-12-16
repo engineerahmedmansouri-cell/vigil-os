@@ -578,11 +578,23 @@ chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/loca
            /usr/local/bin/vigil-hog /usr/local/bin/vigil-hogtest
 # --- memory: zram, one guard, one launch path -----------------------------
 # compressed swap first, so a 2 GB machine degrades before anything dies
-cp /opt/vigil/desktop/etc/systemd/zram-generator.conf /etc/systemd/zram-generator.conf
-# exactly one OOM guard, acting on cgroups so a kill names a tool
-mkdir -p /etc/systemd/system/user.slice.d
-cp /opt/vigil/desktop/etc/systemd/system/user.slice.d/50-vigil-oomd.conf \
-   /etc/systemd/system/user.slice.d/
+# zram is set up by our own oneshot service, not by systemd-zram-generator:
+# the generator runs in the initramfs, and when the module is not there yet it
+# fails and still leaves dev-zram0.device being expected, which stalled a boot
+# for 90 seconds and cost the session. The module is listed for early loading,
+# and the service cannot block a boot whatever it finds.
+mkdir -p /etc/modules-load.d
+cp /opt/vigil/desktop/etc/modules-load.d/vigil-zram.conf /etc/modules-load.d/vigil-zram.conf
+cp /opt/vigil/desktop/etc/systemd/system/vigil-zram.service /etc/systemd/system/vigil-zram.service
+systemctl enable vigil-zram.service >/dev/null 2>&1 \
+    || echo "VIGIL: could not enable vigil-zram.service"
+grep -q '^zram$' /etc/initramfs-tools/modules 2>/dev/null \
+    || echo zram >> /etc/initramfs-tools/modules 2>/dev/null || true
+# exactly one OOM guard, acting on the tools' own slice so a kill names a tool
+# and can never be the session
+mkdir -p /etc/systemd/system/vigil-tools.slice.d
+cp /opt/vigil/desktop/etc/systemd/system/vigil-tools.slice.d/50-vigil-oomd.conf \
+   /etc/systemd/system/vigil-tools.slice.d/
 systemctl enable systemd-oomd.service >/dev/null 2>&1 \
     || echo "VIGIL: could not enable systemd-oomd.service"
 # the packaged runner becomes a shim, so no caller can start a tool outside the
