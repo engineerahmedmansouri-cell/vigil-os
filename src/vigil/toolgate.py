@@ -44,6 +44,15 @@ BASE_PREFIXES = ("linux-image", "linux-headers", "linux-base", "linux-libc-dev")
 INST_RE = re.compile(r"^Inst (\S+)(?: \[(\S+)\])? \(([^ )]+) (\S+?) ?(\[[^]]*\])?\)")
 ERR_RE = re.compile(r"^E: (.+)$")
 
+# apt prints what it could not satisfy in the line above its E: lines, in the
+# shape "package : Depends: name (>= version) but 1.2-3 is to be installed".
+# That line is the reason a person can read; the E: lines under it are apt
+# talking to itself ("Unable to correct problems, you have held broken
+# packages") and the solver block is not a sentence at all.
+UNMET_RE = re.compile(r"^(\S+) : (Depends|Breaks|Conflicts|Replaces): (.+)$")
+NOISE = ("solver", "the following information", "reached two conflicting",
+         "unable to correct problems", "held broken packages")
+
 
 def is_base(name):
     return name in BASE_NAMES or any(name.startswith(p) for p in BASE_PREFIXES)
@@ -69,6 +78,65 @@ def parse_simulation(text):
         if e:
             errors.append(e.group(1).strip())
     return installs, upgrades, errors
+
+
+def unmet_lines(text):
+    """The lines where apt names the package and the dependency it cannot meet."""
+    out = []
+    for line in text.splitlines():
+        m = UNMET_RE.match(line.strip())
+        if m:
+            out.append((m.group(1), m.group(2), m.group(3).strip()))
+    return out
+
+
+def best_error(errors):
+    """The most useful E: line: not apt's solver narration, and if possible the
+    one that names a dependency problem."""
+    useful = [e for e in errors if not any(n in e.lower() for n in NOISE)]
+    for e in useful:
+        low = e.lower()
+        if any(w in low for w in ("depend", "breaks", "replaces", "conflict", "unmet")):
+            return e
+    if useful:
+        return useful[0]
+    return errors[-1] if errors else ""
+
+
+def explain_unmet(unmet, installed):
+    """A refusal sentence for unmet dependencies, in words, with this image's
+    version where apt reported one."""
+    parts = []
+    for package, kind, dep in unmet[:3]:
+        m = re.match(r"^(\S+)\s*(?:\(\s*([<>=]+)?\s*([^)]*?)\s*\))?"
+                     r"\s*(?:but\s+(.+?)\s+is to be installed)?$", dep)
+        if not m:
+            parts.append("%s needs %s" % (package, dep))
+            continue
+        name = m.group(1)
+        op, version, have = m.group(2) or "", (m.group(3) or "").strip(), (m.group(4) or "").strip()
+        label = plain_name(name)
+        if label != name:
+            label = "%s (%s)" % (label, name)
+        if version and op in (">=", ">>"):
+            version = "%s or newer" % version
+        elif version and op in ("<=", "<<"):
+            version = "%s or older" % version
+        elif version and op in ("=", "=="):
+            version = "exactly %s" % version
+        if kind != "Depends":
+            parts.append("it %s %s %s" % (kind.lower(), label, version or name))
+        elif have:
+            parts.append("it needs %s %s and this image has %s"
+                         % (label, version or name, have))
+        else:
+            parts.append("it needs %s %s, which this image does not have"
+                         % (label, version or name))
+    sentence = "; ".join(parts)
+    if len(unmet) > 3:
+        sentence += "; and %d more" % (len(unmet) - 3)
+    return ("%s. Nothing is added to the sources to find it: a tool that needs "
+            "packages from outside Debian is not installed." % sentence)
 
 
 # The reason a tool is not in the image is read by a person on a row in the
@@ -98,11 +166,12 @@ def verdict(package, text, rc, installed=None):
     can say "2.41 now, 2.43 needed" instead of quoting a dependency string.
     """
     installs, upgrades, errors = parse_simulation(text)
-    if rc != 0:
-        why = errors[-1] if errors else "apt could not resolve it (exit %d)" % rc
+    if rc != 0 or errors:
+        unmet = unmet_lines(text)
+        if unmet:
+            return "refused", explain_unmet(unmet, installed or {})
+        why = best_error(errors) or "apt could not resolve it (exit %d)" % rc
         return "refused", why
-    if errors:
-        return "refused", errors[-1]
     moved = [u for u in upgrades if is_base(u[0])]
     if moved:
         parts = []

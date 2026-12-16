@@ -128,3 +128,30 @@ class Record(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RefusalReadsAsASentence(unittest.TestCase):
+    """The reason a tool is missing is shown to a person on a row in the
+    launcher. Build 49 shipped feroxbuster's reason as the solver block's
+    last line ("The following information from --solver 3.0 may provide
+    additional context:"), which is not a sentence about the tool."""
+
+    TEXT = """The following packages have unmet dependencies:
+ feroxbuster : Depends: libc6 (>= 2.43) but 2.41-12+deb13u6 is to be installed
+E: Unable to correct problems, you have held broken packages.
+E: The following information from --solver 3.0 may provide additional context:
+"""
+
+    def test_unmet_dependency_names_the_library_and_both_versions(self):
+        state, why = toolgate.verdict(
+            "feroxbuster", self.TEXT, 100, installed={"libc6": "2.41-12+deb13u6"})
+        self.assertEqual(state, "refused")
+        self.assertIn("2.43 or newer", why)
+        self.assertIn("2.41-12+deb13u6", why)
+        self.assertNotIn("solver", why)
+
+    def test_a_plain_apt_error_is_kept(self):
+        state, why = toolgate.verdict(
+            "x", "E: Unable to locate package nosuchtool\n", 100, installed={})
+        self.assertEqual(state, "refused")
+        self.assertIn("Unable to locate package", why)

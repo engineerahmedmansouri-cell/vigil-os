@@ -170,14 +170,46 @@ jobs:
           set -euo pipefail
           cd "$BUILD_ROOT"
           tag="iso-$(date -u +%Y%m%d-%H%M)"
+          size=$(stat -c %s "$ISO_PATH")
+          # GitHub rejects a release asset over 2 GiB with a 422, which is how
+          # build 49 died: the image was built, 3.5 GB of it, and the upload was
+          # refused. The image now carries about 1.2 GB of vendored tools, so it
+          # is over that line on purpose. Above it, the ISO is split into parts
+          # smaller than the limit, with one command to put it back together and
+          # the whole file's hash to check the result against.
+          limit=$((1900*1024*1024))
+          assets=("$ISO_PATH" "$BUILD_ROOT/ISO.sha256")
+          join_note=""
+          if [ "$size" -gt "$limit" ]; then
+            echo "ISO is $((size/1024/1024)) MB, over the 2 GiB asset limit: splitting"
+            rm -f "$BUILD_ROOT"/part-*
+            split -b 1900M -d -a 2 "$ISO_PATH" "$BUILD_ROOT/part-"
+            ls -l "$BUILD_ROOT"/part-*
+            ( cd "$BUILD_ROOT" && sha256sum part-* > PARTS.sha256 )
+            printf '%s\n' \
+              "#!/bin/sh" \
+              "# Put the image back together, then check it against ISO.sha256." \
+              "set -e" \
+              "cat part-* > $(basename "$ISO_PATH")" \
+              "sha256sum -c ISO.sha256" \
+              > "$BUILD_ROOT/join-parts.sh"
+            chmod +x "$BUILD_ROOT/join-parts.sh"
+            assets=("$BUILD_ROOT"/part-* "$BUILD_ROOT/PARTS.sha256" \
+                    "$BUILD_ROOT/join-parts.sh" "$BUILD_ROOT/ISO.sha256")
+            join_note="
+
+          This image is larger than GitHub's 2 GiB limit for one asset, so it is
+          split into parts. Download every part-* file and join-parts.sh, then run
+          ./join-parts.sh in the same folder: it concatenates the parts and checks
+          the result against ISO.sha256. PARTS.sha256 checks the parts themselves."
+          fi
           gh release create "$tag" \
-            "$ISO_PATH" \
-            "$BUILD_ROOT/ISO.sha256" \
+            "${assets[@]}" \
             --title "VIGIL OS image $tag" \
             --notes "Built from $GITHUB_SHA on $(date -u +%Y-%m-%dT%H:%M:%SZ).
 
           The ISO has not been booted. It was built by build/iso/build-iso.sh on a
-          GitHub runner; verify the hash before use." \
+          GitHub runner; verify the hash before use.${join_note}" \
             --prerelease
           echo "release: $(gh release view "$tag" --json url -q .url)"
 
