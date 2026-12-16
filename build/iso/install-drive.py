@@ -40,6 +40,10 @@ def main(argv=None):
     # name one. This is a throwaway disk in CI and the password is a literal in
     # this file, not an argument, so it never appears in a process list.
     ap.add_argument("--account-user", default="vigil")
+    ap.add_argument("--debs-dir", default=None,
+                    help="where the built vigil-*.deb files are; the plan refuses "
+                         "without them, because the installed machine would have "
+                         "our configuration and nothing that reads it")
     args = ap.parse_args(argv)
 
     if not os.path.exists(args.disk):
@@ -59,7 +63,8 @@ def main(argv=None):
     result = installplan.plan("main", args.disk, size_gb=args.size_gb,
                              tree_root=args.tree,
                              account={"user": args.account_user,
-                                      "password": TEST_PASSWORD})
+                                      "password": TEST_PASSWORD},
+                             **({"deb_dir": args.debs_dir} if args.debs_dir else {}))
     if not result.get("ok"):
         print("driver: REFUSED, nothing was run: %s" % result.get("why"))
         return 1

@@ -30,4 +30,6 @@ xfce4-panel, xfce4-session, xfce4-terminal, thunar, xfdesktop4, xfwm4, firefox-e
 # the machine has no login screen and no way into the session.
 lightdm                        1.32.0-6+b2    # starts the session and shows the gate
 lightdm-gtk-greeter            2.0.9-1        # kept as the fallback greeter: a bad gate costs one rename
+nftables                       1.1.3-1        # reads etc/nftables.conf; without it the firewall file is inert
+xfconf                         4.20.0-1       # reads the xdg/xfce4/xfconf xml the installer copies
 gir1.2-lightdm-1

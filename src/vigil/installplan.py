@@ -278,10 +278,26 @@ MAIN_TREE_FILES = [
 
 ARCHIVE_HOST = ("deb.debian.org", 80)
 
+# The three packages that make the machine a VIGIL are not in Debian. The ISO
+# carries them as signed .debs and installs them with dpkg -i; the installer has
+# to do the same thing, or the machine it produces has our configuration files
+# and nothing that reads them: no vigil command, no panel, no greeter, and so no
+# login screen at all.
+DEB_DIR = "/opt/vigil"
+
 # The parts of the desktop the session cannot start without. sudo is checked by
 # check_admin_packages(); these are the two that make a session a session, and
 # they were on the list's comma-separated line, which the reader used to skip.
 DESKTOP_ESSENTIALS = ("xfwm4", "xfce4-session", "lightdm")
+
+
+def vigil_debs(deb_dir=DEB_DIR):
+    """The VIGIL packages on the medium, by name, or [] if there are none."""
+    try:
+        names = sorted(n for n in os.listdir(deb_dir) if n.endswith(".deb"))
+    except OSError:
+        return []
+    return [n for n in names if n.startswith("vigil-")]
 
 
 def human_size(n):
@@ -362,7 +378,7 @@ def archive_reachable(host=ARCHIVE_HOST, timeout=4):
         return False
 
 
-def preflight(disk, tree_root=".", tools=None, net=None):
+def preflight(disk, tree_root=".", tools=None, net=None, kw_deb_dir=DEB_DIR):
     """Every reason this install cannot finish, found before anything is written.
 
     Returns a list of sentences. Empty means the plan can run.
@@ -392,6 +408,12 @@ def preflight(disk, tree_root=".", tools=None, net=None):
                             "machine would have no session to start, or no login "
                             "screen to reach it from; nothing has been written."
                             % ", ".join(absent))
+    if not vigil_debs(kw_deb_dir):
+        problems.append("this medium carries no VIGIL packages in %s, so the "
+                        "installed machine would have our configuration files and "
+                        "nothing that reads them - no vigil command, no panel, no "
+                        "greeter, no login screen. Nothing has been written."
+                        % kw_deb_dir)
     reach = net or archive_reachable
     try:
         reachable = reach()
@@ -405,7 +427,7 @@ def preflight(disk, tree_root=".", tools=None, net=None):
 
 
 def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
-              account=None):
+              account=None, deb_dir=DEB_DIR):
     """Install over a whole disk. This is the destructive one."""
     p1 = part_name(disk, 1)
     p2 = part_name(disk, 2)
@@ -453,6 +475,17 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
          "cmds": [["chroot", "/mnt", "apt-get", "update"],
                   ["chroot", "/mnt", "apt-get", "install", "-y"]
                   + read_packages(tree_root)]},
+        {"title": "Put VIGIL's own packages on it",
+         "why": "The three packages that make this a VIGIL are not in Debian: they "
+                "are the signed .debs on the medium the machine was installed "
+                "from, and the ISO installs them the same way. Without them the "
+                "installed machine has our configuration and no program that reads "
+                "it: no vigil command, no panel, no greeter, no login screen.",
+         "cmds": [["mkdir", "-p", "/mnt/var/tmp/vigil-debs"]]
+                 + [["cp", os.path.join(deb_dir, n),
+                     "/mnt/var/tmp/vigil-debs/" + n] for n in vigil_debs(deb_dir)]
+                 + [["chroot", "/mnt", "dpkg", "-i"]
+                    + ["/var/tmp/vigil-debs/" + n for n in vigil_debs(deb_dir)]]},
         {"title": "Write the bootloader",
          "why": "EFI only, into the partition we just made. No MBR install: the "
                 "firmware this is aimed at boots EFI.",
@@ -545,8 +578,10 @@ def plan(path, target, **kw):
                            "it installs, so nothing has been written to it. Use a "
                            "larger disk, or the virtual machine path."
                            % (target, human_size(size), MIN_MAIN_GB)}
+        deb_dir = kw.get("deb_dir", DEB_DIR)
         problems = preflight(target, tree_root,
-                             tools=kw.pop("tools", None), net=kw.pop("net", None))
+                             tools=kw.pop("tools", None), net=kw.pop("net", None),
+                             kw_deb_dir=deb_dir)
         if problems:
             return {"ok": False, "why": " ".join(problems)}
         return {"ok": True, "steps": main_plan(target, tree_root=tree_root,

@@ -17,6 +17,10 @@ from vigil import installplan  # noqa: E402
 
 # the account the plan now requires before it will build a main or vm plan
 ACCOUNT = {"user": "vigil", "password": "throwaway-for-the-plan-only"}
+# the built packages; the plan refuses without them, because an installed machine
+# with our configuration and nothing that reads it is not a VIGIL
+DEBS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                    "build", "out", "repo", "pool", "main", "v")
 
 
 def image(dirname, name, gb):
@@ -46,14 +50,18 @@ class MainPathRefusesBeforeWriting(unittest.TestCase):
     def test_a_big_enough_disk_is_planned(self):
         path = image(self.dir, "big.img", 20)
         result = installplan.plan("main", path, tools=lambda t: "/usr/bin/" + t,
-                                  net=lambda: True, account=ACCOUNT)
+                                  net=lambda: True, account=ACCOUNT, deb_dir=DEBS)
         self.assertTrue(result["ok"])
-        self.assertEqual(7, len(result["steps"]))
+        # partition, filesystems, base, account, tree, packages, our packages,
+        # bootloader
+        self.assertEqual(8, len(result["steps"]))
+        titles = [st["title"] for st in result["steps"]]
+        self.assertIn("Put VIGIL's own packages on it", titles)
 
     def test_a_missing_tool_refuses_before_the_disk_is_touched(self):
         path = image(self.dir, "big.img", 20)
         result = installplan.plan(
-            "main", path, account=ACCOUNT,
+            "main", path, account=ACCOUNT, deb_dir=DEBS,
             tools=lambda t: None if t == "debootstrap" else "/usr/bin/" + t,
             net=lambda: True)
         self.assertFalse(result["ok"])
