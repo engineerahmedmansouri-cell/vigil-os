@@ -104,6 +104,18 @@ add_lb_opt --image-name "$NAME-$VERSION-$ARCH"
 
 lb config "${LBARGS[@]}"
 
+# live-build's own package list installs apt-listbugs, which aborts any apt run
+# that touches a package with a grave bug (dosfstools #1121742 arrives with grub
+# in the bootloader stage). It is not in our list either; this removes it from
+# whatever list live-build generated, and says so in the log.
+for f in config/package-lists/*.list.chroot config/package-lists/*.list.binary.chroot; do
+    [ -f "$f" ] || continue
+    if grep -qx "apt-listbugs" "$f"; then
+        sed -i '/^apt-listbugs$/d' "$f"
+        say "removed apt-listbugs from $(basename "$f") (live-build adds it by default)"
+    fi
+done
+
 # ---------------------------------------------------------------- overlay
 say "overlaying VIGIL into the image"
 
