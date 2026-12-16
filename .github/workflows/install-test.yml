@@ -195,6 +195,44 @@ jobs:
               losetup -d "$LOOP" || true
             '
 
+      - name: The three checks that make the login proof mean something
+        # An installed system whose administrator cannot become root looks
+        # exactly like one that can, until someone needs root. These three read
+        # the installed root before it is booted: the binary is there, sudoers
+        # reads the group, and the account the installer made is in it.
+        if: ${{ github.event.inputs.cases == 'all' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/install-test"; cd "$W"
+          LOOP=$(sudo losetup --find --show --partscan install.img)
+          sudo mkdir -p /mnt/installed
+          sudo mount "${LOOP}p2" /mnt/installed
+          fail=0
+          if sudo test -x /mnt/installed/usr/bin/sudo; then
+            echo "ok: /usr/bin/sudo exists and is executable"
+          else
+            echo "::error::the installed system has no /usr/bin/sudo, so the account cannot become root"; fail=1
+          fi
+          if sudo grep -qE '^%sudo' /mnt/installed/etc/sudoers; then
+            echo "ok: /etc/sudoers gives the sudo group its rights"
+          else
+            echo "::error::/etc/sudoers does not name the sudo group"; fail=1
+          fi
+          if sudo grep -qE '^sudo:.*(^|,|\s)vigil(,|$)' /mnt/installed/etc/group; then
+            echo "ok: the created account is in the sudo group"
+          else
+            echo "::error::the created account is not in the sudo group"; fail=1
+          fi
+          if sudo grep -qE '^vigil:' /mnt/installed/etc/passwd; then
+            echo "ok: the account exists"
+          else
+            echo "::error::the account the installer reported creating is not in /etc/passwd"; fail=1
+          fi
+          sudo umount /mnt/installed
+          sudo losetup -d "$LOOP"
+          exit "$fail"
+
       - name: Boot the installed disk, no ISO, no network
         if: ${{ github.event.inputs.cases == 'all' }}
         shell: bash
