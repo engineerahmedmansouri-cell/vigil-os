@@ -51,7 +51,19 @@ jobs:
           WORK="${RUNNER_TEMP:-/tmp}/boot-test"
           mkdir -p "$WORK"
           cd "$WORK"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.iso' --pattern 'ISO.sha256'
+          # An image over 2 GiB is published split, because GitHub refuses a
+          # single asset that large. Both shapes are accepted here: one .iso, or
+          # part-* files with join-parts.sh, which the build writes.
+          if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.iso' --pattern 'ISO.sha256' 2>/dev/null; then
+            echo "--- the release holds one ISO"
+          else
+            echo "--- the release holds the image in parts"
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+               --pattern 'part-*' --pattern 'PARTS.sha256' --pattern 'join-parts.sh' \
+               --pattern 'ISO.sha256'
+            chmod +x join-parts.sh
+            ./join-parts.sh
+          fi
           ls -lh
           echo "--- published hash:"; cat ISO.sha256
           ISO=$(ls *.iso | head -1)
