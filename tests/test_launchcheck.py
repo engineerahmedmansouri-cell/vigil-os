@@ -21,41 +21,49 @@ class Verdict(unittest.TestCase):
 
     def test_no_record_file_falls_back_to_presence_and_says_so(self):
         self.assertIsNone(launchcheck.load("/nonexistent/record.jsonl"))
-        ready, why = launchcheck.verdict("dig", True, None)
-        self.assertTrue(ready)
+        state, why = launchcheck.verdict("dig", True, None)
+        self.assertEqual(state, launchcheck.READY)
         self.assertIn("presence only", why)
 
     def test_no_record_file_and_not_installed_is_not_ready(self):
-        ready, why = launchcheck.verdict("dig", False, None)
-        self.assertFalse(ready)
+        state, why = launchcheck.verdict("dig", False, None)
+        self.assertEqual(state, launchcheck.MISSING)
         self.assertIn("not installed", why)
 
     def test_a_recorded_launch_is_ready(self):
         rec = self.rec([{"command": "dig", "probe": ["-v"], "state": "ok", "rc": 0,
                          "first_line": "DiG 9.20.30"}])
-        ready, why = launchcheck.verdict("dig", True, rec)
-        self.assertTrue(ready)
+        state, why = launchcheck.verdict("dig", True, rec)
+        self.assertEqual(state, launchcheck.READY)
         self.assertIn("exit 0", why)
+
+    def test_a_failed_launch_is_its_own_state_not_a_missing_tool(self):
+        rec = self.rec([{"command": "dig", "probe": ["-v"], "state": "failed", "rc": 127,
+                         "first_line": "dig: command not found"}])
+        state, why = launchcheck.verdict("dig", True, rec)
+        self.assertEqual(state, launchcheck.FAILED)
+        self.assertNotEqual(state, launchcheck.MISSING)
+        self.assertIn("did not start", why)
 
     def test_a_recorded_failure_is_not_ready_and_keeps_the_reason(self):
         rec = self.rec([{"command": "dig", "probe": ["-v"], "state": "failed", "rc": 1,
                          "first_line": "error while loading shared libraries: libdns.so"}])
-        ready, why = launchcheck.verdict("dig", True, rec)
-        self.assertFalse(ready)
+        state, why = launchcheck.verdict("dig", True, rec)
+        self.assertEqual(state, launchcheck.FAILED)
         self.assertIn("libdns.so", why)
 
     def test_a_command_the_build_never_ran_is_not_ready(self):
         rec = self.rec([{"command": "dig", "probe": ["-v"], "state": "ok", "rc": 0,
                          "first_line": "DiG"}])
-        ready, why = launchcheck.verdict("nmap", True, rec)
-        self.assertFalse(ready)
+        state, why = launchcheck.verdict("nmap", True, rec)
+        self.assertEqual(state, launchcheck.MISSING)
         self.assertIn("no launch record", why)
 
     def test_an_empty_record_is_a_real_answer_not_a_missing_file(self):
         rec = self.rec([])
         self.assertEqual(rec, {})
-        ready, _ = launchcheck.verdict("dig", True, rec)
-        self.assertFalse(ready)
+        state, _ = launchcheck.verdict("dig", True, rec)
+        self.assertEqual(state, launchcheck.MISSING)
 
     def test_a_damaged_line_does_not_take_the_others_with_it(self):
         path = os.path.join(tempfile.mkdtemp(), "launch-check.jsonl")
@@ -63,8 +71,8 @@ class Verdict(unittest.TestCase):
             fh.write('{"command": "dig", "state": "ok", "rc": 0}\n')
             fh.write('{"command": "nmap", ')          # truncated by a killed build
         rec = launchcheck.load(path)
-        self.assertTrue(launchcheck.verdict("dig", True, rec)[0])
-        self.assertFalse(launchcheck.verdict("nmap", True, rec)[0])
+        self.assertEqual(launchcheck.verdict("dig", True, rec)[0], launchcheck.READY)
+        self.assertEqual(launchcheck.verdict("nmap", True, rec)[0], launchcheck.MISSING)
 
 
 class Probe(unittest.TestCase):

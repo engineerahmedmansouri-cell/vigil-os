@@ -95,6 +95,9 @@ button.toolbtn:hover .cmd { color: #FF6A00; }
 .pill { font-family: "JetBrains Mono", monospace; font-size: 9px; letter-spacing: 1.1px; padding: 3px 7px; border-radius: 5px; }
 .pill.ready { color: #3DDC84; background-color: #0E1A13; }
 .pill.missing { color: #6E7683; background-color: #161B24; }
+/* installed and it will not start: neither ready nor absent, and it has to look
+   like a fault, not like an empty slot */
+.pill.failed { color: #FFB020; background-color: #241A08; }
 .launch-foot { padding: 10px 18px; border-top: 1px solid #2A3240; font-size: 10px; color: #6E7683; }
 .markbtn { background-image: none; background-color: transparent; border: none; padding: 0; }
 .markbtn:hover { background-color: #14181F; border-radius: 8px; }
@@ -181,11 +184,13 @@ class Launcher(Gtk.Popover):
         """
         record = launchcheck.load()
         self.states = {}
+        self.state = {}
         self.why = {}
         for t in self.tools:
             cmd = t.get("command") or t.get("name")
-            ready, why = launchcheck.verdict(cmd, shutil.which(cmd) is not None, record)
-            self.states[t["name"]] = ready
+            state, why = launchcheck.verdict(cmd, shutil.which(cmd) is not None, record)
+            self.states[t["name"]] = state == launchcheck.READY
+            self.state[t["name"]] = state
             self.why[t["name"]] = why
         self.record_present = record is not None
 
@@ -262,8 +267,10 @@ class Launcher(Gtk.Popover):
         foot = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         foot.get_style_context().add_class("launch-foot")
         rule = Gtk.Label(
-            label="Every entry is looked up on this machine with which() when this panel opens. "
-                  "Missing tools stay listed and say so — none is hidden and none is shown as working.")
+            label="Every entry is checked when this panel opens: the binary has to be "
+                  "on this machine, and the build has to have launched it once "
+                  "without failing. Missing tools stay listed and say so, and a tool "
+                  "that is installed but will not start says that instead of either.")
         rule.set_line_wrap(True)
         rule.set_xalign(0)
         foot.pack_start(rule, False, False, 0)
@@ -356,11 +363,15 @@ class Launcher(Gtk.Popover):
         self._build_side()
         self._fill()
         ready = sum(1 for v in self.states.values() if v)
-        # the word after "installed" is the honest part: with a launch record,
+        broken = sum(1 for s in self.state.values() if s == launchcheck.FAILED)
+        # the word after the count is the honest part: with a launch record,
         # every READY above was started once at build time; without one, this
-        # machine has only been asked whether the file is there
-        self.count_lbl.set_text("%d of %d launched%s · checked %s"
+        # machine has only been asked whether the file is there. A tool that is
+        # installed and will not start is counted separately, because it is a
+        # different fact from a tool that is not there.
+        self.count_lbl.set_text("%d of %d launched%s%s · checked %s"
                                 % (ready, len(self.tools),
+                                   ", %d failed to launch" % broken if broken else "",
                                    "" if self.record_present else " (presence only, no launch record here)",
                                    time.strftime("%H:%M:%S")))
         self.search.grab_focus()
@@ -504,14 +515,25 @@ class Launcher(Gtk.Popover):
             left.pack_start(meta, False, False, 0)
         row.pack_start(left, True, True, 0)
 
-        pill = Gtk.Label(label="READY" if ready else "NOT INSTALLED")
-        pill.get_style_context().add_class("pill")
-        pill.get_style_context().add_class("ready" if ready else "missing")
+        state = self.state.get(t["name"], launchcheck.MISSING)
+        if state == launchcheck.READY:
+            pill = Gtk.Label(label="READY")
+            pill.get_style_context().add_class("pill")
+            pill.get_style_context().add_class("ready")
+        elif state == launchcheck.FAILED:
+            pill = Gtk.Label(label="WON'T START")
+            pill.set_tooltip_text(self.why.get(t["name"]) or "installed, but it did not start")
+            pill.get_style_context().add_class("pill")
+            pill.get_style_context().add_class("failed")
+        else:
+            pill = Gtk.Label(label="NOT INSTALLED")
+            pill.get_style_context().add_class("pill")
+            pill.get_style_context().add_class("missing")
         pill.set_valign(Gtk.Align.CENTER)
         row.pack_end(pill, False, False, 0)
 
         if not ready:
-            row.set_tooltip_text("%s: %s. Nothing to run."
+            row.set_tooltip_text("%s: %s"
                                  % (t.get("command") or t["name"],
                                     self.why.get(t["name"]) or "not installed on this machine"))
             return row

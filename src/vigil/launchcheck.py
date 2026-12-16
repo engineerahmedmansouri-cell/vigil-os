@@ -62,20 +62,35 @@ def load(path=None):
     return rec
 
 
+# The three states are kept apart on purpose. A tool that is not in the image
+# and a tool that is in the image but will not start are different facts, and
+# only one of them is the build's fault. Collapsing them into "not installed"
+# would hide a broken package behind a missing one.
+READY = "ready"
+FAILED = "failed"
+MISSING = "missing"
+
+
 def verdict(command, present, record):
-    """(ready, reason) for one command. `present` is which() on this machine."""
+    """(state, reason) for one command. `present` is which() on this machine.
+
+    state is READY, FAILED or MISSING:
+      READY   on the machine, and the build launched it and it answered
+      FAILED  on the machine, and the build launched it and it did not answer
+      MISSING not on the machine, or never launched by this build
+    """
     if not present:
-        return False, "not installed on this machine"
+        return MISSING, "not installed on this machine"
     if record is None:
-        return True, "on this machine; no launch record here, so presence only"
+        return READY, "on this machine; no launch record here, so presence only"
     row = record.get(command)
     if row is None:
-        return False, "no launch record: this build did not run it, so it is not claimed"
+        return MISSING, "no launch record: this build did not run it, so it is not claimed"
     if row.get("state") == "ok":
-        return True, "launched at build time, exit %s" % row.get("rc", 0)
+        return READY, "launched at build time, exit %s" % row.get("rc", 0)
     if row.get("state") == "absent":
-        return False, "not in the image the build made"
-    return False, "launched at build time and failed (exit %s): %s" % (
+        return MISSING, "not in the image the build made"
+    return FAILED, "installed, but it did not start (exit %s): %s" % (
         row.get("rc", "?"), (row.get("first_line") or "no output")[:120])
 
 
