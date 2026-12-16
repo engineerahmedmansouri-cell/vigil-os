@@ -432,19 +432,24 @@ cp -r /opt/vigil/desktop/usr/share/themes/Kali-Dark /usr/share/themes/ 2>/dev/nu
 cp -r /opt/vigil/desktop/usr/share/themes/Kali-Orange-Dark /usr/share/themes/ 2>/dev/null || true
 # the dark GTK theme is what removes the light frame; without it GTK falls back to light Adwaita
 cp -r /opt/vigil/desktop/usr/share/themes/Vigil-Dark /usr/share/themes/
-# first-run chooser, the wallpaper setter and the session diagnostics: every
-# autostart entry the desktop configs carry, not a hand-picked one, so a new
-# entry cannot be shipped in the kit and silently left out of the image
-mkdir -p /etc/xdg/autostart
-cp /opt/vigil/desktop/etc/xdg/autostart/*.desktop /etc/xdg/autostart/
+# The session's own entry point. lightdm starts this instead of xfce4-session,
+# so the wallpaper, the first-run chooser and the diagnostics are run by a
+# contract rather than by an autostart entry that the session may or may not
+# decide to run - which is exactly what happened twice.
+mkdir -p /usr/share/xsessions /etc/xdg/autostart
+cp /opt/vigil/desktop/usr/share/xsessions/vigil.desktop /usr/share/xsessions/
+if [ -d /opt/vigil/desktop/etc/xdg/autostart ]; then
+    cp /opt/vigil/desktop/etc/xdg/autostart/*.desktop /etc/xdg/autostart/ 2>/dev/null || true
+fi
 # the small session tools those entries run
 mkdir -p /usr/local/bin
-cp /opt/vigil/desktop/usr/local/bin/vigil-wallpaper \
+cp /opt/vigil/desktop/usr/local/bin/vigil-session \
+   /opt/vigil/desktop/usr/local/bin/vigil-wallpaper \
    /opt/vigil/desktop/usr/local/bin/vigil-meter \
    /opt/vigil/desktop/usr/local/bin/vigil-firstrun-run \
    /opt/vigil/desktop/usr/local/bin/vigil-session-diag \
    /usr/local/bin/
-chmod 0755 /usr/local/bin/vigil-wallpaper /usr/local/bin/vigil-meter \
+chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/local/bin/vigil-meter \
            /usr/local/bin/vigil-firstrun-run /usr/local/bin/vigil-session-diag \
            /usr/local/bin/vigil-probe
 # the probe runs as a system service so that its absence is meaningful: if the

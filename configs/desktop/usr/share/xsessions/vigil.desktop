@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=VIGIL OS
+Comment=The VIGIL OS session
+Exec=/usr/local/bin/vigil-session
+TryExec=/usr/local/bin/vigil-session
+Type=Application

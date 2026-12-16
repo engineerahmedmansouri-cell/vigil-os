@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=VIGIL session diagnostics
-Comment=Record what this session actually applied, for reading afterwards
-Exec=/usr/local/bin/vigil-session-diag
-Terminal=false
-NoDisplay=true
-OnlyShowIn=XFCE;
-X-GNOME-Autostart-enabled=true

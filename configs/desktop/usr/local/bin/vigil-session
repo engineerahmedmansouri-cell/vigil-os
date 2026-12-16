@@ -1,0 +1,28 @@
+#!/bin/sh
+# VIGIL's session entry point.
+#
+# lightdm starts this instead of xfce4-session directly, which makes it a
+# contract rather than a convenience: an autostart entry in /etc/xdg/autostart
+# is only run if the session's autostart mechanism decides to run it, and twice
+# now it did not. This script cannot be skipped, so the wallpaper, the first-run
+# chooser and the diagnostics always get their chance.
+#
+# The first-run chooser and the diagnostics run in the background on purpose:
+# neither may hold up the session, and the diagnostics wait until xfconf has the
+# properties it is meant to report.
+
+SESSION_LOG=/var/log/vigil-session.log
+{
+    echo "=== vigil-session $(date -Is)"
+    echo "--- XDG_CONFIG_DIRS=${XDG_CONFIG_DIRS:-unset}"
+    echo "--- XDG_DATA_DIRS=${XDG_DATA_DIRS:-unset}"
+    echo "--- XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-unset}"
+    echo "--- HOME=$HOME USER=$(id -un 2>/dev/null)"
+} >"$SESSION_LOG" 2>&1
+[ -e /dev/ttyS0 ] && cat "$SESSION_LOG" > /dev/ttyS0 2>/dev/null
+
+/usr/local/bin/vigil-wallpaper >/dev/null 2>&1 &
+( sleep 25; /usr/local/bin/vigil-session-diag >/dev/null 2>&1 ) &
+/usr/local/bin/vigil-firstrun-run >/dev/null 2>&1 &
+
+exec xfce4-session
