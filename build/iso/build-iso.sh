@@ -20,6 +20,7 @@ VERSION="${VIGIL_VERSION:-0.1.0}"
 SUITE="${VIGIL_SUITE:-trixie}"
 ARCH="${VIGIL_ARCH:-amd64}"
 NAME="vigil-os"
+KIT="$PWD"                          # the kit root, before any cd into the work dir
 WORKDIR="${VIGIL_WORKDIR:-$PWD/build/iso/work}"
 IMAGES="$PWD/build/iso/images"
 REPO="$PWD/build/out/repo"          # our signed apt repository
@@ -114,7 +115,7 @@ mkdir -p "$INCLUDES/opt/vigil" \
 
 # our packages and the public key
 cp "${DEBS[@]}" "$INCLUDES/opt/vigil/"
-cp -r configs/desktop "$INCLUDES/opt/vigil/desktop"
+cp -r "$KIT/configs/desktop" "$INCLUDES/opt/vigil/desktop"
 cp "$KEYRING"   "$INCLUDES/etc/apt/keyrings/vigil-archive.gpg"
 
 # base sources: Debian only, per docs/BASE.md — nothing else is added here
