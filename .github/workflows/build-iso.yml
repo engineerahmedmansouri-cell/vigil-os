@@ -164,7 +164,12 @@ jobs:
             exit 1
           fi
           ls -lh "$ISO"
-          sha256sum "$ISO" | tee "$BUILD_ROOT/ISO.sha256"
+          # the hash file names the image by its own name, not by the path it
+          # happened to sit at on the runner: join-parts.sh checks the joined
+          # file with `sha256sum -c ISO.sha256` from wherever it was downloaded,
+          # and a path there would never match
+          ( cd "$(dirname "$ISO")" && sha256sum "$(basename "$ISO")" ) \
+            | tee "$BUILD_ROOT/ISO.sha256"
           echo "ISO_PATH=$ISO" >> "$GITHUB_ENV"
 
       - name: Attach the ISO to a GitHub Release

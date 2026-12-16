@@ -52,17 +52,21 @@ jobs:
           mkdir -p "$WORK"
           cd "$WORK"
           # An image over 2 GiB is published split, because GitHub refuses a
-          # single asset that large. Both shapes are accepted here: one .iso, or
-          # part-* files with join-parts.sh, which the build writes.
-          if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.iso' --pattern 'ISO.sha256' 2>/dev/null; then
-            echo "--- the release holds one ISO"
-          else
+          # single asset that large. Both shapes are accepted here. The test for
+          # "is there one ISO" is the file being on disk: `gh release download
+          # --pattern '*.iso'` exits 0 when only ISO.sha256 matched, which is how
+          # boot test 15 took the wrong branch and found no image.
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'ISO.sha256'
+          if ! gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.iso' 2>/dev/null \
+             || ! ls ./*.iso >/dev/null 2>&1; then
             echo "--- the release holds the image in parts"
             gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
-               --pattern 'part-*' --pattern 'PARTS.sha256' --pattern 'join-parts.sh' \
-               --pattern 'ISO.sha256'
-            chmod +x join-parts.sh
-            ./join-parts.sh
+               --pattern 'part-*' --pattern 'PARTS.sha256'
+            n=$(ls part-* | wc -l)
+            cat part-* > vigil-os-joined.iso
+            echo "--- joined $n parts into vigil-os-joined.iso ($(stat -c %s vigil-os-joined.iso) bytes)"
+          else
+            echo "--- the release holds one ISO"
           fi
           ls -lh
           echo "--- published hash:"; cat ISO.sha256
