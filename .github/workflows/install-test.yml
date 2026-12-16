@@ -185,33 +185,14 @@ jobs:
       - name: The happy path, in the trixie container the image is built in
         if: ${{ github.event.inputs.cases == 'all' }}
         shell: bash
+        # the script lives in the repository, not in this file: it was inline,
+        # it had a comment with an apostrophe in it, the apostrophe ended the
+        # container's quoted string, and the runner executed the rest of the
+        # container's script itself. A script in a file cannot be quoted twice.
         run: |
           set -euo pipefail
-          W="$RUNNER_TEMP/install-test"; cd "$W"
-          docker pull debian:trixie >/dev/null
-          # the same container shape the ISO build uses: privileged, because a
-          # loop device, mount and chroot are what installing actually is
-          docker run --rm --privileged -v "$GITHUB_WORKSPACE:/kit" -v "$W:/work" \
-            -w /work debian:trixie bash -euxo pipefail -c '
-              apt-get update
-              apt-get install -y --no-install-recommends \
-                  debootstrap gdisk dosfstools e2fsprogs util-linux python3 \
-                  grub-efi-amd64-bin grub-common linux-image-amd64
-              # the plan refuses without the VIGIL packages, because an
-              # installed machine with our configuration and none of our
-              # programs has no panel, no greeter and no login screen
-              bash /kit/build/build-packages.sh >/work/build-packages.log 2>&1 || {
-                echo "::error::build-packages.sh failed; see build-packages.log"; tail -20 /work/build-packages.log; exit 1; }
-              ls -l /kit/build/out/repo/pool/main/v/*.deb
-              truncate -s 12G install.img
-              LOOP=$(losetup --find --show --partscan install.img)
-              echo "loop: $LOOP"
-              python3 /kit/build/iso/install-drive.py \
-                  --disk "$LOOP" --tree /kit --confirm "$(basename "$LOOP")" \
-                  --debs-dir /kit/build/out/repo/pool/main/v \
-                  --log /work/install.log || echo "installer exited $?"
-              losetup -d "$LOOP" || true
-            '
+          W="$RUNNER_TEMP/install-test"
+          bash "$GITHUB_WORKSPACE/build/iso/install-happy-path.sh" "$GITHUB_WORKSPACE" "$W"
 
       - name: The three checks that make the login proof mean something
         # An installed system whose administrator cannot become root looks

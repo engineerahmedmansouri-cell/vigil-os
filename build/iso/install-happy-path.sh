@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# The installer's happy path, run inside the trixie container the image is built
+# in. Called by .github/workflows/install-test.yml; kept out of the workflow
+# because it was inline there and a comment with an apostrophe in it ended the
+# container's quoted string, so the runner executed the rest of the container's
+# script itself. A script in a file cannot be quoted twice.
+#
+#   install-happy-path.sh <kit> <work-dir>
+#
+# It installs into a 12 GB image with the installer's own plan and executor,
+# which is the same code the window calls. The disk is thrown away with the job.
+set -euo pipefail
+
+KIT="${1:?the kit directory}"
+W="${2:?the work directory}"
+mkdir -p "$W"
+
+docker pull debian:trixie >/dev/null
+
+# the same container shape the ISO build uses: privileged, because a loop
+# device, a mount and a chroot are what installing actually is
+docker run --rm --privileged \
+    -v "$KIT:/kit" -v "$W:/work" -w /work \
+    debian:trixie bash -euxo pipefail -c '
+      apt-get update
+      apt-get install -y --no-install-recommends \
+          debootstrap gdisk dosfstools e2fsprogs util-linux python3 \
+          grub-efi-amd64-bin grub-common linux-image-amd64
+
+      # the plan refuses without the VIGIL packages, because an installed
+      # machine with our configuration and none of our programs has no panel,
+      # no greeter and no login screen
+      if ! bash /kit/build/build-packages.sh >/work/build-packages.log 2>&1; then
+          echo "::error::build-packages.sh failed; the tail of its log follows"
+          tail -30 /work/build-packages.log
+          exit 1
+      fi
+      ls -l /kit/build/out/repo/pool/main/v/*.deb
+
+      truncate -s 12G install.img
+      LOOP=$(losetup --find --show --partscan install.img)
+      echo "loop: $LOOP"
+      python3 /kit/build/iso/install-drive.py \
+          --disk "$LOOP" --tree /kit --confirm "$(basename "$LOOP")" \
+          --debs-dir /kit/build/out/repo/pool/main/v \
+          --log /work/install.log || echo "installer exited $?"
+      losetup -d "$LOOP" || true
+    '
