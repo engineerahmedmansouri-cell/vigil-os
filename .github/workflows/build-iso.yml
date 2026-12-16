@@ -58,30 +58,15 @@ jobs:
         run: |
           set -euo pipefail
 
-          # 1. The tools the script checks for, installed the same way a person would.
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            live-build debootstrap squashfs-tools xorriso gpgv curl
-          for cmd in lb debootstrap mksquashfs xorriso gpgv curl; do
-            command -v "$cmd" >/dev/null || { echo "::error::missing $cmd after install"; exit 1; }
-          done
+          # The image is Debian trixie, so it is built by trixie's own live-build,
+          # debootstrap and xorriso, inside a trixie container. Ubuntu's copy of
+          # live-build is older and writes archive lines Debian no longer serves
+          # (http://security.debian.org trixie/updates), which fails the build.
+          command -v docker >/dev/null || { echo "::error::docker is not available on this runner"; exit 1; }
+          docker pull debian:trixie >/dev/null
+          docker run --rm debian:trixie cat /etc/debian_version | sed 's/^/container debian version: /'
 
-          # 2. The script refuses to run unless it is root. It tests `id -u`.
-          #    The runner's default user is not root, so every build step below
-          #    runs under sudo. That satisfies the check for real; nothing is
-          #    patched out and the check stays in the script.
-          if [ "$(id -u)" -eq 0 ]; then
-            echo "already root"
-          elif sudo -n true 2>/dev/null; then
-            echo "sudo is available without a password; the build will run under sudo"
-          else
-            echo "::error::no root and no passwordless sudo; the build script cannot run"
-            exit 1
-          fi
-
-          # 3. Disk. The script needs 20 GB free on the directory it runs from.
-          #    The step above reclaimed what the runner wastes; this measures
-          #    what is actually left. Fail here, loudly, rather than at 90 percent.
+          # Disk. The build needs 20 GB free on the volume it runs from.
           need=20
           best_dir=""; best_gb=0
           for d in /mnt "$GITHUB_WORKSPACE" /tmp; do
@@ -116,14 +101,25 @@ jobs:
           ls -l build/out/repo/pool/main/v/*.deb
           df -BG --output=avail . | tail -1
 
-      - name: Build the image
+      - name: Build the image, inside a Debian trixie container
         shell: bash
         run: |
           set -euo pipefail
-          cd "$BUILD_ROOT"
-          # sudo -E keeps the environment; the script reads VIGIL_* if set and
-          # otherwise uses build/iso/work and build/iso/images under its cwd.
-          sudo -E env "PATH=$PATH" bash build/iso/build-iso.sh
+          docker run --rm --privileged \
+            -v "$BUILD_ROOT":/build \
+            -w /build \
+            -e VIGIL_VERSION="${VIGIL_VERSION:-0.1.0}" \
+            debian:trixie bash -lc '
+              set -euo pipefail
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                live-build debootstrap squashfs-tools xorriso gpgv curl ca-certificates
+              for cmd in lb debootstrap mksquashfs xorriso gpgv; do
+                command -v "$cmd" >/dev/null || { echo "missing $cmd in the container"; exit 1; }
+              done
+              lb --version | sed "s/^/live-build: /"
+              bash build/iso/build-iso.sh
+            '
 
       - name: Say what came out
         shell: bash
