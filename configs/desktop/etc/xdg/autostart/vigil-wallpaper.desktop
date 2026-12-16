@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=VIGIL wallpaper
+Comment=Set the VIGIL wallpaper on the monitors this session actually has
+Exec=/usr/local/bin/vigil-wallpaper
+Terminal=false
+NoDisplay=true
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true

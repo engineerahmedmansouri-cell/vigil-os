@@ -1,0 +1,16 @@
+#!/bin/sh
+# One line for the panel. Every number here is measured from /proc on this
+# machine; anything that cannot be measured says so instead of showing a blank.
+#
+# net is deliberately absent: a rate needs a time window and a stored previous
+# sample, and a number that is wrong on the first tick is worse than no number.
+
+load=$(awk '{print $1}' /proc/loadavg 2>/dev/null)
+mem=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if (t>0) printf "%d%%", (t-a)*100/t; else print "UNKNOWN"}' /proc/meminfo 2>/dev/null)
+swap=$(awk '/^SwapTotal:/{t=$2} /^SwapFree:/{f=$2} END{if (t>0) printf "%d%%", (t-f)*100/t; else print "none"}' /proc/meminfo 2>/dev/null)
+
+[ -n "$load" ] || load=UNKNOWN
+[ -n "$mem" ]  || mem=UNKNOWN
+[ -n "$swap" ] || swap=UNKNOWN
+
+printf 'load %s · mem %s · swap %s\n' "$load" "$mem" "$swap"

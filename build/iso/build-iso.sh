@@ -432,9 +432,20 @@ cp -r /opt/vigil/desktop/usr/share/themes/Kali-Dark /usr/share/themes/ 2>/dev/nu
 cp -r /opt/vigil/desktop/usr/share/themes/Kali-Orange-Dark /usr/share/themes/ 2>/dev/null || true
 # the dark GTK theme is what removes the light frame; without it GTK falls back to light Adwaita
 cp -r /opt/vigil/desktop/usr/share/themes/Vigil-Dark /usr/share/themes/
-# first-run chooser: asks once, then the done marker keeps it quiet
+# first-run chooser, the wallpaper setter and the session diagnostics: every
+# autostart entry the desktop configs carry, not a hand-picked one, so a new
+# entry cannot be shipped in the kit and silently left out of the image
 mkdir -p /etc/xdg/autostart
-cp /opt/vigil/desktop/etc/xdg/autostart/vigil-firstrun.desktop /etc/xdg/autostart/
+cp /opt/vigil/desktop/etc/xdg/autostart/*.desktop /etc/xdg/autostart/
+# the small session tools those entries run
+mkdir -p /usr/local/bin
+cp /opt/vigil/desktop/usr/local/bin/vigil-wallpaper \
+   /opt/vigil/desktop/usr/local/bin/vigil-meter \
+   /opt/vigil/desktop/usr/local/bin/vigil-firstrun-run \
+   /opt/vigil/desktop/usr/local/bin/vigil-session-diag \
+   /usr/local/bin/
+chmod 0755 /usr/local/bin/vigil-wallpaper /usr/local/bin/vigil-meter \
+           /usr/local/bin/vigil-firstrun-run /usr/local/bin/vigil-session-diag
 # dock entries and the five dock icons the panel config points at
 mkdir -p /usr/share/vigil
 cp -r /opt/vigil/desktop/usr/share/vigil/dock /usr/share/vigil/dock

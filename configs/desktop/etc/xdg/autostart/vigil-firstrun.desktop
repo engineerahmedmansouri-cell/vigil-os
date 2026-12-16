@@ -2,7 +2,7 @@
 Type=Application
 Name=VIGIL OS first run
 Comment=Ask once how much of each tool row to show
-Exec=vigil-firstrun
+Exec=/usr/local/bin/vigil-firstrun-run
 Icon=/usr/share/vigil/brand/mark-128.png
 Terminal=false
 NoDisplay=true

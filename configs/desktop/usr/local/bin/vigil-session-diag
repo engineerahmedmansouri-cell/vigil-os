@@ -1,0 +1,24 @@
+#!/bin/sh
+# Evidence about the session that is running, written where it can be read
+# afterwards. A screenshot cannot show a property type or an exit code, and
+# guessing at either has already cost this build a cycle.
+
+LOG=/var/log/vigil-session.log
+{
+    echo "=== vigil session diagnostics $(date -Is)"
+    echo "--- cmdline: $(cat /proc/cmdline 2>/dev/null)"
+    echo "--- backdrop properties:"
+    xfconf-query -c xfce4-desktop -l -v 2>&1 | grep -E 'backdrop|last-image|image-style'
+    echo "--- panel plugin types:"
+    xfconf-query -c xfce4-panel -l 2>&1 | grep -E '^/plugins/plugin-[0-9]+$' | while read -r p; do
+        printf '%s = %s\n' "$p" "$(xfconf-query -c xfce4-panel -p "$p" 2>&1)"
+    done
+    echo "--- plugin-5 detail:"
+    xfconf-query -c xfce4-panel -p /plugins/plugin-5 -l -v 2>&1 | head -20
+    echo "--- session: $(xfce4-session --version 2>&1 | head -1)"
+    echo "=== end"
+} >"$LOG" 2>&1
+
+if grep -q 'console=ttyS0' /proc/cmdline 2>/dev/null; then
+    cat "$LOG" >/dev/console 2>/dev/null || true
+fi

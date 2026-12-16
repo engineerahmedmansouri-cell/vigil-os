@@ -146,6 +146,20 @@ jobs:
             shoot session
             sleep 30
             shoot session-later
+
+            # The live user has no password. Prove a stray Log In click cannot
+            # strand him: switch to tty2 and log in as user with an empty
+            # password. The picture either shows a shell prompt or "Login
+            # incorrect", and both are answers.
+            mon 'sendkey ctrl-alt-f2'
+            sleep 6
+            for k in u s e r; do mon "sendkey $k"; sleep 1; done
+            mon 'sendkey ret'
+            sleep 4
+            mon 'sendkey ret'
+            sleep 6
+            shoot tty2-login
+            mon 'sendkey ctrl-alt-f1'
           else
             echo "nothing was ever drawn on the screen"
             shoot last-state

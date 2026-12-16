@@ -31,6 +31,10 @@ firmware-iwlwifi          # most laptop wifi; drop for a wired-only build
 # and the image stops at a greeter asking for a password that does not exist.
 user-setup
 
+# the panel's readout is a genmon plugin fed by /usr/local/bin/vigil-meter:
+# a label with no number is what the panel's own rule forbids
+xfce4-genmon-plugin
+
 # --- display ------------------------------------------------------------
 xorg
 xserver-xorg-video-intel

@@ -1,0 +1,41 @@
+#!/bin/sh
+# Put the VIGIL wallpaper on every monitor and every workspace the session has.
+#
+# Why this is done at runtime instead of only in the shipped xfconf defaults:
+# xfdesktop names its backdrop properties after the monitor the X server
+# reports (monitorVNC-0, monitorVirtual-1, monitor0 ...), and the name we write
+# at build time is a guess. The build shipped a wallpaper the session never
+# applied, and the first boot showed a black desktop. Here the names are read
+# from the session and the wallpaper is set on all of them.
+
+WALL=/usr/share/backgrounds/vigil/wallpaper-1920x1080.png
+[ -f "$WALL" ] || { echo "vigil-wallpaper: no $WALL"; exit 0; }
+
+i=0
+while [ "$i" -lt 30 ]; do
+    paths=$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E '/backdrop/.*/last-image$')
+    [ -n "$paths" ] && break
+    i=$((i + 1))
+    sleep 1
+done
+
+if [ -z "$paths" ]; then
+    # xfdesktop has not created anything yet: make the properties ourselves,
+    # using the monitor names X reports right now.
+    for mon in $(xrandr --query 2>/dev/null | awk '/ connected/{print $1}'); do
+        p="/backdrop/screen0/monitor${mon}/workspace0/last-image"
+        xfconf-query -c xfce4-desktop -p "$p" -n -t string -s "$WALL" 2>/dev/null \
+            && paths="$paths $p"
+    done
+fi
+
+n=0
+for p in $paths; do
+    if xfconf-query -c xfce4-desktop -p "$p" -s "$WALL" 2>/dev/null; then
+        n=$((n + 1))
+    fi
+    style="${p%/last-image}/image-style"
+    xfconf-query -c xfce4-desktop -p "$style" -n -t int -s 5 2>/dev/null \
+        || xfconf-query -c xfce4-desktop -p "$style" -s 5 2>/dev/null || true
+done
+echo "vigil-wallpaper: set on $n backdrop properties"

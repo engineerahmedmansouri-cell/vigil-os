@@ -1,0 +1,20 @@
+#!/bin/sh
+# Run the first-run chooser and keep its output.
+#
+# It is wrapped because it did not appear in the first booted image and there
+# was nothing to read afterwards: a GTK app started from an autostart entry
+# leaves no trace when it fails. This keeps the log, and on a machine with a
+# serial console it also prints it there, which is how the boot test reads it.
+
+LOG=/var/log/vigil-firstrun.log
+{
+    echo "=== vigil-firstrun $(date -Is)"
+    echo "--- marker before: $(ls -l "$HOME/.config/vigil/firstrun.done" 2>&1)"
+    vigil-firstrun
+    echo "--- exit: $?"
+    echo "--- marker after: $(ls -l "$HOME/.config/vigil/firstrun.done" 2>&1)"
+} >"$LOG" 2>&1
+
+if grep -q 'console=ttyS0' /proc/cmdline 2>/dev/null; then
+    cat "$LOG" >/dev/console 2>/dev/null || true
+fi
