@@ -25,7 +25,7 @@ docker run --rm --privileged \
       apt-get update
       apt-get install -y --no-install-recommends \
           debootstrap gdisk dosfstools e2fsprogs util-linux python3 \
-          grub-efi-amd64-bin grub-common linux-image-amd64
+          grub-efi-amd64-bin grub-common grub2-common linux-image-amd64
 
       # the plan refuses without the VIGIL packages, because an installed
       # machine with our configuration and none of our programs has no panel,
