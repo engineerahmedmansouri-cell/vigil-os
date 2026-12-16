@@ -66,7 +66,17 @@ class Verdict(unittest.TestCase):
         state, why = toolgate.verdict("nmap", MOVES_LIBC, 0)
         self.assertEqual(state, "refused")
         self.assertIn("libc6", why)
-        self.assertIn("base package", why)
+        self.assertIn("not installed", why)
+
+    def test_a_base_move_reads_as_a_sentence_a_person_can_follow(self):
+        state, why = toolgate.verdict("feroxbuster", MOVES_LIBC, 0,
+                                      installed={"libc6": "2.41-12"})
+        self.assertEqual(state, "refused")
+        self.assertIn("the system's C library (libc6)", why)
+        self.assertIn("2.41-12", why)
+        self.assertIn("2.42-1", why)
+        self.assertNotIn("libc6 [", why)
+        self.assertTrue(why.endswith("it is not installed."))
 
     def test_a_tool_that_cannot_be_resolved_is_refused_with_apt_reason(self):
         state, why = toolgate.verdict("metasploit-framework", UNRESOLVABLE, 100)

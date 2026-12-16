@@ -638,6 +638,14 @@ sys.path.insert(0, "/usr/lib/vigil/vigil")
 from vigil import toolgate
 manifest = json.load(open("/opt/vigil/vendor/manifest.json"))
 record = toolgate.load("/usr/lib/vigil/vigil/data/tool-install.json")
+# the versions this image actually has, so a refusal can say what would have
+# been replaced instead of quoting a dependency string
+installed = {}
+for name in sorted(toolgate.BASE_NAMES):
+    out = subprocess.run(["dpkg-query", "-W", "-f=${Version}", name],
+                         capture_output=True, text=True)
+    if out.returncode == 0 and out.stdout.strip():
+        installed[name] = out.stdout.strip()
 base = manifest.get("base_url", "")
 for entry in manifest.get("packages", []):
     name, path, want = entry["package"], entry["path"], entry["sha256"]
@@ -654,7 +662,7 @@ for entry in manifest.get("packages", []):
         print("VIGIL: vendored %s: hash mismatch, refused" % name)
         continue
     rc, text = toolgate.simulate_deb(dest)
-    state, why = toolgate.verdict(name, text, rc)
+    state, why = toolgate.verdict(name, text, rc, installed=installed)
     if state != "allowed":
         record[name] = {"state": "refused", "reason": why}
         print("VIGIL: vendored %s: refused, %s" % (name, why))

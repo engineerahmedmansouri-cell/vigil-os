@@ -71,8 +71,32 @@ def parse_simulation(text):
     return installs, upgrades, errors
 
 
-def verdict(package, text, rc):
-    """(state, reason) from one simulation. state is 'allowed' or 'refused'."""
+# The reason a tool is not in the image is read by a person on a row in the
+# launcher, not by a package manager. So the sentence says what would have
+# happened, in words, and names the version this image has.
+PLAIN = {
+    "libc6": "the system's C library",
+    "libc-bin": "the system's C library",
+    "libssl3": "the system's TLS library",
+    "libssl3t64": "the system's TLS library",
+    "systemd": "the service manager",
+    "dpkg": "the package manager",
+    "apt": "the package manager",
+    "bash": "the shell",
+    "perl-base": "perl",
+}
+
+
+def plain_name(name):
+    return PLAIN.get(name, name)
+
+
+def verdict(package, text, rc, installed=None):
+    """(state, reason) from one simulation. state is 'allowed' or 'refused'.
+
+    `installed` maps package names to the versions this image has, so a refusal
+    can say "2.41 now, 2.43 needed" instead of quoting a dependency string.
+    """
     installs, upgrades, errors = parse_simulation(text)
     if rc != 0:
         why = errors[-1] if errors else "apt could not resolve it (exit %d)" % rc
@@ -81,8 +105,18 @@ def verdict(package, text, rc):
         return "refused", errors[-1]
     moved = [u for u in upgrades if is_base(u[0])]
     if moved:
-        names = ", ".join("%s %s" % (n, v) for n, v, _ in moved)
-        return "refused", ("it would move a base package: %s" % names)
+        parts = []
+        for name, new, _ in moved:
+            have = (installed or {}).get(name)
+            label = plain_name(name)
+            if label != name:
+                label = "%s (%s)" % (label, name)
+            if have:
+                parts.append("it would replace %s %s with %s" % (label, have, new))
+            else:
+                parts.append("it would replace %s with %s" % (label, new))
+        return "refused", ("%s. A tool does not get to change the system's own "
+                           "libraries, so it is not installed." % ", and ".join(parts))
     if not installs and not upgrades:
         return "allowed", "already satisfied by the image"
     return "allowed", "%d package(s) from %s" % (
