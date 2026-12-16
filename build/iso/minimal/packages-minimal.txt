@@ -90,6 +90,18 @@ apt-listchanges
 # Inert on the live stick, where /var is a tmpfs.
 unattended-upgrades
 
+# --- toolkit, batch 1: Recon, tier 0 -------------------------------------
+# The catalogue lists 96 tools and most of them were never in the image, which
+# is the gap a person sees first. These are added in the catalogue's own order,
+# and every one of them is launched once at build time (vigil/launchcheck.py):
+# a package that unpacks is not a tool that runs, and READY is only shown for a
+# command that started. Versions checked against the trixie main index.
+bind9-dnsutils            # dig
+whois
+dnsrecon
+recon-ng
+sherlock
+
 # --- VIGIL --------------------------------------------------------------
 python3-gi
 gir1.2-gtk-3.0

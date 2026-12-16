@@ -1,0 +1,24 @@
+{
+  "_note": "The non-interactive probe each command is run with at build time. A probe must return on its own: no prompts, no pager, no network. Anything not listed here is run with --help.",
+  "probes": {
+    "dig": ["-v"],
+    "whois": ["--help"],
+    "dnsrecon": ["-h"],
+    "recon-ng": ["-h"],
+    "sherlock": ["--version"],
+    "nmap": ["--version"],
+    "tcpdump": ["--version"],
+    "socat": ["-V"],
+    "nc": ["-h"],
+    "ssh": ["-V"],
+    "aircrack-ng": ["--help"],
+    "sqlmap": ["--version"],
+    "gobuster": ["--help"],
+    "ffuf": ["-V"],
+    "whatweb": ["--version"],
+    "masscan": ["--version"],
+    "ettercap": ["-h"],
+    "bettercap": ["-version"],
+    "wireshark": ["--version"]
+  }
+}

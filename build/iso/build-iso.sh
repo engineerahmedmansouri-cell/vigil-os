@@ -525,6 +525,16 @@ if [ -d /opt/vigil/py ]; then
   cp /opt/vigil/py/*.py /usr/lib/vigil/vigil/
   echo "VIGIL: vigil's Python taken from the kit (the signed package is older)"
 fi
+# The catalogue and the launch probes come from the kit too, so the list the
+# launcher shows and the list the launch check walks are the same list. Leaving
+# the packaged copy in place would let the image measure one catalogue and
+# display another.
+mkdir -p /usr/lib/vigil/vigil/data
+if [ -f /opt/vigil/py/data/tools.json ]; then
+  cp /opt/vigil/py/data/tools.json /usr/lib/vigil/vigil/data/tools.json
+  cp /opt/vigil/py/data/launch-probes.json /usr/lib/vigil/vigil/data/launch-probes.json 2>/dev/null || true
+  echo "VIGIL: catalogue taken from the kit, same list the launch check walks"
+fi
 # desktop defaults (configs/desktop): theme, panel readout, update review
 if [ "$PROFILE" != "minimal" ]; then
 run apt-get install -y --no-install-recommends greybird-gtk-theme xfce4-systemload-plugin \
@@ -610,6 +620,24 @@ cp /opt/vigil/desktop/etc/lightdm/lightdm.conf.d/50-vigil-autologin.conf /etc/li
 # top bar (Debian's default is what put "debian" on the login screen)
 cp /opt/vigil/desktop/etc/lightdm/lightdm-gtk-greeter.conf /etc/lightdm/lightdm-gtk-greeter.conf
 fi   # end of the desktop layer
+
+# ------------------------------------------------------- launch each tool once
+# A tool is READY in the launcher only if this ran it and it answered. One line
+# per catalogue command goes into the image; a command that will not start is
+# recorded as failed and listed below, not quietly shown as installed.
+if [ -f /usr/lib/vigil/vigil/launchcheck.py ] && [ -f /usr/lib/vigil/vigil/data/tools.json ]; then
+    echo "VIGIL: launching every catalogue tool once"
+    if ! python3 /usr/lib/vigil/vigil/launchcheck.py \
+            --record /usr/share/vigil/launch-check.jsonl \
+            --catalogue /usr/lib/vigil/vigil/data/tools.json \
+            --probes /usr/lib/vigil/vigil/data/launch-probes.json > /tmp/vigil-launchcheck.log 2>&1; then
+        grep 'FAILED' /tmp/vigil-launchcheck.log | sed 's/^/    /' || true
+        FAILED="$FAILED  - a tool that is in the image did not start; see /tmp/vigil-launchcheck.log in the build log\n"
+    fi
+    head -1 /tmp/vigil-launchcheck.log || true
+else
+    FAILED="$FAILED  - the launch check could not run: launchcheck.py or the catalogue is missing\n"
+fi
 
 # --------------------------------------------------------- datacenter firmware
 # The image pulled in firmware-nvidia-tesla-535-gsp: the GSP firmware blob for

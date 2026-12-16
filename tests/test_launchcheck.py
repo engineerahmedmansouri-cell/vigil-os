@@ -1,0 +1,96 @@
+"""READY has to mean "this tool was started once", not "a file is there"."""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+
+from vigil import launchcheck  # noqa: E402
+
+
+class Verdict(unittest.TestCase):
+    def rec(self, rows):
+        path = os.path.join(tempfile.mkdtemp(), "launch-check.jsonl")
+        with open(path, "w", encoding="utf-8") as fh:
+            for r in rows:
+                fh.write(json.dumps(r) + "\n")
+        return launchcheck.load(path)
+
+    def test_no_record_file_falls_back_to_presence_and_says_so(self):
+        self.assertIsNone(launchcheck.load("/nonexistent/record.jsonl"))
+        ready, why = launchcheck.verdict("dig", True, None)
+        self.assertTrue(ready)
+        self.assertIn("presence only", why)
+
+    def test_no_record_file_and_not_installed_is_not_ready(self):
+        ready, why = launchcheck.verdict("dig", False, None)
+        self.assertFalse(ready)
+        self.assertIn("not installed", why)
+
+    def test_a_recorded_launch_is_ready(self):
+        rec = self.rec([{"command": "dig", "probe": ["-v"], "state": "ok", "rc": 0,
+                         "first_line": "DiG 9.20.30"}])
+        ready, why = launchcheck.verdict("dig", True, rec)
+        self.assertTrue(ready)
+        self.assertIn("exit 0", why)
+
+    def test_a_recorded_failure_is_not_ready_and_keeps_the_reason(self):
+        rec = self.rec([{"command": "dig", "probe": ["-v"], "state": "failed", "rc": 1,
+                         "first_line": "error while loading shared libraries: libdns.so"}])
+        ready, why = launchcheck.verdict("dig", True, rec)
+        self.assertFalse(ready)
+        self.assertIn("libdns.so", why)
+
+    def test_a_command_the_build_never_ran_is_not_ready(self):
+        rec = self.rec([{"command": "dig", "probe": ["-v"], "state": "ok", "rc": 0,
+                         "first_line": "DiG"}])
+        ready, why = launchcheck.verdict("nmap", True, rec)
+        self.assertFalse(ready)
+        self.assertIn("no launch record", why)
+
+    def test_an_empty_record_is_a_real_answer_not_a_missing_file(self):
+        rec = self.rec([])
+        self.assertEqual(rec, {})
+        ready, _ = launchcheck.verdict("dig", True, rec)
+        self.assertFalse(ready)
+
+    def test_a_damaged_line_does_not_take_the_others_with_it(self):
+        path = os.path.join(tempfile.mkdtemp(), "launch-check.jsonl")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write('{"command": "dig", "state": "ok", "rc": 0}\n')
+            fh.write('{"command": "nmap", ')          # truncated by a killed build
+        rec = launchcheck.load(path)
+        self.assertTrue(launchcheck.verdict("dig", True, rec)[0])
+        self.assertFalse(launchcheck.verdict("nmap", True, rec)[0])
+
+
+class Probe(unittest.TestCase):
+    def test_a_missing_tool_is_recorded_as_absent_not_failed(self):
+        row = launchcheck.check("definitely-not-a-tool-xyz", {})
+        self.assertEqual(row["state"], "absent")
+        self.assertIsNone(row["rc"])
+
+    def test_a_real_command_that_answers_its_probe_is_ok(self):
+        row = launchcheck.check("true", {"true": []})
+        self.assertEqual(row["state"], "ok")
+        self.assertEqual(row["rc"], 0)
+
+    def test_a_command_that_cannot_run_is_failed(self):
+        # /bin/sh exists, but "sh --help" is fine; use a probe that exits 127
+        row = launchcheck.check("sh", {"sh": ["-c", "exit 127"]})
+        self.assertEqual(row["state"], "failed")
+
+    def test_the_probe_default_is_help(self):
+        self.assertEqual(launchcheck.probe_for("nmap", {}), ["--help"])
+        self.assertEqual(launchcheck.probe_for("dig", {"dig": ["-v"]}), ["-v"])
+
+    def test_first_line_skips_blank_lines(self):
+        self.assertEqual(launchcheck.first_line("\n\n  DiG 9.20  \nmore"), "DiG 9.20")
+        self.assertEqual(launchcheck.first_line(""), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

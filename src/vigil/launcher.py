@@ -23,6 +23,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk  # noqa: E402
 
+from . import launchcheck  # noqa: E402
 from . import ui  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "tools.json")
@@ -169,11 +170,24 @@ class Launcher(Gtk.Popover):
         return tools
 
     def _check(self):
-        """Which of these binaries is on this machine, right now."""
+        """Ready means: on this machine, and launched once without failing.
+
+        Presence alone is not enough. A package can unpack a binary that cannot
+        load, and "installed" would then be a claim about a file rather than
+        about a tool. The build runs every command once and writes what happened
+        to /usr/share/vigil/launch-check.jsonl; this reads it. Where there is no
+        record at all - a development machine - presence is all there is, and
+        the footer says so rather than implying a launch that never happened.
+        """
+        record = launchcheck.load()
         self.states = {}
+        self.why = {}
         for t in self.tools:
             cmd = t.get("command") or t.get("name")
-            self.states[t["name"]] = shutil.which(cmd) is not None
+            ready, why = launchcheck.verdict(cmd, shutil.which(cmd) is not None, record)
+            self.states[t["name"]] = ready
+            self.why[t["name"]] = why
+        self.record_present = record is not None
 
     def _sections(self):
         seen = []
@@ -342,8 +356,13 @@ class Launcher(Gtk.Popover):
         self._build_side()
         self._fill()
         ready = sum(1 for v in self.states.values() if v)
-        self.count_lbl.set_text("%d of %d installed · checked %s"
-                                % (ready, len(self.tools), time.strftime("%H:%M:%S")))
+        # the word after "installed" is the honest part: with a launch record,
+        # every READY above was started once at build time; without one, this
+        # machine has only been asked whether the file is there
+        self.count_lbl.set_text("%d of %d launched%s · checked %s"
+                                % (ready, len(self.tools),
+                                   "" if self.record_present else " (presence only, no launch record here)",
+                                   time.strftime("%H:%M:%S")))
         self.search.grab_focus()
 
     def _fill(self):
@@ -492,8 +511,9 @@ class Launcher(Gtk.Popover):
         row.pack_end(pill, False, False, 0)
 
         if not ready:
-            row.set_tooltip_text("%s is not installed on this machine (package %s). Nothing to run."
-                                 % (t.get("command") or t["name"], t.get("package", "?")))
+            row.set_tooltip_text("%s: %s. Nothing to run."
+                                 % (t.get("command") or t["name"],
+                                    self.why.get(t["name"]) or "not installed on this machine"))
             return row
 
         btn = Gtk.Button()
