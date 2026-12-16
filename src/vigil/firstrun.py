@@ -52,7 +52,7 @@ class FirstRun(Gtk.Window):
     def __init__(self):
         super().__init__(title="VIGIL OS")
         self.set_wmclass("vigil-firstrun", "VIGIL OS")
-        self.set_default_size(1060, 650)
+        self.set_default_size(900, 620)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.set_border_width(0)
         self.get_style_context().add_class("firstrun")
@@ -116,7 +116,7 @@ class FirstRun(Gtk.Window):
 
         path = os.path.join(DATA, "firstrun-%s.png" % mode)
         if os.path.exists(path):
-            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 470, 320, True)
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 380, 258, True)
             pic = Gtk.Image.new_from_pixbuf(pb)
             pic.get_style_context().add_class("preview")
             box.pack_start(pic, False, False, 0)
