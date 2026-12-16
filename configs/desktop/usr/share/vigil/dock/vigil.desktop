@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=VIGIL
+Exec=vigil-panel
+Icon=/usr/share/vigil/brand/dock/vigil.png
+Terminal=false
+StartupNotify=true

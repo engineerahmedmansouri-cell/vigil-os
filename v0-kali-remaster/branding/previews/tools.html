@@ -1,0 +1,221 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.win{position:absolute;left:60px;top:56px;width:1800px;height:968px;border-radius:16px;overflow:hidden;
+  background:rgba(9,11,15,.94);border:1px solid #23282F;box-shadow:0 50px 120px rgba(0,0,0,.7);display:flex;flex-direction:column}
+.tbar{height:46px;display:flex;align-items:center;gap:14px;padding:0 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#101419,#0C0F13)}
+.dots{display:flex;gap:7px}.dots i{width:10px;height:10px;border-radius:50%;background:#2B323C;display:block}.dots i:first-child{background:#FF6A00}
+.tbar .tt{font-family:JBM;font-size:12px;color:#9AA3B0}.tbar .tt b{color:#E9EDF3;font-weight:500}
+.tbar .rr{margin-left:auto;font-family:JBM;font-size:10.5px;color:#5D6673;display:flex;gap:16px;align-items:center}
+.wrap{flex:1;display:flex;min-height:0}
+.rail{width:232px;border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:2px}
+.rail .lbl{font-size:9px;letter-spacing:.22em;color:var(--dim);font-weight:700;padding:6px 12px 10px}
+.rail .cat{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:8px;font-size:13px;color:#B0B8C4;position:relative}
+.rail .cat svg{width:15px;height:15px;color:#6E7683}
+.rail .cat .n{margin-left:auto;font-family:JBM;font-size:10px;color:#5A626F}
+.rail .cat.on{background:rgba(255,106,0,.10);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,106,0,.26)}
+.rail .cat.on svg,.rail .cat.on .n{color:var(--acc2)}
+.rail .cat.on:before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--acc)}
+.rail .foot{margin-top:auto;padding:12px;border-top:1px solid var(--line);font-family:JBM;font-size:10px;color:#5A626F;line-height:1.8}
+.rail .foot b{color:#8B93A1;font-weight:500}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--line)}
+.mh{padding:22px 24px 14px}
+.mh .row1{display:flex;align-items:flex-end;gap:14px}
+.mh h2{font-size:24px;font-weight:800;letter-spacing:-.01em}
+.mh .sub{font-family:JBM;font-size:10.5px;color:var(--dim);margin-bottom:4px}
+.guided{margin-left:auto;display:flex;align-items:center;gap:10px;font-family:JBM;font-size:10.5px;color:#9AA3B0;
+  border:1px solid var(--line2);border-radius:999px;padding:6px 12px 6px 8px}
+.tg{width:26px;height:15px;border-radius:999px;background:rgba(255,106,0,.85);position:relative}
+.tg:after{content:"";position:absolute;right:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#0B0D11}
+.chips{display:flex;gap:8px;margin-top:16px}
+.chip{font-family:JBM;font-size:10.5px;padding:5px 11px;border-radius:999px;border:1px solid var(--line2);color:#9AA3B0}
+.chip.on{background:rgba(255,106,0,.12);border-color:rgba(255,106,0,.45);color:var(--acc2)}
+.thead,.trow{display:grid;grid-template-columns:250px 1fr 210px 130px;align-items:center;gap:10px;padding:0 24px}
+.thead{height:34px;font-family:JBM;font-size:9px;letter-spacing:.18em;color:var(--dim);border-bottom:1px solid var(--line);border-top:1px solid var(--line)}
+.trow{height:61px;border-bottom:1px solid rgba(27,31,38,.7);position:relative}
+.trow .nm{display:flex;align-items:center;gap:11px}
+.trow .g{width:28px;height:28px;border-radius:8px;background:#141920;border:1px solid #202730;display:grid;place-items:center;color:#8E97A4;flex:0 0 28px}
+.trow .g svg{width:14px;height:14px}
+.trow .nm b{font-family:JBM;font-size:13px;font-weight:500;color:#EDF1F6}
+.trow .ds{font-size:12.3px;color:#8B93A1}
+.trow .tags{display:flex;gap:6px}
+.trow .tags span{font-family:JBM;font-size:9px;color:#7C8593;border:1px solid var(--line2);border-radius:4px;padding:2px 6px}
+.trow .st{font-family:JBM;font-size:9.5px;color:var(--ok);display:flex;align-items:center;gap:7px}
+.trow .st i{width:6px;height:6px;border-radius:50%;background:var(--ok);display:block}
+.trow.sel{background:linear-gradient(90deg,rgba(255,106,0,.13),rgba(255,106,0,.03));box-shadow:inset 2px 0 0 var(--acc)}
+.trow.sel .g{color:var(--acc2);border-color:rgba(255,106,0,.4);background:rgba(255,106,0,.10)}
+.more{padding:16px 24px;font-family:JBM;font-size:10px;color:#5A626F;display:flex;align-items:center;gap:10px;margin-top:auto}
+.more span{border:1px solid var(--line2);border-radius:5px;padding:4px 8px;color:#8B93A1}
+
+.detail{width:470px;padding:22px 22px 0;display:flex;flex-direction:column}
+.dtop{display:flex;align-items:center;gap:14px}
+.dtop .g{width:52px;height:52px;border-radius:13px;background:rgba(255,106,0,.12);border:1px solid rgba(255,106,0,.45);display:grid;place-items:center;color:var(--acc2)}
+.dtop .g svg{width:26px;height:26px}
+.dtop h3{font-family:JBM;font-size:22px;font-weight:500;letter-spacing:-.01em}
+.dtop .v{font-family:JBM;font-size:10.5px;color:var(--dim);margin-top:4px}
+.meta{display:flex;gap:7px;margin-top:14px;flex-wrap:wrap}
+.meta span{font-family:JBM;font-size:9.5px;border:1px solid var(--line2);border-radius:5px;padding:3px 8px;color:#8B93A1}
+.ds{margin-top:16px;font-size:13px;line-height:1.65;color:#AEB6C2}
+.ds b{color:#E7EBF1;font-weight:600}
+h5{font-family:JBM;font-size:9px;letter-spacing:.2em;color:var(--muted);margin:22px 0 10px;font-weight:500}
+.code{border:1px solid var(--line);border-radius:11px;background:#080A0D;overflow:hidden}
+.code .ch{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);font-family:JBM;font-size:9.5px;color:#5A626F;letter-spacing:.12em}
+.code .ch .c{margin-left:auto;color:#8B93A1;border:1px solid var(--line2);border-radius:4px;padding:2px 6px}
+.code pre{padding:13px 14px;font-family:JBM;font-size:11px;line-height:1.75;color:#C9D1DB;white-space:pre}
+.code .fl{color:var(--acc2)}.code .st{color:#5FA8FF}.code .cm{color:#5A626F}
+.acts{display:flex;gap:9px;margin-top:16px}
+.btn{flex:1;text-align:center;padding:11px;border-radius:10px;font-family:JBM;font-size:11.5px;border:1px solid var(--line2);color:#C9D1DB;background:#0E1217}
+.btn.p{background:linear-gradient(180deg,rgba(255,106,0,.95),rgba(255,106,0,.80));border-color:#FF7A1A;color:#120A03;font-weight:500}
+.note{margin-top:14px;border:1px solid rgba(255,106,0,.28);background:rgba(255,106,0,.06);border-radius:10px;padding:11px 13px;font-size:11.5px;color:#D8C3B1;line-height:1.6}
+.note b{color:#FFB27A}
+.runs{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.runs div{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);font-family:JBM;font-size:10px}
+.runs div:last-child{border-bottom:0}
+.runs .t{color:#5A626F;flex:0 0 52px}
+.runs .c{color:#C9D1DB;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.runs .n{color:var(--ok);margin-left:auto;flex:0 0 auto}
+.dfoot{margin-top:auto;border-top:1px solid var(--line);padding:12px 0 14px;font-family:JBM;font-size:10px;color:#5A626F;display:flex;gap:12px}
+.dfoot b{color:#8B93A1;font-weight:500}
+</style></head><body>
+<div class="wall"></div><div class="slash"></div>
+<div class="win">
+  <div class="tbar">
+    <div class="dots"><i></i><i></i><i></i></div>
+    <div class="tt"><b>Tool library</b> — Dark Nexus OS</div>
+    <div class="rr"><span>ahmed@nexus</span><span>super+t</span></div>
+  </div>
+  <div class="wrap">
+    <div class="rail">
+      <div class="lbl">LIBRARY</div>
+      <div class="cat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>All tools<span class="n">428</span></div>
+      <div class="cat on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14 0 18M12 3c-3 3.5-3 14 0 18"/></svg>Web application<span class="n">86</span></div>
+      <div class="cat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M12 7.2v4.6M12 11.8L6.4 16M12 11.8L17.6 16"/></svg>Network<span class="n">54</span></div>
+      <div class="cat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 9c5-5 15-5 20 0M5.5 12.5c4-3.6 9-3.6 13 0M9 16c2-1.8 4-1.8 6 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></svg>Wireless<span class="n">41</span></div>
+      <div class="cat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M17 12v4M20 12v3"/></svg>Passwords<span class="n">31</span></div>
+      <div class="cat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>Forensics<span class="n">38</span></div>
+      <div class="cat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 6l-5 6 5 6M15 6l5 6-5 6"/></svg>Reverse engineering<span class="n">33</span></div>
+      <div class="cat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg>Exploitation<span class="n">27</span></div>
+      <div class="cat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>OSINT<span class="n">24</span></div>
+      <div class="cat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>Privacy<span class="n">29</span></div>
+      <div class="cat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg>Reporting<span class="n">22</span></div>
+      <div class="foot"><b>428 tools</b> installed<br>2,481 packages · 11 groups<br>last sync: today 00:40</div>
+    </div>
+
+    <div class="main">
+      <div class="mh">
+        <div class="row1">
+          <h2>WEB APPLICATION</h2>
+          <div class="sub">86 tools · all free &amp; open source</div>
+          <div class="guided"><span class="tg"></span>GUIDED MODE</div>
+        </div>
+        <div class="chips"><div class="chip on">All 86</div><div class="chip">Installed</div><div class="chip">Favorites</div><div class="chip">CLI</div><div class="chip">GUI</div><div class="chip">Beginner-friendly</div></div>
+      </div>
+      <div class="thead"><div>TOOL</div><div>WHAT IT'S FOR</div><div>TAGS</div><div>STATE</div></div>
+
+      <div class="trow sel">
+        <div class="nm"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 7l5 5-5 5M12 17h8"/></svg></div><b>ffuf</b></div>
+        <div class="ds">Finds hidden files, directories and parameters by fuzzing</div>
+        <div class="tags"><span>CLI</span><span>MIT</span></div>
+        <div class="st"><i></i>installed</div>
+      </div>
+      <div class="trow">
+        <div class="nm"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div><b>zaproxy</b></div>
+        <div class="ds">Intercepting proxy and scanner, the free Burp alternative</div>
+        <div class="tags"><span>GUI</span><span>Apache-2.0</span></div>
+        <div class="st"><i></i>installed</div>
+      </div>
+      <div class="trow">
+        <div class="nm"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg></div><b>sqlmap</b></div>
+        <div class="ds">Detects and exploits SQL injection end to end</div>
+        <div class="tags"><span>CLI</span><span>GPLv2</span></div>
+        <div class="st"><i></i>installed</div>
+      </div>
+      <div class="trow">
+        <div class="nm"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></svg></div><b>nuclei</b></div>
+        <div class="ds">Runs community templates for known CVEs and exposed panels</div>
+        <div class="tags"><span>CLI</span><span>MIT</span></div>
+        <div class="st"><i></i>installed</div>
+      </div>
+      <div class="trow">
+        <div class="nm"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg></div><b>burpsuite</b></div>
+        <div class="ds">Community proxy suite: repeater, intruder, decoder</div>
+        <div class="tags"><span>GUI</span><span>free edition</span></div>
+        <div class="st"><i></i>installed</div>
+      </div>
+      <div class="trow">
+        <div class="nm"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 6h16M4 12h10M4 18h13"/><path d="M18 15l3 3-3 3"/></svg></div><b>gobuster</b></div>
+        <div class="ds">Directory, DNS and vhost brute-forcing with plain flags</div>
+        <div class="tags"><span>CLI</span><span>Apache-2.0</span></div>
+        <div class="st"><i></i>installed</div>
+      </div>
+      <div class="trow">
+        <div class="nm"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg></div><b>subfinder</b></div>
+        <div class="ds">Passive subdomain discovery that never touches the target</div>
+        <div class="tags"><span>CLI</span><span>MIT</span></div>
+        <div class="st"><i></i>installed</div>
+      </div>
+      <div class="trow">
+        <div class="nm"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 12h6l3-7 3 14 3-7h3"/></svg></div><b>httpx-toolkit</b></div>
+        <div class="ds">Probes thousands of hosts for status, title and tech</div>
+        <div class="tags"><span>CLI</span><span>MIT</span></div>
+        <div class="st"><i></i>installed</div>
+      </div>
+      <div class="trow">
+        <div class="nm"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg></div><b>wpscan</b></div>
+        <div class="ds">WordPress version, plugin and user enumeration</div>
+        <div class="tags"><span>CLI</span><span>free tier</span></div>
+        <div class="st"><i></i>installed</div>
+      </div>
+      <div class="trow">
+        <div class="nm"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 18l6-12 6 12M7 14h6"/><path d="M17 6l4 6-4 6"/></svg></div><b>dalfox</b></div>
+        <div class="ds">Reflected and DOM XSS with payload verification</div>
+        <div class="tags"><span>CLI</span><span>MIT</span></div>
+        <div class="st"><i></i>installed</div>
+      </div>
+      <div class="trow">
+        <div class="nm"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 4h9l4 4v12H6z"/><path d="M9 12h6M9 16h4"/></svg></div><b>whatweb</b></div>
+        <div class="ds">Fingerprints the CMS, server and JS libraries behind a site</div>
+        <div class="tags"><span>CLI</span><span>GPLv2</span></div>
+        <div class="st"><i></i>installed</div>
+      </div>
+      <div class="trow">
+        <div class="nm"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h6M7 14h4"/></svg></div><b>nikto</b></div>
+        <div class="ds">Flags dangerous files, old servers and missing headers</div>
+        <div class="tags"><span>CLI</span><span>GPLv2</span></div>
+        <div class="st"><i></i>installed</div>
+      </div>
+      <div class="more">Also in this group<span>amass</span><span>arjun</span><span>commix</span><span>mitmproxy</span><span>feroxbuster</span><span>waybackurls</span><span>+72</span></div>
+    </div>
+
+    <div class="detail">
+      <div class="dtop">
+        <div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 7l5 5-5 5M12 17h8"/></svg></div>
+        <div><h3>ffuf</h3><div class="v">v2.1.0 · /usr/bin/ffuf</div></div>
+      </div>
+      <div class="meta"><span>MIT licence</span><span>CLI</span><span>6.2 MB</span><span>no account needed</span></div>
+      <div class="ds">Sends a request for every word in a list and shows you the answers that stand out. This is how you find <b>admin panels, backups and hidden API routes</b> that nobody linked to.</div>
+      <h5>QUICK START · RUNS AS-IS</h5>
+      <div class="code">
+        <div class="ch">TERMINAL <span class="c">copy</span></div>
+        <pre><span class="cm"># point at the wordlists once</span>
+<span class="st">WL</span>=/usr/share/seclists/Discovery/Web-Content
+
+<span class="cm"># directories on a target in scope</span>
+<span class="fl">ffuf</span> -w <span class="st">$WL</span>/raft-medium-directories.txt \
+     -u https://<span class="st">target</span>/FUZZ -mc 200,204,301
+
+<span class="cm"># hidden parameters on one endpoint</span>
+<span class="fl">ffuf</span> -w <span class="st">$WL</span>/burp-parameter-names.txt \
+     -u https://<span class="st">target</span>/api?FUZZ=1 -fs 0</pre>
+      </div>
+      <div class="note"><b>Wordlists are already installed.</b> SecLists ships inside the image at /usr/share/seclists, so this works with no internet.</div>
+      <div class="acts"><div class="btn p">▶ Open terminal</div><div class="btn">Docs</div><div class="btn">☆</div></div>
+      <h5>LAST RUNS</h5>
+      <div class="runs">
+        <div><span class="t">2h ago</span><span class="c">https://lab.internal/</span><span class="n">1,204 hits</span></div>
+        <div><span class="t">2h ago</span><span class="c">https://lab.internal/api</span><span class="n">7 params</span></div>
+      </div>
+      <div class="dfoot"><span>works well with</span><b>feroxbuster</b><b>gobuster</b><b>httpx</b></div>
+    </div>
+  </div>
+</div>
+</body></html>

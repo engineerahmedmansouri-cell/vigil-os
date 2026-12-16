@@ -1,0 +1,17 @@
+# VIGIL OS — Vigil-Dark, GTK2 fallback. Same palette as the GTK3 sheet.
+gtk-color-scheme = "bg_color:#0C0F14\nfg_color:#EDF1F6\nbase_color:#12161E\ntext_color:#EDF1F6\nselected_bg_color:#FF6A00\nselected_fg_color:#10130A\ntooltip_bg_color:#161B24\ntooltip_fg_color:#EDF1F6"
+style "vigil-default" {
+  bg[NORMAL] = "#0C0F14"
+  bg[PRELIGHT] = "#161B24"
+  bg[ACTIVE] = "#1B2129"
+  bg[SELECTED] = "#FF6A00"
+  fg[NORMAL] = "#EDF1F6"
+  fg[PRELIGHT] = "#EDF1F6"
+  fg[ACTIVE] = "#FF6A00"
+  fg[SELECTED] = "#10130A"
+  base[NORMAL] = "#12161E"
+  base[SELECTED] = "#1B2129"
+  text[NORMAL] = "#EDF1F6"
+  text[SELECTED] = "#FF6A00"
+}
+class "GtkWidget" style "vigil-default"

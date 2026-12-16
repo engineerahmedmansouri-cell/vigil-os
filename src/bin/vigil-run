@@ -1,0 +1,23 @@
+#!/bin/sh
+# Open one catalogue tool in a visible terminal and keep the window readable.
+# Only a plain binary name is accepted; nothing else is ever executed.
+cmd="$1"
+if [ -z "$cmd" ]; then
+    echo "vigil-run: no tool given"
+    exit 2
+fi
+case "$cmd" in
+    *[!A-Za-z0-9._+-]*)
+        echo "vigil-run: refused, '$cmd' is not a plain binary name"
+        exit 2
+        ;;
+esac
+if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "vigil-run: $cmd is not installed on this machine"
+    exit 127
+fi
+"$cmd"
+status=$?
+echo
+echo "[$cmd exited $status]  press Enter to close"
+read -r _

@@ -1,0 +1,56 @@
+#!/bin/sh
+## Dark Nexus OS — branding hook (runs inside the chroot during the build)
+set -e
+
+## 1. The name the system reports everywhere
+cat > /etc/os-release <<'EOO'
+PRETTY_NAME="Dark Nexus OS 1.0 (Blackout)"
+NAME="Dark Nexus OS"
+ID=dnx
+ID_LIKE=kali debian
+VERSION="1.0 (Blackout)"
+VERSION_ID="1.0"
+VERSION_CODENAME=blackout
+HOME_URL="https://dark-nexus-1982.deed.page/"
+EOO
+
+printf 'DISTRIB_ID=DarkNexusOS\nDISTRIB_RELEASE=1.0\nDISTRIB_CODENAME=blackout\nDISTRIB_DESCRIPTION="Dark Nexus OS 1.0 (Blackout)"\n' > /etc/lsb-release
+
+## 2. Boot menu shows his name, not "Kali"
+mkdir -p /etc/default/grub.d
+printf 'GRUB_DISTRIBUTOR="Dark Nexus OS"\n' > /etc/default/grub.d/dnx.cfg
+
+## 3. Wallpaper for every user that gets created later
+mkdir -p /usr/share/backgrounds/dnx
+if [ -f /usr/share/backgrounds/dnx/dnx-wallpaper.png ]; then
+  chmod 644 /usr/share/backgrounds/dnx/dnx-wallpaper.png
+fi
+
+## 4. Xfce opens on his wallpaper, dark theme, no desktop icons clutter
+mkdir -p /etc/xdg/xfce4/xfconf/xfce-perchannel-xml
+cat > /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'EOX'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-desktop" version="1.0">
+  <property name="backdrop" type="empty">
+    <property name="screen0" type="empty">
+      <property name="monitor0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/dnx/dnx-wallpaper.png"/>
+        </property>
+      </property>
+    </property>
+  </property>
+</channel>
+EOX
+
+## 5. The dnx helper must be executable
+chmod 755 /usr/local/bin/dnx 2>/dev/null || true
+
+## 6. zsh is the default shell for the live user
+if [ -x /usr/bin/zsh ]; then
+  sed -i 's|^SHELL=.*|SHELL=/usr/bin/zsh|' /etc/default/useradd 2>/dev/null || true
+  grep -q '^/usr/bin/zsh$' /etc/shells || echo '/usr/bin/zsh' >> /etc/shells
+fi
+
+echo "[dnx] branding applied"

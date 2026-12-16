@@ -1,0 +1,14 @@
+title_font=JetBrains Mono Medium 9
+title_alignment=center
+title_shadow_active=false
+title_shadow_inactive=false
+full_width_title=true
+maximized_offset=0
+button_offset=0
+button_spacing=4
+show_app_icon=false
+button_layout=O|HMC
+active_text_color=#E6E9EF
+inactive_text_color=#7C8697
+active_text_shadow_color=#000000
+inactive_text_shadow_color=#000000

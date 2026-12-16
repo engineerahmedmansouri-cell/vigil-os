@@ -1,0 +1,5 @@
+deb http://deb.debian.org/debian trixie main contrib non-free-firmware
+deb http://deb.debian.org/debian trixie-updates main contrib non-free-firmware
+deb http://security.debian.org/debian-security trixie-security main contrib non-free-firmware
+
+# our repo: URL not set yet (OWN_REPO_URL in base.conf)

@@ -1,0 +1,5 @@
+# Debian stable only; nothing from Kali or any rolling branch.
+# our packages never outrank Debian's: a conflict must surface, not overwrite.
+Package: *
+Pin: origin repo.vigil-os.local
+Pin-Priority: 500

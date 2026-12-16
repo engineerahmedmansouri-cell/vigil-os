@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Terminal
+Exec=xfce4-terminal
+Icon=/usr/share/vigil/brand/dock/terminal.png
+Terminal=false
+StartupNotify=true

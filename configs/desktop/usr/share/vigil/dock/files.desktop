@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Files
+Exec=thunar
+Icon=/usr/share/vigil/brand/dock/files.png
+Terminal=false
+StartupNotify=true

@@ -1,0 +1,8 @@
+Package: vigil-brand
+Version: 0.1
+Architecture: all
+Maintainer: VIGIL OS <root@vigil.local>
+Depends: 
+Section: misc
+Priority: optional
+Description: VIGIL OS name, mark and colour definitions

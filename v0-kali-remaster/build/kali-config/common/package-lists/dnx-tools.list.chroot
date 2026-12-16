@@ -1,0 +1,88 @@
+## Dark Nexus OS — tool selection (installed into the live image)
+## Every package below is in the official Kali repository. Nothing paid, no accounts.
+
+## Base
+kali-linux-headless
+kali-linux-firmware
+
+## Desktop (Xfce is the light one, works on old laptops)
+kali-desktop-xfce
+kali-themes
+
+## Tool groups — the Kali metapackages, one per purpose
+kali-tools-web
+kali-tools-information-gathering
+kali-tools-vulnerability
+kali-tools-passwords
+kali-tools-wireless
+kali-tools-802-11
+kali-tools-bluetooth
+kali-tools-rfid
+kali-tools-sdr
+kali-tools-forensics
+kali-tools-recover
+kali-tools-identify
+kali-tools-reverse-engineering
+kali-tools-exploitation
+kali-tools-post-exploitation
+kali-tools-windows-resources
+kali-tools-sniffing-spoofing
+kali-tools-reporting
+kali-tools-social-engineering
+kali-tools-hardware
+kali-tools-crypto-stego
+kali-tools-fuzzing
+kali-tools-database
+
+## Privacy and anonymity (the Parrot / Tails part)
+tor
+torsocks
+torbrowser-launcher
+onionshare
+keepassxc
+gnupg
+cryptsetup
+mat2
+bleachbit
+firejail
+dnscrypt-proxy
+macchanger
+wireguard-tools
+openvpn
+seahorse
+proxychains4
+
+## Comfort / speed — this is what makes it feel easy instead of raw Kali
+zsh
+zsh-syntax-highlighting
+zsh-autosuggestions
+fzf
+bat
+ripgrep
+fd-find
+eza
+tmux
+kitty
+fastfetch
+neofetch
+rofi
+picom
+flameshot
+cherrytree
+
+## A few newer tools that are not in the metapackages yet
+seclists
+feroxbuster
+nuclei
+httpx-toolkit
+netexec
+enum4linux-ng
+evil-winrm
+chisel
+impacket-scripts
+dalfox
+arjun
+commix
+mitmproxy
+amass
+subfinder

@@ -1,0 +1,13 @@
+{
+  "policies": {
+    "Preferences": {
+      "browser.sessionstore.restore_on_demand": { "Value": true, "Status": "locked" },
+      "browser.sessionstore.interval": { "Value": 60000, "Status": "default" },
+      "browser.tabs.unloadOnLowMemory": { "Value": true, "Status": "default" },
+      "browser.newtabpage.activity-stream.feeds.topsites": { "Value": false, "Status": "default" },
+      "browser.urlbar.suggest.searches": { "Value": false, "Status": "default" },
+      "toolkit.telemetry.enabled": { "Value": false, "Status": "locked" },
+      "datareporting.healthreport.uploadEnabled": { "Value": false, "Status": "locked" }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+# hold the whole system to the frozen branch
+Package: *
+Pin: release n=kali-last-snapshot
+Pin-Priority: 1001
+
+# and refuse kali-rolling outright, so nothing can drift back into it
+Package: *
+Pin: release n=kali-rolling
+Pin-Priority: -1

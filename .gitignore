@@ -1,0 +1,9 @@
+# never in the repository
+build/keys/
+*.gpg
+*.key
+__pycache__/
+*.pyc
+build/iso/work/
+build/iso/images/
+build/iso/config/

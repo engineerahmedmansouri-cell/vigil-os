@@ -1,0 +1,8 @@
+Package: vigil-panel
+Version: 0.1
+Architecture: all
+Maintainer: VIGIL OS <root@vigil.local>
+Depends: vigil-toolctl, python3, python3-gi, gir1.2-gtk-3.0
+Section: misc
+Priority: optional
+Description: the VIGIL security panel

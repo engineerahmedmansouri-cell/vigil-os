@@ -1,0 +1,4 @@
+# kali-last-snapshot - Kali frozen branch, not kali-rolling
+deb http://http.kali.org/kali kali-last-snapshot main contrib non-free non-free-firmware
+
+# our repo: URL not set yet (OWN_REPO_URL in base.conf)

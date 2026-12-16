@@ -1,0 +1,152 @@
+# Build the VIGIL OS ISO on a GitHub-hosted Linux runner.
+#
+# Why here: the build machine the kit was written on has no root and no
+# live-build, so the image has never been built. A GitHub runner does have root,
+# which is the one thing the build script insists on. This workflow has not been
+# run yet; it is prepared, not proven.
+#
+# Free tier by design: no matrix, no schedule, manual dispatch plus push to main.
+# One job, one runner, one artifact.
+#
+# What must be in the repository for this to work:
+#   build/out/repo/dists/stable/InRelease        our signed repository index
+#   build/out/repo/vigil-archive-keyring.gpg     the public keyring
+#   build/out/repo/pool/main/v/*.deb             the three packages
+# The build verifies that signature with gpgv before it puts anything in an
+# image, so the signed repo has to be committed as it stands. If the sources
+# change, re-run build/build-packages.sh and build/sign-repo.sh locally first;
+# this workflow does not sign anything and does not hold a private key.
+
+name: build-iso
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write   # needed to attach the ISO to a release
+
+jobs:
+  iso:
+    name: build the ISO
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Check out the kit
+        uses: actions/checkout@v4
+
+      - name: What the build needs, and whether this runner can give it
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # 1. The tools the script checks for, installed the same way a person would.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            live-build debootstrap squashfs-tools xorriso gpgv curl
+          for cmd in lb debootstrap mksquashfs xorriso gpgv curl; do
+            command -v "$cmd" >/dev/null || { echo "::error::missing $cmd after install"; exit 1; }
+          done
+
+          # 2. The script refuses to run unless it is root. It tests `id -u`.
+          #    The runner's default user is not root, so every build step below
+          #    runs under sudo. That satisfies the check for real; nothing is
+          #    patched out and the check stays in the script.
+          if [ "$(id -u)" -eq 0 ]; then
+            echo "already root"
+          elif sudo -n true 2>/dev/null; then
+            echo "sudo is available without a password; the build will run under sudo"
+          else
+            echo "::error::no root and no passwordless sudo; the build script cannot run"
+            exit 1
+          fi
+
+          # 3. Disk. The script needs 20 GB free on the directory it runs from.
+          #    The workspace lives on a small volume, so the build runs from a
+          #    copy on the runner's scratch disk. Fail here, loudly, rather than
+          #    at 90 percent.
+          need=20
+          best_dir=""; best_gb=0
+          for d in /mnt "$GITHUB_WORKSPACE" /tmp; do
+            [ -d "$d" ] || continue
+            gb=$(df -BG --output=avail "$d" | tail -1 | tr -dc '0-9')
+            gb=${gb:-0}
+            printf '%-24s %s GB free\n' "$d" "$gb"
+            if [ "$gb" -gt "$best_gb" ]; then best_gb=$gb; best_dir=$d; fi
+          done
+          echo "BUILD_ROOT=$best_dir/vigil-build" >> "$GITHUB_ENV"
+          if [ "$best_gb" -lt "$need" ]; then
+            echo "::error::the ISO build needs ${need} GB free and the largest volume here has ${best_gb} GB. Nothing was attempted."
+            exit 1
+          fi
+          echo "building from $best_dir/vigil-build with ${best_gb} GB free"
+
+      - name: Copy the kit to the scratch disk
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$BUILD_ROOT"
+          cp -a "$GITHUB_WORKSPACE/." "$BUILD_ROOT/"
+          cd "$BUILD_ROOT"
+          for f in build/out/repo/dists/stable/InRelease \
+                   build/out/repo/vigil-archive-keyring.gpg; do
+            [ -f "$f" ] || { echo "::error::missing $f — commit the signed repository, or rebuild and re-sign it locally first"; exit 1; }
+          done
+          ls -l build/out/repo/pool/main/v/*.deb
+          df -BG --output=avail . | tail -1
+
+      - name: Build the image
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$BUILD_ROOT"
+          # sudo -E keeps the environment; the script reads VIGIL_* if set and
+          # otherwise uses build/iso/work and build/iso/images under its cwd.
+          sudo -E env "PATH=$PATH" bash build/iso/build-iso.sh
+
+      - name: Say what came out
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$BUILD_ROOT"
+          ISO=$(find build/iso/images -maxdepth 1 -name '*.iso' | head -1 || true)
+          if [ -z "${ISO:-}" ]; then
+            echo "::error::the build finished but produced no ISO"
+            exit 1
+          fi
+          ls -lh "$ISO"
+          sha256sum "$ISO" | tee "$BUILD_ROOT/ISO.sha256"
+          echo "ISO_PATH=$ISO" >> "$GITHUB_ENV"
+
+      - name: Attach the ISO to a GitHub Release
+        # Decision from the project owner, 16 Dec: the image goes on a Release,
+        # not on an Actions artifact, because artifact storage on a free plan is
+        # not something to spend on a 2-3 GB file.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$BUILD_ROOT"
+          tag="iso-$(date -u +%Y%m%d-%H%M)"
+          gh release create "$tag" \
+            "$ISO_PATH" \
+            "$BUILD_ROOT/ISO.sha256" \
+            --title "VIGIL OS image $tag" \
+            --notes "Built from $GITHUB_SHA on $(date -u +%Y-%m-%dT%H:%M:%SZ).
+
+          The ISO has not been booted. It was built by build/iso/build-iso.sh on a
+          GitHub runner; verify the hash before use." \
+            --prerelease
+          echo "release: $(gh release view "$tag" --json url -q .url)"
+
+      - name: Upload the build log even when the build fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vigil-os-build-log
+          path: ${{ env.BUILD_ROOT }}/build/iso/work/build.log
+          if-no-files-found: warn
+          retention-days: 7

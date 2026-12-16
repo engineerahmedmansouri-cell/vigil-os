@@ -1,0 +1,248 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.term{position:absolute;left:120px;top:92px;width:1040px;height:614px;border-radius:14px;
+  background:rgba(8,10,13,.93);border:1px solid #23282F;box-shadow:0 40px 90px rgba(0,0,0,.65),0 0 0 1px rgba(255,106,0,.06);overflow:hidden}
+.tbar{height:46px;display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid #1A1F26;
+  background:linear-gradient(180deg,#101419,#0C0F13)}
+.dots{display:flex;gap:7px}
+.dots i{width:10px;height:10px;border-radius:50%;background:#2B323C;display:block}
+.dots i:first-child{background:#FF6A00}
+.ttitle{font-family:JBM;font-size:12px;color:#9AA3B0;letter-spacing:.02em}
+.ttitle b{color:#E9EDF3;font-weight:500}
+.tabs{margin-left:auto;display:flex;gap:4px;font-family:JBM;font-size:10.5px;color:#5D6673}
+.tabs span{padding:4px 9px;border-radius:6px}
+.tabs span.on{background:#161B22;color:#C9D1DB}
+.tbody{padding:20px 24px;font-family:JBM;font-size:13.4px;line-height:1.66;color:#C3CBD6}
+.prompt{color:#7C8794}
+.prompt b{color:var(--acc2);font-weight:500}
+.prompt .pth{color:#5FA8FF}
+.cmd{color:#F2F4F8}
+.fetch{display:flex;gap:26px;margin:14px 0 8px}
+.logo-wrap{width:186px;flex:0 0 186px;display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:4px}
+.logo-wrap .glow{width:150px;height:150px;position:relative;display:grid;place-items:center}
+.logo-wrap .glow:after{content:"";position:absolute;inset:-30px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,106,0,.28),transparent 70%);filter:blur(8px)}
+.logo-wrap .nm{font-family:Inter;font-weight:900;font-size:11px;letter-spacing:.32em;color:#8A929E;text-align:center;line-height:1.6}
+.logo-wrap .nm em{display:block;color:var(--acc);font-style:normal;letter-spacing:.22em}
+.kv{flex:1;display:grid;grid-template-columns:96px 1fr;row-gap:1px;column-gap:16px;font-size:12.9px}
+.kv dt{color:var(--acc);font-weight:500}
+.kv dd{color:#D6DCE5}
+.kv dd span{color:#78828F}
+.sep{height:1px;background:#181D24;margin:12px 0}
+.ok{color:var(--ok)}
+.warn{color:var(--warn)}
+.dimc{color:#6B7583}
+.cursor{display:inline-block;width:8px;height:15px;background:var(--acc);vertical-align:-2px;animation:none}
+
+/* right session panel */
+.sess{left:1188px;top:92px;width:700px;height:886px}
+.sb{padding:18px 20px}
+.scope{border:1px solid rgba(255,106,0,.4);background:linear-gradient(180deg,rgba(255,106,0,.10),rgba(255,106,0,.03));
+  border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:14px}
+.scope .k{font-size:9.5px;letter-spacing:.2em;color:var(--acc2);font-weight:700}
+.scope .v{font-family:JBM;font-size:14px;color:#F2F4F8;margin-top:4px}
+.scope .badge{margin-left:auto;font-family:JBM;font-size:10px;color:var(--ok);border:1px solid rgba(61,220,132,.35);
+  background:rgba(61,220,132,.08);padding:5px 9px;border-radius:999px}
+.rows{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:12.5px}
+.row:last-child{border-bottom:0}
+.row .lbl{color:var(--muted)}
+.row .val{margin-left:auto;font-family:JBM;font-size:11.5px;color:#DCE2EA}
+.row .val.g{color:var(--ok)}
+.meters{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:14px}
+.meter{border:1px solid var(--line);border-radius:12px;padding:12px 13px;background:rgba(255,255,255,.012)}
+.meter .n{font-size:9.5px;letter-spacing:.18em;color:var(--dim);font-weight:700}
+.meter .p{font-family:JBM;font-size:19px;margin:6px 0 8px}
+.bar{height:4px;border-radius:3px;background:#1A1F26;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.meter .sub{font-family:JBM;font-size:9.5px;color:var(--dim);margin-top:7px}
+h4.sect{font-size:9.5px;letter-spacing:.2em;color:var(--muted);font-weight:700;margin:22px 0 10px}
+.recent{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.rc{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.012)}
+.rc .g{width:26px;height:26px;border-radius:7px;background:#141920;border:1px solid #1F252D;display:grid;place-items:center;color:#8E97A4}
+.rc .g svg{width:13px;height:13px}
+.rc .t{font-family:JBM;font-size:11.5px;color:#DCE2EA}
+.rc .s{font-size:9.5px;color:var(--dim);margin-top:2px;letter-spacing:.06em}
+.quick{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-top:10px}
+.q{border:1px solid var(--line2);border-radius:10px;padding:11px 12px;font-family:JBM;font-size:11px;color:#C9D1DB;
+  display:flex;align-items:center;gap:8px;background:#0E1217}
+.q b{color:var(--acc)}
+.q.primary{background:linear-gradient(180deg,rgba(255,106,0,.18),rgba(255,106,0,.07));border-color:rgba(255,106,0,.5);color:#FFE7D5}
+.load{left:120px;top:728px;width:1040px;height:250px}
+.lgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:16px 20px}
+.lc{border:1px solid var(--line);border-radius:11px;padding:12px 13px;background:rgba(255,255,255,.012)}
+.lc .n{font-family:JBM;font-size:22px;color:#F2F4F8}
+.lc .l{font-size:9px;letter-spacing:.16em;color:var(--dim);font-weight:700;margin-top:6px}
+.cheat{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cheat div{display:flex;gap:14px;padding:11px 14px;border-bottom:1px solid var(--line);font-family:JBM;font-size:11px;align-items:baseline}
+.cheat div:last-child{border-bottom:0}
+.cheat .c1{color:var(--acc);flex:0 0 46px;font-size:9.5px;letter-spacing:.12em}
+.cheat .c2{color:#C9D1DB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lfoot{padding:0 20px 16px;font-size:10.5px;color:var(--dim);letter-spacing:.02em}
+.lfoot span{color:#8B93A1}
+.hintbar{position:absolute;left:0;right:0;bottom:0;height:40px;display:flex;align-items:center;gap:22px;
+  padding:0 24px;border-top:1px solid var(--line);background:rgba(7,8,10,.8);backdrop-filter:blur(16px);
+  font-family:JBM;font-size:10.5px;color:var(--dim)}
+.hintbar kbd{font-family:JBM;font-size:9.5px;border:1px solid var(--line2);border-radius:4px;padding:2px 5px;color:#9AA3B0;margin-right:5px}
+.sig{margin-left:auto;font-family:Inter;font-weight:700;font-size:10.5px;letter-spacing:.1em;color:#6E7683}
+</style></head><body>
+<div class="wall"></div>
+<svg class="mark-tr" viewBox="0 0 32 32"><path d="M9 23V9l14 14V9" stroke="#FF6A00" stroke-width="1.6" fill="none" stroke-linecap="square"/></svg>
+<div class="slash"></div>
+
+<svg class="mark-big" viewBox="0 0 32 32"><path d="M9 23V9l14 14V9" stroke="#FF6A00" stroke-width="2.4" fill="none" stroke-linecap="square"/></svg>
+
+<div class="topbar">
+  <div class="brand">
+    <svg width="20" height="20" viewBox="0 0 32 32"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF8A3D"/><stop offset="1" stop-color="#FF5A00"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#g1)"/><path d="M9.5 23.5V8.5L22.5 23.5V8.5" stroke="#07080A" stroke-width="3.4" fill="none" stroke-linecap="square"/></svg>
+    DARK NEXUS<span style="color:var(--acc)">OS</span>
+    <span class="ver">1.0 blackout</span>
+  </div>
+  <div class="ws"><i class="on">01</i><i>02</i><i>03</i><i>04</i></div>
+  <div class="tb-right">
+    <span>CPU <b>34%</b></span>
+    <span>RAM <b>2.1G</b></span>
+    <span class="pill"><span class="dot"></span> TOR ROUTED</span>
+    <span>◍ 100%</span>
+    <span>◕</span>
+    <span class="clock">01:42</span>
+    <span>WED 16 DEC</span>
+  </div>
+</div>
+
+<div class="dock">
+  <div class="ic on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7l5 5-5 5"/><path d="M12 17h8"/></svg></div>
+  <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14 0 18M12 3c-3 3.5-3 14 0 18"/></svg></div>
+  <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 6l-5 6 5 6M15 6l5 6-5 6"/></svg></div>
+  <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="5" r="2.4"/><circle cx="5" cy="18" r="2.4"/><circle cx="19" cy="18" r="2.4"/><path d="M12 7.4v5.2M12 12.6L6 16M12 12.6L18 16"/></svg></div>
+  <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg></div>
+  <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 9c5-5 15-5 20 0M5.5 12.5c4-3.6 9-3.6 13 0M9 16c2-1.8 4-1.8 6 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></svg></div>
+  <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M17 12v4M20 12v3"/></svg></div>
+  <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg></div>
+  <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+  <div class="sp"></div>
+  <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></div>
+</div>
+
+<div class="term">
+  <div class="tbar">
+    <div class="dots"><i></i><i></i><i></i></div>
+    <div class="ttitle"><b>ahmed@nexus</b> — zsh — 132×38</div>
+    <div class="tabs"><span class="on">fetch</span><span>nmap</span><span>notes</span></div>
+  </div>
+  <div class="tbody">
+    <div class="prompt"><b>ahmed@nexus</b> <span class="pth">~</span> <span style="color:#5D6673">❯</span> <span class="cmd">fastfetch</span></div>
+    <div class="fetch">
+      <div class="logo-wrap">
+        <div class="glow">
+          <svg width="126" height="126" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#FF6A00"/><path d="M9.5 23.5V8.5L22.5 23.5V8.5" stroke="#07080A" stroke-width="3.6" fill="none" stroke-linecap="square"/></svg>
+        </div>
+        <div class="nm">DARK NEXUS<em>OS 1.0</em></div>
+      </div>
+      <dl class="kv">
+        <dt>OS</dt><dd>Dark Nexus OS 1.0 <span>“Blackout” · Kali Rolling base</span></dd>
+        <dt>Kernel</dt><dd>6.12.9-amd64 <span>x86_64</span></dd>
+        <dt>Desktop</dt><dd>Xfce 4.20 <span>· dn-shell 1.0</span></dd>
+        <dt>Terminal</dt><dd>kitty 0.38 <span>· zsh 5.9</span></dd>
+        <dt>CPU</dt><dd>Intel i5-1135G7 <span>@ 2.40GHz</span></dd>
+        <dt>GPU</dt><dd>Intel Iris Xe <span>· Mesa 24.3</span></dd>
+        <dt>Memory</dt><dd>2.1 GiB <span>/ 15.5 GiB</span></dd>
+        <dt>Disk</dt><dd>21G <span>/ 118G (18%) · LUKS2</span></dd>
+        <dt>Packages</dt><dd>2,481 <span>dpkg · 428 curated tools</span></dd>
+        <dt>Theme</dt><dd>Nexus-Dark <span>· Inter / JetBrains Mono</span></dd>
+        <dt>Uptime</dt><dd>3h 12m</dd>
+      </dl>
+    </div>
+    <div class="sep"></div>
+    <div class="prompt"><b>ahmed@nexus</b> <span class="pth">~</span> <span style="color:#5D6673">❯</span> <span class="cmd">dnx status</span></div>
+    <div><span class="dimc">  routing      </span><span class="ok">tor · transparent proxy · active</span></div>
+    <div><span class="dimc">  kill switch  </span><span class="ok">on</span><span class="dimc"> · leaks blocked on wlan0 + eth0</span></div>
+    <div><span class="dimc">  mac          </span><span class="ok">randomized</span><span class="dimc"> · new identity at boot</span></div>
+    <div><span class="dimc">  encryption   </span><span class="ok">LUKS2</span><span class="dimc"> · /dev/nvme0n1p3</span></div>
+    <div><span class="dimc">  firewall     </span><span class="ok">nftables</span><span class="dimc"> · deny inbound by default</span></div>
+    <div style="margin-top:6px" class="prompt"><b>ahmed@nexus</b> <span class="pth">~</span> <span style="color:#5D6673">❯</span> <span class="cmd">nmap -sV -F 10.10.14.23</span></div>
+    <div><span class="dimc">  22/tcp</span> ssh <span class="ok">open</span> OpenSSH 9.6 <span class="dimc">·</span> <span class="dimc">80/tcp</span> http <span class="ok">open</span> nginx 1.26.1</div>
+    <div><span class="dimc">  443/tcp</span> ssl/http <span class="ok">open</span> nginx <span class="dimc">·</span> <span class="dimc">3306/tcp</span> mysql <span class="ok">open</span> 8.0.36</div>
+    <div style="margin-top:6px" class="prompt"><b>ahmed@nexus</b> <span class="pth">~</span> <span style="color:#5D6673">❯</span> <span class="cursor"></span></div>
+  </div>
+</div>
+
+<div class="panel load">
+  <div class="ph"><h3>LOADOUT</h3><span class="tag">428 tools · 11 groups · all free &amp; open source</span></div>
+  <div class="lgrid">
+    <div class="lc"><div class="n">86</div><div class="l">WEB APP</div></div>
+    <div class="lc"><div class="n">54</div><div class="l">NETWORK</div></div>
+    <div class="lc"><div class="n">41</div><div class="l">WIRELESS</div></div>
+    <div class="lc"><div class="n">38</div><div class="l">FORENSICS</div></div>
+    <div class="lc"><div class="n">33</div><div class="l">REVERSE ENG</div></div>
+    <div class="lc"><div class="n">29</div><div class="l">PRIVACY</div></div>
+  </div>
+  <div class="lgrid" style="padding-top:0">
+    <div class="lc"><div class="n">31</div><div class="l">PASSWORDS</div></div>
+    <div class="lc"><div class="n">27</div><div class="l">EXPLOITATION</div></div>
+    <div class="lc"><div class="n">24</div><div class="l">OSINT</div></div>
+    <div class="lc"><div class="n">22</div><div class="l">REPORTING</div></div>
+    <div class="lc"><div class="n">21</div><div class="l">HARDWARE</div></div>
+    <div class="lc"><div class="n">22</div><div class="l">CRYPTO / STEGO</div></div>
+  </div>
+  <div class="lfoot">Kali repos + hand-picked from Parrot &amp; BlackArch · nothing paid, nothing proprietary · <span>428 of 2,481 packages</span></div>
+</div>
+
+<div class="panel sess">
+  <div class="ph"><h3>SESSION</h3><span class="tag">wed 16 dec · 01:42</span></div>
+  <div class="sb">
+    <div class="scope">
+      <div>
+        <div class="k">AUTHORIZED TARGET</div>
+        <div class="v">lab.internal · 10.10.14.0/24</div>
+      </div>
+      <div class="badge">in scope</div>
+    </div>
+
+    <div class="rows">
+      <div class="row"><span class="lbl">Tunnel</span><span class="val g">WireGuard · nexus-ams</span></div>
+      <div class="row"><span class="lbl">Anonymity</span><span class="val g">Tor + DNSCrypt</span></div>
+      <div class="row"><span class="lbl">Kill switch</span><span class="val g">armed</span></div>
+      <div class="row"><span class="lbl">Snapshots</span><span class="val">2 today · auto</span></div>
+      <div class="row"><span class="lbl">Updates</span><span class="val">kali-rolling · signed</span></div>
+    </div>
+
+    <div class="meters">
+      <div class="meter"><div class="n">CPU</div><div class="p">34%</div><div class="bar"><i style="width:34%"></i></div><div class="sub">4 threads</div></div>
+      <div class="meter"><div class="n">MEMORY</div><div class="p">21%</div><div class="bar"><i style="width:21%"></i></div><div class="sub">2.1 / 15.5 GiB</div></div>
+      <div class="meter"><div class="n">DISK</div><div class="p">18%</div><div class="bar"><i style="width:18%"></i></div><div class="sub">21 / 118 GiB</div></div>
+    </div>
+
+    <h4 class="sect">JUMP BACK IN</h4>
+    <div class="recent">
+      <div class="rc"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 7l5 5-5 5M12 17h8"/></svg></div><div><div class="t">ffuf</div><div class="s">content discovery</div></div></div>
+      <div class="rc"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M12 7.2v4.6M12 11.8L6.4 16M12 11.8L17.6 16"/></svg></div><div><div class="t">nmap</div><div class="s">service scan</div></div></div>
+      <div class="rc"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg></div><div><div class="t">zaproxy</div><div class="s">web proxy</div></div></div>
+      <div class="rc"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg></div><div><div class="t">cherrytree</div><div class="s">engagement notes</div></div></div>
+    </div>
+
+    <h4 class="sect">START</h4>
+    <div class="quick">
+      <div class="q primary"><b>▶</b> New scan</div>
+      <div class="q"><b>◈</b> Capture</div>
+      <div class="q"><b>✎</b> Report</div>
+    </div>
+
+    <h4 class="sect">CHEAT SHEET · TODAY</h4>
+    <div class="cheat">
+      <div><span class="c1">recon</span><span class="c2">nmap -sV -p- --min-rate 800 &lt;target&gt;</span></div>
+      <div><span class="c1">dirs</span><span class="c2">ffuf -w /usr/share/seclists/Discovery/Web-Content/raft-medium-directories.txt -u https://&lt;target&gt;/FUZZ</span></div>
+      <div><span class="c1">shell</span><span class="c2">impacket-psexec &lt;domain&gt;/&lt;user&gt;:&lt;pass&gt;@&lt;target&gt;</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="hintbar">
+  <span><kbd>super</kbd>menu</span>
+  <span><kbd>super+↵</kbd>terminal</span>
+  <span><kbd>super+f</kbd>files</span>
+  <span><kbd>super+shift+q</kbd>panic wipe</span>
+  <span><kbd>f1</kbd>cheat sheet</span>
+  <span class="sig">𝐄𝐧𝐠/𝐀𝐡𝐦𝐞𝐝 𝐀𝐥 𝐌𝐚𝐧𝐬𝐨𝐮𝐫𝐢</span>
+</div>
+</body></html>

@@ -1,0 +1,59 @@
+# VIGIL OS - minimal image package list (Debian 13 trixie)
+# Everything here is in Debian. The three .deb files from our own repo are
+# installed separately by build-minimal.sh, not listed here.
+# Versions checked against api.ftp-master.debian.org on 16 Dec 2026.
+
+# --- base ---------------------------------------------------------------
+apt-utils
+ca-certificates
+console-setup
+locales
+tzdata
+sudo
+less
+nano
+curl
+gnupg
+gpgv
+
+# --- kernel + firmware --------------------------------------------------
+linux-image-amd64
+initramfs-tools
+firmware-linux-free
+firmware-iwlwifi          # most laptop wifi; drop for a wired-only build
+
+# --- display ------------------------------------------------------------
+xorg
+xserver-xorg-video-intel
+xserver-xorg-input-libinput
+lightdm
+lightdm-gtk-greeter
+
+# --- desktop (XFCE, the look in configs/desktop) ------------------------
+xfce4
+xfce4-terminal
+thunar
+thunar-volman
+gvfs
+xfdesktop4
+xfwm4
+xfce4-panel
+xfce4-session
+greybird-gtk-theme
+papirus-icon-theme
+fonts-inter
+fonts-jetbrains-mono
+xfce4-systemload-plugin
+lm-sensors
+xfce4-sensors-plugin
+
+# --- browser ------------------------------------------------------------
+firefox-esr
+
+# --- update review (docs/UPDATE-DISCIPLINE.md) --------------------------
+apt-listchanges
+apt-listbugs
+
+# --- VIGIL --------------------------------------------------------------
+python3-gi
+gir1.2-gtk-3.0

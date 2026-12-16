@@ -1,0 +1,4 @@
+base            debian trixie (stable)
+build variant   xfce
+tools           containers - official Kali container image
+host repos      Debian only + our signed repo. No Kali, no Arch.

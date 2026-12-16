@@ -1,0 +1,942 @@
+{
+ "sections": [
+  {
+   "name": "Recon",
+   "note": "Who and what is out there",
+   "order": 0
+  },
+  {
+   "name": "Network",
+   "note": "What is open and what is talking",
+   "order": 1
+  },
+  {
+   "name": "Web",
+   "note": "Sites, their parts and their holes",
+   "order": 2
+  },
+  {
+   "name": "Wireless",
+   "note": "The radio around you",
+   "order": 3
+  },
+  {
+   "name": "Access",
+   "note": "Getting in with what you found",
+   "order": 4
+  },
+  {
+   "name": "Forensics",
+   "note": "What a disk or a memory image holds",
+   "order": 5
+  },
+  {
+   "name": "Reversing",
+   "note": "Taking a program apart",
+   "order": 6
+  },
+  {
+   "name": "Protection",
+   "note": "Keeping your own work private",
+   "order": 7
+  },
+  {
+   "name": "Defence",
+   "note": "Checking your own machine for holes",
+   "order": 8
+  },
+  {
+   "name": "Report",
+   "note": "Turning findings into something you can hand over",
+   "order": 9
+  }
+ ],
+ "tools": [
+  {
+   "name": "amass",
+   "category": "Recon",
+   "package": "amass",
+   "command": "amass",
+   "description": "Maps an organisation's external footprint.",
+   "tier": 2,
+   "tier_basis": "Go, statically linked: repackage unchanged"
+  },
+  {
+   "name": "dig",
+   "category": "Recon",
+   "package": "bind9-dnsutils",
+   "command": "dig",
+   "description": "Asks DNS directly: records, mail, delegation.",
+   "tier": 0,
+   "tier_basis": "Debian trixie ships bind9-dnsutils 1:9.20.30-1~deb13u1 (checked 16 Dec 2026)"
+  },
+  {
+   "name": "dnsrecon",
+   "category": "Recon",
+   "package": "dnsrecon",
+   "command": "dnsrecon",
+   "description": "Enumerates DNS records and finds zone transfers.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "recon-ng",
+   "category": "Recon",
+   "package": "recon-ng",
+   "command": "recon-ng",
+   "description": "A shell for recon modules with a workspace per target.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "sherlock",
+   "category": "Recon",
+   "package": "sherlock",
+   "command": "sherlock",
+   "description": "Finds a username across hundreds of sites.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "spiderfoot",
+   "category": "Recon",
+   "package": "spiderfoot",
+   "command": "spiderfoot",
+   "description": "Automated OSINT collection across many sources.",
+   "tier": 2,
+   "tier_basis": "Python: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "subfinder",
+   "category": "Recon",
+   "package": "subfinder",
+   "command": "subfinder",
+   "description": "Finds subdomains from public sources, fast.",
+   "tier": 2,
+   "tier_basis": "Go, statically linked: repackage unchanged"
+  },
+  {
+   "name": "theharvester",
+   "category": "Recon",
+   "package": "theharvester",
+   "command": "theHarvester",
+   "description": "Collects emails, hosts and names about an organisation.",
+   "tier": 2,
+   "tier_basis": "Python: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "whois",
+   "category": "Recon",
+   "package": "whois",
+   "command": "whois",
+   "description": "Registration and ownership for a domain or IP.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "burpsuite",
+   "category": "Web",
+   "package": "burpsuite",
+   "command": "burpsuite",
+   "description": "Community edition proxy suite: repeater, intruder, decoder.",
+   "tier": 3,
+   "tier_basis": "proprietary: not ours to redistribute. Listed only; the user installs it themselves"
+  },
+  {
+   "name": "curl",
+   "category": "Web",
+   "package": "curl",
+   "command": "curl",
+   "description": "Sends any HTTP request you can describe.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "feroxbuster",
+   "category": "Web",
+   "package": "feroxbuster",
+   "command": "feroxbuster",
+   "description": "Recursive content discovery. Follows directories on its own.",
+   "tier": 2,
+   "tier_basis": "Rust, statically linked: repackage unchanged"
+  },
+  {
+   "name": "ffuf",
+   "category": "Web",
+   "package": "ffuf",
+   "command": "ffuf",
+   "description": "Finds hidden paths and parameters by fuzzing a wordlist.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "gobuster",
+   "category": "Web",
+   "package": "gobuster",
+   "command": "gobuster",
+   "description": "Directory, DNS and vhost brute force with plain flags.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "nuclei",
+   "category": "Web",
+   "package": "nuclei",
+   "command": "nuclei",
+   "description": "Runs thousands of community templates for known CVEs.",
+   "tier": 2,
+   "tier_basis": "Go, statically linked: repackage unchanged"
+  },
+  {
+   "name": "sqlmap",
+   "category": "Web",
+   "package": "sqlmap",
+   "command": "sqlmap",
+   "description": "Finds and exploits SQL injection, then reads the database.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "whatweb",
+   "category": "Web",
+   "package": "whatweb",
+   "command": "whatweb",
+   "description": "Tells you what a site is built on: CMS, server, libraries.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "wpscan",
+   "category": "Web",
+   "package": "wpscan",
+   "command": "wpscan",
+   "description": "WordPress version, plugin and user enumeration.",
+   "tier": 2,
+   "tier_basis": "Ruby: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "zaproxy",
+   "category": "Web",
+   "package": "zaproxy",
+   "command": "zaproxy",
+   "description": "Free intercepting proxy and scanner. The open Burp alternative.",
+   "tier": 2,
+   "tier_basis": "Java: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "bettercap",
+   "category": "Network",
+   "package": "bettercap",
+   "command": "bettercap",
+   "description": "MITM, sniffing and network recon in one shell.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "ettercap",
+   "category": "Network",
+   "package": "ettercap-text-only",
+   "command": "ettercap",
+   "description": "Classic LAN interception and ARP work.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "masscan",
+   "category": "Network",
+   "package": "masscan",
+   "command": "masscan",
+   "description": "Scans the whole internet in minutes. For big ranges, not single hosts.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "nc",
+   "category": "Network",
+   "package": "netcat-traditional",
+   "command": "nc",
+   "description": "Reads and writes raw TCP and UDP by hand.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "netexec",
+   "category": "Network",
+   "package": "netexec",
+   "command": "netexec",
+   "description": "Talks to Windows and SMB hosts: shares, users, logins.",
+   "tier": 2,
+   "tier_basis": "Python: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "nmap",
+   "category": "Network",
+   "package": "nmap",
+   "command": "nmap",
+   "description": "Port and service scanner. The first thing you run on any target.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "responder",
+   "category": "Network",
+   "package": "responder",
+   "command": "responder",
+   "description": "Answers broadcast name lookups on a LAN to catch credentials.",
+   "tier": 2,
+   "tier_basis": "Python: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "socat",
+   "category": "Network",
+   "package": "socat",
+   "command": "socat",
+   "description": "Relays between two sockets or devices.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "ssh",
+   "category": "Network",
+   "package": "openssh-client",
+   "command": "ssh",
+   "description": "Logs into and tunnels through remote hosts.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "tcpdump",
+   "category": "Network",
+   "package": "tcpdump",
+   "command": "tcpdump",
+   "description": "Captures traffic from the terminal. Works over SSH.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "wireshark",
+   "category": "Network",
+   "package": "wireshark",
+   "command": "wireshark",
+   "description": "Opens packet captures and shows what actually went over the wire.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "aircrack-ng",
+   "category": "Wireless",
+   "package": "aircrack-ng",
+   "command": "aircrack-ng",
+   "description": "Captures and cracks Wi-Fi handshakes.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "hcxdumptool",
+   "category": "Wireless",
+   "package": "hcxdumptool",
+   "command": "hcxdumptool",
+   "description": "Captures the newer WPA3 handshake formats.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "kismet",
+   "category": "Wireless",
+   "package": "kismet",
+   "command": "kismet",
+   "description": "Passive wireless discovery: what is broadcasting around you.",
+   "tier": 1,
+   "tier_basis": "C++, links system libraries: must be rebuilt for trixie"
+  },
+  {
+   "name": "wifite",
+   "category": "Wireless",
+   "package": "wifite",
+   "command": "wifite",
+   "description": "Wraps the wireless tools so you pick a network and it does the rest.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "beef-xss",
+   "category": "Access",
+   "package": "beef-xss",
+   "command": "beef-xss",
+   "description": "Hooks browsers and controls them from a panel.",
+   "tier": 2,
+   "tier_basis": "Ruby: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "exploitdb",
+   "category": "Access",
+   "package": "exploitdb",
+   "command": "searchsploit",
+   "description": "Searches 45,000 exploits offline, from the terminal.",
+   "tier": 2,
+   "tier_basis": "data + Perl searchsploit: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "metasploit-framework",
+   "category": "Access",
+   "package": "metasploit-framework",
+   "command": "msfconsole",
+   "description": "The exploitation framework: find, configure and run a module.",
+   "tier": 2,
+   "tier_basis": "Ruby + data: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "msfvenom",
+   "category": "Access",
+   "package": "metasploit-framework",
+   "command": "msfvenom",
+   "description": "Builds payloads for the Metasploit handler.",
+   "tier": 2,
+   "tier_basis": "Ruby + data: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "autopsy",
+   "category": "Forensics",
+   "package": "autopsy",
+   "command": "autopsy",
+   "description": "Graphical disk forensics: timeline, files, deleted data.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "binwalk",
+   "category": "Forensics",
+   "package": "binwalk",
+   "command": "binwalk",
+   "description": "Finds and extracts files hidden inside other files.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "bulk-extractor",
+   "category": "Forensics",
+   "package": "bulk-extractor",
+   "command": "bulk-extractor",
+   "description": "Pulls mail, URLs and credit cards out of an image.",
+   "tier": 1,
+   "tier_basis": "C against libewf/libaff: must be rebuilt for trixie"
+  },
+  {
+   "name": "exiftool",
+   "category": "Forensics",
+   "package": "libimage-exiftool-perl",
+   "command": "exiftool",
+   "description": "Reads and strips metadata: where a photo was taken, by what.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "fls",
+   "category": "Forensics",
+   "package": "sleuthkit",
+   "command": "fls",
+   "description": "Lists files and deleted entries inside an image.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "foremost",
+   "category": "Forensics",
+   "package": "foremost",
+   "command": "foremost",
+   "description": "Carves files out of raw disk images.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "guymager",
+   "category": "Forensics",
+   "package": "guymager",
+   "command": "guymager",
+   "description": "Images a disk with a hash on every block.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "volatility3",
+   "category": "Forensics",
+   "package": "volatility3",
+   "command": "vol",
+   "description": "Reads a memory dump and reconstructs what was running.",
+   "tier": 2,
+   "tier_basis": "Python: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "apktool",
+   "category": "Reversing",
+   "package": "apktool",
+   "command": "apktool",
+   "description": "Unpacks and repacks Android applications.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "gdb",
+   "category": "Reversing",
+   "package": "gdb",
+   "command": "gdb",
+   "description": "Steps through a binary, watches registers and memory.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "ghidra",
+   "category": "Reversing",
+   "package": "ghidra",
+   "command": "ghidra",
+   "description": "Disassembles and decompiles binaries. Free, and it rivals paid tools.",
+   "tier": 2,
+   "tier_basis": "Java: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "jadx",
+   "category": "Reversing",
+   "package": "jadx",
+   "command": "jadx",
+   "description": "Turns Android bytecode back into readable Java.",
+   "tier": 2,
+   "tier_basis": "Java: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "ltrace",
+   "category": "Reversing",
+   "package": "ltrace",
+   "command": "ltrace",
+   "description": "Shows library calls a program makes.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "objdump",
+   "category": "Reversing",
+   "package": "binutils",
+   "command": "objdump",
+   "description": "Disassembles and dumps sections of an ELF.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "radare2",
+   "category": "Reversing",
+   "package": "radare2",
+   "command": "r2",
+   "description": "Terminal binary analysis and patching.",
+   "tier": 1,
+   "tier_basis": "in Debian but not in trixie: rebuild for trixie"
+  },
+  {
+   "name": "readelf",
+   "category": "Reversing",
+   "package": "binutils",
+   "command": "readelf",
+   "description": "Reads ELF headers, sections and symbols.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "strace",
+   "category": "Reversing",
+   "package": "strace",
+   "command": "strace",
+   "description": "Shows every system call a program makes.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "strings",
+   "category": "Reversing",
+   "package": "binutils",
+   "command": "strings",
+   "description": "Prints the readable text inside a binary.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "age",
+   "category": "Protection",
+   "package": "age",
+   "command": "age",
+   "description": "Small modern file encryption, one key per file.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "cryptsetup",
+   "category": "Protection",
+   "package": "cryptsetup",
+   "command": "cryptsetup",
+   "description": "Creates and opens LUKS encrypted volumes.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "gpg",
+   "category": "Protection",
+   "package": "gnupg",
+   "command": "gpg",
+   "description": "Encrypts and signs files and mail.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "hashid",
+   "category": "Protection",
+   "package": "hashid",
+   "command": "hashid",
+   "description": "Tells you which algorithm produced a hash.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "openssl",
+   "category": "Protection",
+   "package": "openssl",
+   "command": "openssl",
+   "description": "Keys, certificates, hashes, ciphers. The base of it all.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "veracrypt",
+   "category": "Protection",
+   "package": "veracrypt",
+   "command": "veracrypt",
+   "description": "Encrypted containers with plausible deniability.",
+   "tier": 1,
+   "tier_basis": "C++, links system libraries: must be rebuilt for trixie"
+  },
+  {
+   "name": "hashcat",
+   "category": "Access",
+   "package": "hashcat",
+   "command": "hashcat",
+   "description": "GPU hash cracking. Fast, and it uses the graphics card.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "hydra",
+   "category": "Access",
+   "package": "hydra",
+   "command": "hydra",
+   "description": "Tries logins against services: ssh, ftp, http, and many more.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "john",
+   "category": "Access",
+   "package": "john",
+   "command": "john",
+   "description": "CPU hash cracking with automatic format detection.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "seclists",
+   "category": "Access",
+   "package": "seclists",
+   "command": "ls",
+   "description": "The wordlists every other tool expects. Installed at /usr/share/seclists.",
+   "tier": 2,
+   "tier_basis": "data only: repackage unchanged"
+  },
+  {
+   "name": "keepassxc",
+   "category": "Protection",
+   "package": "keepassxc",
+   "command": "keepassxc",
+   "description": "Local password database. No cloud, no account.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "mat2",
+   "category": "Protection",
+   "package": "mat2",
+   "command": "mat2",
+   "description": "Removes metadata from files before you send them.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "onionshare",
+   "category": "Protection",
+   "package": "onionshare",
+   "command": "onionshare",
+   "description": "Shares a file through a temporary onion address.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "tor",
+   "category": "Protection",
+   "package": "tor",
+   "command": "tor",
+   "description": "Routes traffic through the Tor network.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "torsocks",
+   "category": "Protection",
+   "package": "torsocks",
+   "command": "torsocks",
+   "description": "Runs any single command through Tor.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "cherrytree",
+   "category": "Report",
+   "package": "cherrytree",
+   "command": "cherrytree",
+   "description": "Notes in a tree, per engagement. Where the report starts.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "flameshot",
+   "category": "Report",
+   "package": "flameshot",
+   "command": "flameshot",
+   "description": "Screenshot and annotate, for findings that need a picture.",
+   "tier": 0,
+   "tier_basis": "Debian trixie already ships it (checked 16 Dec 2026)"
+  },
+  {
+   "name": "pipal",
+   "category": "Report",
+   "package": "pipal",
+   "command": "pipal",
+   "description": "Reads a password dump and reports the patterns.",
+   "tier": 2,
+   "tier_basis": "Ruby: arch-independent, repackage unchanged"
+  },
+  {
+   "name": "nikto",
+   "category": "Web",
+   "package": "nikto",
+   "command": "nikto",
+   "description": "Old but still the fastest check for known web server problems.",
+   "tier": 2,
+   "tier_basis": "Debian non-free: installable only after the non-free component is on",
+   "glyph": "web"
+  },
+  {
+   "name": "wafw00f",
+   "category": "Web",
+   "package": "wafw00f",
+   "command": "wafw00f",
+   "description": "Tells you which web application firewall is in front of a site.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "web"
+  },
+  {
+   "name": "sslscan",
+   "category": "Web",
+   "package": "sslscan",
+   "command": "sslscan",
+   "description": "Reads a TLS setup: protocols, ciphers, expired or weak certificates.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "web"
+  },
+  {
+   "name": "smbclient",
+   "category": "Network",
+   "package": "smbclient",
+   "command": "smbclient",
+   "description": "Talks to Windows shares from the terminal: list, read, upload.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "packets"
+  },
+  {
+   "name": "impacket",
+   "category": "Access",
+   "package": "python3-impacket",
+   "command": "impacket-smbserver",
+   "description": "Python toolkit for SMB, Kerberos and Windows protocols.",
+   "tier": 1,
+   "tier_basis": "Debian package (python3-impacket), install as-is",
+   "glyph": "hook"
+  },
+  {
+   "name": "arp-scan",
+   "category": "Network",
+   "package": "arp-scan",
+   "command": "arp-scan",
+   "description": "Lists every device answering on the local network.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "scan"
+  },
+  {
+   "name": "netdiscover",
+   "category": "Network",
+   "package": "netdiscover",
+   "command": "netdiscover",
+   "description": "Passive and active ARP discovery of hosts around you.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "scan"
+  },
+  {
+   "name": "macchanger",
+   "category": "Network",
+   "package": "macchanger",
+   "command": "macchanger",
+   "description": "Changes a network card's MAC address.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "packets"
+  },
+  {
+   "name": "hping3",
+   "category": "Network",
+   "package": "hping3",
+   "command": "hping3",
+   "description": "Builds custom TCP/IP packets by hand: probes, firewalking, timing.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "packets"
+  },
+  {
+   "name": "tcpflow",
+   "category": "Network",
+   "package": "tcpflow",
+   "command": "tcpflow",
+   "description": "Reassembles TCP sessions into files you can read.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "packets"
+  },
+  {
+   "name": "dcfldd",
+   "category": "Forensics",
+   "package": "dcfldd",
+   "command": "dcfldd",
+   "description": "Disk imaging with hashing and progress, the forensics dd.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "eye"
+  },
+  {
+   "name": "testdisk",
+   "category": "Forensics",
+   "package": "testdisk",
+   "command": "testdisk",
+   "description": "Recovers lost partitions and boot sectors.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "eye"
+  },
+  {
+   "name": "photorec",
+   "category": "Forensics",
+   "package": "testdisk",
+   "command": "photorec",
+   "description": "Carves photos and documents out of damaged media.",
+   "tier": 1,
+   "tier_basis": "Debian package (same package as testdisk)",
+   "glyph": "eye"
+  },
+  {
+   "name": "lynis",
+   "category": "Defence",
+   "package": "lynis",
+   "command": "lynis",
+   "description": "Audits a machine's hardening and prints what to fix.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "lock"
+  },
+  {
+   "name": "rkhunter",
+   "category": "Defence",
+   "package": "rkhunter",
+   "command": "rkhunter",
+   "description": "Looks for rootkits, hidden files and changed binaries.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "lock"
+  },
+  {
+   "name": "chkrootkit",
+   "category": "Defence",
+   "package": "chkrootkit",
+   "command": "chkrootkit",
+   "description": "Second opinion rootkit check, different signatures from rkhunter.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "lock"
+  },
+  {
+   "name": "clamav",
+   "category": "Defence",
+   "package": "clamav",
+   "command": "clamscan",
+   "description": "Open source antivirus: scans files and mail.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "lock"
+  },
+  {
+   "name": "aide",
+   "category": "Defence",
+   "package": "aide",
+   "command": "aide",
+   "description": "Takes a hash baseline of the filesystem and reports what changed.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "lock"
+  },
+  {
+   "name": "yara",
+   "category": "Defence",
+   "package": "yara",
+   "command": "yara",
+   "description": "Matches files against rules that describe malware families.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "eye"
+  },
+  {
+   "name": "pwntools",
+   "category": "Access",
+   "package": "python3-pwntools",
+   "command": "pwn",
+   "description": "Python framework for writing exploits and talking to processes.",
+   "tier": 1,
+   "tier_basis": "Debian package (python3-pwntools)",
+   "glyph": "key"
+  },
+  {
+   "name": "checksec",
+   "category": "Reversing",
+   "package": "checksec",
+   "command": "checksec",
+   "description": "Reports which binary protections are on: NX, PIE, canary, RELRO.",
+   "tier": 1,
+   "tier_basis": "Debian package, install as-is",
+   "glyph": "chip"
+  },
+  {
+   "name": "amap",
+   "category": "Recon",
+   "package": "amap",
+   "command": "amap",
+   "description": "Identifies services on non-standard ports by fingerprinting.",
+   "tier": 3,
+   "tier_basis": "NOT in Debian at all: no trixie package, upstream last release 2011. Would be a source build we maintain ourselves.",
+   "glyph": "radar"
+  }
+ ]
+}

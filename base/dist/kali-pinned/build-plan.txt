@@ -1,0 +1,5 @@
+base            kali (frozen to kali-last-snapshot)
+build variant   xfce
+tools           packages - Kali packages on the host, one repo only
+containers      for isolation and the lab, not as a tool source
+host repos      Kali only + our signed repo. No Debian, no Arch.

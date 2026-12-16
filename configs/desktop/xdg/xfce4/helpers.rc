@@ -1,0 +1,4 @@
+WebBrowser=firefox-esr
+MailReader=thunar
+TerminalEmulator=xfce4-terminal
+FileManager=thunar

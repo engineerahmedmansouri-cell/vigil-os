@@ -1,0 +1,692 @@
+{
+ "tools": {
+  "amass": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "dig": {
+   "project_url": null,
+   "invocation": "dig example.com MX +short",
+   "plain_ar": "يسأل سيرفرات الأسماء مباشرة ويعرض سجلات النطاق: البريد، الخوادم، التفويض.",
+   "invocation_source": "https://manpages.debian.org/trixie/bind9-dnsutils/dig.1.en.html",
+   "verified": true
+  },
+  "dnsrecon": {
+   "project_url": null,
+   "invocation": "dnsrecon -d example.com -t std",
+   "plain_ar": "يعدّد سجلات النطاق ويجرّب نقل المنطقة ويكشف أسماء داخلية.",
+   "invocation_source": "https://manpages.debian.org/trixie/dnsrecon/dnsrecon.1.en.html",
+   "verified": true
+  },
+  "recon-ng": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "sherlock": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "spiderfoot": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "subfinder": {
+   "project_url": null,
+   "invocation": "subfinder -d example.com -silent",
+   "plain_ar": "يجمع النطاقات الفرعية من مصادر عامة بسرعة، ويعطيك قائمة جاهزة للفحص.",
+   "invocation_source": "https://github.com/projectdiscovery/subfinder (README)",
+   "verified": true,
+   "gui": false
+  },
+  "theharvester": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "whois": {
+   "project_url": null,
+   "invocation": "whois example.com",
+   "plain_ar": "يقول لك مين سجّل النطاق ومتى ينتهي، وأي سيرفرات أسماء يخدمه.",
+   "invocation_source": "https://manpages.debian.org/trixie/whois/whois.1.en.html",
+   "verified": true
+  },
+  "burpsuite": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": "واجهة رسومية لاعتراض حركة الويب وفحصها.",
+   "invocation_source": null,
+   "verified": false,
+   "gui": true
+  },
+  "curl": {
+   "project_url": null,
+   "invocation": "curl -sS -I https://example.com",
+   "plain_ar": "يرسل أي طلب HTTP تكتبه ويطبع الرد — للفحص السريع أو لتحميل ملف.",
+   "invocation_source": "https://manpages.debian.org/trixie/curl/curl.1.en.html",
+   "verified": true
+  },
+  "feroxbuster": {
+   "project_url": null,
+   "invocation": "feroxbuster -u https://site.example -w wordlist.txt",
+   "plain_ar": "بحث تكراري عن مسارات مخفية: ينزل في المجلدات التي يجدها ويكمل وحده.",
+   "invocation_source": "https://github.com/epi052/feroxbuster (README)",
+   "verified": true,
+   "gui": false
+  },
+  "ffuf": {
+   "project_url": null,
+   "invocation": "ffuf -u https://site.example/FUZZ -w wordlist.txt",
+   "plain_ar": "مثل gobuster لكنه أسرع وأكثر مرونة: تضع FUZZ مكان الجزء المتغيّر ويجرّب كل كلمة.",
+   "invocation_source": "https://manpages.debian.org/trixie/ffuf/ffuf.1.en.html",
+   "verified": true
+  },
+  "gobuster": {
+   "project_url": null,
+   "invocation": "gobuster dir -u https://site.example -w /usr/share/seclists/Discovery/Web-Content/common.txt",
+   "plain_ar": "يبحث عن مسارات وأسماء مخفية على موقع بقائمة كلمات، وله وضع للبحث عن نطاقات فرعية.",
+   "invocation_source": "https://manpages.debian.org/trixie/gobuster/gobuster.1.en.html",
+   "verified": true
+  },
+  "nuclei": {
+   "project_url": null,
+   "invocation": "nuclei -target https://example.com",
+   "plain_ar": "يمرّر آلاف القوالب الجاهزة على هدف ويقول لك أي ثغرة معروفة موجودة فيه.",
+   "invocation_source": "https://github.com/projectdiscovery/nuclei (README)",
+   "verified": true,
+   "gui": false
+  },
+  "sqlmap": {
+   "project_url": null,
+   "invocation": "sqlmap -u 'https://site.example/item?id=1' --dbs",
+   "plain_ar": "يختبر مدخلات موقع لثغرة SQL injection، ولو وجدها يعرض قواعد البيانات.",
+   "invocation_source": "https://manpages.debian.org/trixie/sqlmap/sqlmap.1.en.html",
+   "verified": true
+  },
+  "whatweb": {
+   "project_url": null,
+   "invocation": "whatweb https://site.example",
+   "plain_ar": "يعرّف الموقع: نظام إدارة المحتوى، السيرفر، مكتبات الجافاسكربت، وإصداراتها.",
+   "invocation_source": "https://manpages.debian.org/trixie/whatweb/whatweb.1.en.html",
+   "verified": true
+  },
+  "wpscan": {
+   "project_url": null,
+   "invocation": "wpscan --url https://blog.example",
+   "plain_ar": "يفحص موقع ووردبريس: الإصدار، القوالب، الإضافات، والمستخدمون.",
+   "invocation_source": "https://github.com/wpscanteam/wpscan (README, Usage)",
+   "verified": true,
+   "gui": false
+  },
+  "zaproxy": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": "واجهة رسومية لاعتراض حركة الويب وفحصها آليًا.",
+   "invocation_source": null,
+   "verified": false,
+   "gui": true
+  },
+  "bettercap": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "ettercap": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "masscan": {
+   "project_url": null,
+   "invocation": "sudo masscan -p80,443 192.168.1.0/24 --rate 1000",
+   "plain_ar": "يمسح نطاقًا كبيرًا من العناوين بسرعة عالية ويكشف المنافذ المفتوحة، أسرع بكثير من nmap على النطاقات الواسعة.",
+   "invocation_source": "https://manpages.debian.org/trixie/masscan/masscan.8.en.html",
+   "verified": true
+  },
+  "nc": {
+   "project_url": null,
+   "invocation": "nc -lvnp 4444",
+   "plain_ar": "يفتح منفذًا وينتظر اتصالًا، أو يوصل مدخلاتك بمنفذ على جهاز آخر — أبسط أداة شبكة يدوية.",
+   "invocation_source": "https://manpages.debian.org/trixie/netcat-openbsd/nc.1.en.html",
+   "verified": true
+  },
+  "netexec": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "nmap": {
+   "project_url": null,
+   "invocation": "nmap -sV -p- 192.168.1.10",
+   "plain_ar": "يفحص جهازًا أو شبكة ويعرض المنافذ المفتوحة والخدمات التي تعمل عليها.",
+   "invocation_source": "https://manpages.debian.org/trixie/nmap/nmap.1.en.html",
+   "verified": true
+  },
+  "responder": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "socat": {
+   "project_url": null,
+   "invocation": "socat TCP-LISTEN:8080,fork TCP:127.0.0.1:80",
+   "plain_ar": "يوصّل بين طرفين: منفذ بمنفذ، أو ملف بمنفذ، أو جهاز بسوكيت — بلا كود.",
+   "invocation_source": "https://manpages.debian.org/trixie/socat/socat.1.en.html",
+   "verified": true
+  },
+  "ssh": {
+   "project_url": null,
+   "invocation": "ssh -p 22 user@192.168.1.10",
+   "plain_ar": "يدخل على جهاز بعيد بأمان، ويستطيع تمرير منفذ محلي إلى الجهاز البعيد بـ -L.",
+   "invocation_source": "https://manpages.debian.org/trixie/openssh-client/ssh.1.en.html",
+   "verified": true
+  },
+  "tcpdump": {
+   "project_url": null,
+   "invocation": "sudo tcpdump -i eth0 -nn port 443",
+   "plain_ar": "يسجّل الحزم المارّة على كرت الشبكة ويعرضها، أو يحفظها في ملف لتحليلها بعدين.",
+   "invocation_source": "https://manpages.debian.org/trixie/tcpdump/tcpdump.8.en.html",
+   "verified": true
+  },
+  "wireshark": {
+   "project_url": null,
+   "invocation": "tshark -i eth0 -f 'tcp port 443'",
+   "plain_ar": "الواجهة الرسومية wireshark لتحليل الحزم، ومعها tshark في الطرفية لنفس التحليل بلا واجهة.",
+   "invocation_source": "https://manpages.debian.org/trixie/tshark/tshark.1.en.html",
+   "verified": true
+  },
+  "aircrack-ng": {
+   "project_url": null,
+   "invocation": "aircrack-ng -w wordlist.txt capture.cap",
+   "plain_ar": "يستخرج مفتاح شبكة Wi-Fi من ملف التقاط بعد أن يكون التقاط المصافحة قد تم.",
+   "invocation_source": "https://manpages.debian.org/trixie/aircrack-ng/aircrack-ng.1.en.html",
+   "verified": true
+  },
+  "hcxdumptool": {
+   "project_url": null,
+   "invocation": "sudo hcxdumptool -i wlan0 -o capture.pcapng",
+   "plain_ar": "يلتقط مصافحة WPA3/PMKID من الشبكات حولك ليجرّب كسرها لاحقًا.",
+   "invocation_source": "https://manpages.debian.org/trixie/hcxdumptool/hcxdumptool.1.en.html",
+   "verified": true
+  },
+  "kismet": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "wifite": {
+   "project_url": null,
+   "invocation": "sudo wifite",
+   "plain_ar": "يغلّف أدوات الواي فاي: يعرض الشبكات، تختار واحدة، ويعمل الباقي عليه.",
+   "invocation_source": "https://manpages.debian.org/trixie/wifite/wifite.1.en.html",
+   "verified": true
+  },
+  "beef-xss": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": "واجهة ويب للتحكم في متصفحات موقوعة.",
+   "invocation_source": null,
+   "verified": false,
+   "gui": true
+  },
+  "exploitdb": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "metasploit-framework": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "msfvenom": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "autopsy": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": "واجهة رسومية لتحليل صور الأقراص: الجدول الزمني والملفات المحذوفة.",
+   "invocation_source": null,
+   "verified": false,
+   "gui": true
+  },
+  "binwalk": {
+   "project_url": null,
+   "invocation": "binwalk -e firmware.bin",
+   "plain_ar": "يبحث داخل ملف ثنائي عن ملفات مخبّأة بداخله ويستخرجها.",
+   "invocation_source": "https://manpages.debian.org/trixie/binwalk/binwalk.1.en.html",
+   "verified": true
+  },
+  "bulk-extractor": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "exiftool": {
+   "project_url": null,
+   "invocation": "exiftool photo.jpg",
+   "plain_ar": "يقرأ كل بيانات الصورة الوصفية: مكان التصوير، الكاميرا، التاريخ — ويستطيع مسحها.",
+   "invocation_source": "https://manpages.debian.org/trixie/libimage-exiftool-perl/exiftool.1.en.html",
+   "verified": true
+  },
+  "fls": {
+   "project_url": null,
+   "invocation": "fls -r -p image.dd",
+   "plain_ar": "يسرد الملفات — بما فيها المحذوفة — داخل صورة قرص، بالمسار الكامل.",
+   "invocation_source": "https://manpages.debian.org/trixie/sleuthkit/fls.1.en.html",
+   "verified": true
+  },
+  "foremost": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "guymager": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": "واجهة رسومية لأخذ صورة من قرص مع بصمة لكل كتلة.",
+   "invocation_source": null,
+   "verified": false,
+   "gui": true
+  },
+  "volatility3": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "apktool": {
+   "project_url": null,
+   "invocation": "apktool d app.apk -o out/",
+   "plain_ar": "يفكّ حزمة أندرويد إلى ملفاتها وموارده، ويركّبها من جديد بعد التعديل.",
+   "invocation_source": "https://manpages.debian.org/trixie/apktool/apktool.1.en.html",
+   "verified": true
+  },
+  "gdb": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "ghidra": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": "واجهة رسومية لفكّ وتفكيك الملفات التنفيذية.",
+   "invocation_source": null,
+   "verified": false,
+   "gui": true
+  },
+  "jadx": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "ltrace": {
+   "project_url": null,
+   "invocation": "ltrace -e malloc+free ./program",
+   "plain_ar": "يعرض نداءات المكتبات التي يعملها البرنامج، مفيد لمعرفة ما يستدعيه من مكتبات خارجية.",
+   "invocation_source": "https://manpages.debian.org/trixie/ltrace/ltrace.1.en.html",
+   "verified": true
+  },
+  "objdump": {
+   "project_url": null,
+   "invocation": "objdump -d ./binary | less",
+   "plain_ar": "يفكك الملف التنفيذي إلى تعليمات لغة الآلة، ويطبع الأقسام والرموز.",
+   "invocation_source": "https://manpages.debian.org/trixie/binutils-common/objdump.1.en.html",
+   "verified": true,
+   "gui": false
+  },
+  "radare2": {
+   "project_url": null,
+   "invocation": "r2 -A ./binary",
+   "plain_ar": "يفكك الملف التنفيذي ويسمح بالتجول فيه وتعديله، بواجهة أوامر.",
+   "invocation_source": "https://manpages.debian.org/trixie/radare2/radare2.1.en.html",
+   "verified": true
+  },
+  "readelf": {
+   "project_url": null,
+   "invocation": "readelf -h ./binary",
+   "plain_ar": "يقرأ رأس ملف ELF وأقسامه ورموزه، ويقول لك نوع الملف وكيف بُني.",
+   "invocation_source": "https://manpages.debian.org/trixie/binutils-common/readelf.1.en.html",
+   "verified": true,
+   "gui": false
+  },
+  "strace": {
+   "project_url": null,
+   "invocation": "strace -f -e trace=network ./program",
+   "plain_ar": "يعرض كل نداء نظام يعمله البرنامج، فترى بأي ملف أو شبكة يتكلم.",
+   "invocation_source": "https://manpages.debian.org/trixie/strace/strace.1.en.html",
+   "verified": true
+  },
+  "strings": {
+   "project_url": null,
+   "invocation": "strings -n 8 ./binary | less",
+   "plain_ar": "يطبع النصوص المقروءة داخل أي ملف ثنائي: رسائل، مسارات، مفاتيح مدسوسة.",
+   "invocation_source": "https://manpages.debian.org/trixie/binutils-common/strings.1.en.html",
+   "verified": true,
+   "gui": false
+  },
+  "age": {
+   "project_url": null,
+   "invocation": "age -r <public-key> -o secret.age secret.txt",
+   "plain_ar": "تشفير ملف بمفتاح عام: من يملك المفتاح الخاص فقط يفتحه، وبلا إعداد معقّد.",
+   "invocation_source": "https://manpages.debian.org/trixie/age/age.1.en.html",
+   "verified": true
+  },
+  "cryptsetup": {
+   "project_url": null,
+   "invocation": "sudo cryptsetup luksFormat /dev/sdb1",
+   "plain_ar": "ينشئ ويفتح ويغلق أقراصًا مشفّرة بـ LUKS.",
+   "invocation_source": "https://manpages.debian.org/trixie/cryptsetup-bin/cryptsetup.8.en.html",
+   "verified": true
+  },
+  "gpg": {
+   "project_url": null,
+   "invocation": "gpg --encrypt --recipient user@example.com file.txt",
+   "plain_ar": "يوقّع ويشفّر الملفات والبريد بمفاتيح OpenPGP.",
+   "invocation_source": "https://manpages.debian.org/trixie/gpg/gpg.1.en.html",
+   "verified": true
+  },
+  "hashid": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "openssl": {
+   "project_url": null,
+   "invocation": "openssl s_client -connect example.com:443",
+   "plain_ar": "يفتح اتصال TLS ويطبع الشهادة وتفاصيل التشفير، ويُستخدم أيضًا للتوقيع والتشفير.",
+   "invocation_source": "https://manpages.debian.org/trixie/openssl/openssl.1ssl.en.html",
+   "verified": true
+  },
+  "veracrypt": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": "واجهة رسومية لحاويات مشفّرة.",
+   "invocation_source": null,
+   "verified": false,
+   "gui": true
+  },
+  "hashcat": {
+   "project_url": null,
+   "invocation": "hashcat -m 0 -a 0 hashes.txt wordlist.txt",
+   "plain_ar": "يكسر الهاشات بكرت الشاشة، ويدعم عشرات الخوارزميات (رقم -m يحددها).",
+   "invocation_source": "https://manpages.debian.org/trixie/hashcat/hashcat.1.en.html",
+   "verified": true
+  },
+  "hydra": {
+   "project_url": null,
+   "invocation": "hydra -l admin -P pass.txt ssh://192.168.1.10",
+   "plain_ar": "يجرّب قائمة كلمات مرور على خدمة دخول (ssh أو ftp أو صفحة ويب) ويقول لك أي واحدة نجحت.",
+   "invocation_source": "https://manpages.debian.org/trixie/hydra/hydra.1.en.html",
+   "verified": true
+  },
+  "john": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "seclists": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "keepassxc": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": "واجهة رسومية لخزنة كلمات مرور محلية.",
+   "invocation_source": null,
+   "verified": false,
+   "gui": true
+  },
+  "mat2": {
+   "project_url": null,
+   "invocation": "mat2 --inplace report.pdf",
+   "plain_ar": "يمسح البيانات الوصفية من ملف قبل أن ترسله: من كتبه، وبأي برنامج، ومتى.",
+   "invocation_source": "https://manpages.debian.org/trixie/mat2/mat2.1.en.html",
+   "verified": true
+  },
+  "onionshare": {
+   "project_url": null,
+   "invocation": "onionshare file.pdf",
+   "plain_ar": "ينشر ملفًا على عنوان .onion مؤقت، ويُغلق العنوان بمجرد انتهاء المشاركة.",
+   "invocation_source": "https://manpages.debian.org/trixie/onionshare/onionshare.1.en.html",
+   "verified": true
+  },
+  "tor": {
+   "project_url": null,
+   "invocation": "sudo systemctl start tor",
+   "plain_ar": "يشغّل شبكة Tor على الجهاز، فتمرّ حركة التطبيقات عبرها عند ضبطها على socks5.",
+   "invocation_source": "https://manpages.debian.org/trixie/tor/tor.1.en.html",
+   "verified": true
+  },
+  "torsocks": {
+   "project_url": null,
+   "invocation": "torsocks curl https://check.torproject.org",
+   "plain_ar": "يشغّل أمرًا واحدًا عبر شبكة Tor بدل توجيه الجهاز كله.",
+   "invocation_source": "https://manpages.debian.org/trixie/torsocks/torsocks.1.en.html",
+   "verified": true
+  },
+  "cherrytree": {
+   "project_url": null,
+   "invocation": "cherrytree notes.ctb",
+   "plain_ar": "دفتر ملاحظات شجري لكل مهمة، ومنه يبدأ التقرير النهائي.",
+   "invocation_source": "https://manpages.debian.org/trixie/cherrytree/cherrytree.1.en.html",
+   "verified": true
+  },
+  "flameshot": {
+   "project_url": null,
+   "invocation": "flameshot gui",
+   "plain_ar": "يأخذ لقطة شاشة ويعلّق عليها بأسهم ونص قبل الحفظ — للأدلة في التقرير.",
+   "invocation_source": "https://manpages.debian.org/trixie/flameshot/flameshot.1.en.html",
+   "verified": true
+  },
+  "pipal": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "nikto": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "wafw00f": {
+   "project_url": null,
+   "invocation": "wafw00f https://example.org",
+   "plain_ar": "يقول لك أي جدار حماية تطبيقات (WAF) يقف أمام الموقع، أو أنه لا يوجد.",
+   "invocation_source": "https://github.com/EnableSecurity/wafw00f (README, usage)",
+   "verified": true,
+   "gui": false
+  },
+  "sslscan": {
+   "project_url": null,
+   "invocation": "sslscan example.com:443",
+   "plain_ar": "يقرأ إعداد TLS للسيرفر: البروتوكولات والشفرات والشهادة، ويعلّم الضعيف منها.",
+   "invocation_source": "https://manpages.debian.org/trixie/sslscan/sslscan.1.en.html",
+   "verified": true
+  },
+  "smbclient": {
+   "project_url": null,
+   "invocation": "smbclient -L //192.168.1.10 -N",
+   "plain_ar": "يتكلم مع مشاركات ويندوز: يسردها، ينزل منها، ويرفع إليها.",
+   "invocation_source": "https://manpages.debian.org/trixie/smbclient/smbclient.1.en.html",
+   "verified": true
+  },
+  "impacket": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "arp-scan": {
+   "project_url": null,
+   "invocation": "sudo arp-scan --localnet",
+   "plain_ar": "يسأل كل عنوان في الشبكة المحلية ويسرد الأجهزة التي ردّت مع عناوين MAC.",
+   "invocation_source": "https://manpages.debian.org/trixie/arp-scan/arp-scan.1.en.html",
+   "verified": true
+  },
+  "netdiscover": {
+   "project_url": null,
+   "invocation": "sudo netdiscover -r 192.168.1.0/24",
+   "plain_ar": "يكتشف الأجهزة في الشبكة المحلية بـ ARP، نشطًا أو سلبيًا بلا إزعاج.",
+   "invocation_source": "https://manpages.debian.org/trixie/netdiscover/netdiscover.8.en.html",
+   "verified": true
+  },
+  "macchanger": {
+   "project_url": null,
+   "invocation": "sudo macchanger -r wlan0",
+   "plain_ar": "يغيّر عنوان MAC لكرت الشبكة إلى عنوان عشوائي، أو يعيد الأصلي بـ -p.",
+   "invocation_source": "https://manpages.debian.org/trixie/macchanger/macchanger.1.en.html",
+   "verified": true
+  },
+  "hping3": {
+   "project_url": null,
+   "invocation": "sudo hping3 -S -p 80 192.168.1.10",
+   "plain_ar": "يبني حزم TCP/IP بيدك: تتحكم في الأعلام والمنافذ والحجم، للفحص أو لاختبار جدار ناري.",
+   "invocation_source": "https://manpages.debian.org/trixie/hping3/hping3.8.en.html",
+   "verified": true
+  },
+  "tcpflow": {
+   "project_url": null,
+   "invocation": "sudo tcpflow -i eth0 -c",
+   "plain_ar": "يعيد تركيب جلسات TCP ويحفظ كل اتجاه في ملف، فتقرأ المحادثة كاملة لا حزمًا متفرقة.",
+   "invocation_source": "https://manpages.debian.org/trixie/tcpflow/tcpflow.1.en.html",
+   "verified": true
+  },
+  "dcfldd": {
+   "project_url": null,
+   "invocation": "sudo dcfldd if=/dev/sdb of=disk.img hash=sha256 hashlog=disk.sha256",
+   "plain_ar": "نسخة من القرص مع بصمة SHA-256 تُحفظ معها، فتُثبت أن النسخة لم تتغيّر.",
+   "invocation_source": "https://manpages.debian.org/trixie/dcfldd/dcfldd.1.en.html",
+   "verified": true
+  },
+  "testdisk": {
+   "project_url": null,
+   "invocation": "sudo testdisk /dev/sdb",
+   "plain_ar": "يستعيد الأقسام المفقودة وجداول التقسيم التالفة، وله واجهة نصية تمشي معك خطوة بخطوة.",
+   "invocation_source": "https://manpages.debian.org/trixie/testdisk/testdisk.8.en.html",
+   "verified": true
+  },
+  "photorec": {
+   "project_url": null,
+   "invocation": "sudo photorec /dev/sdb",
+   "plain_ar": "ينتشل الصور والمستندات من وسائط تالفة أو منسّقة، بغض النظر عن نظام الملفات.",
+   "invocation_source": "https://manpages.debian.org/trixie/testdisk/photorec.8.en.html",
+   "verified": true
+  },
+  "lynis": {
+   "project_url": null,
+   "invocation": "sudo lynis audit system",
+   "plain_ar": "يفحص تحصين الجهاز ويطبع قائمة بما يحتاج إصلاحًا مع درجة.",
+   "invocation_source": "https://manpages.debian.org/trixie/lynis/lynis.8.en.html",
+   "verified": true
+  },
+  "rkhunter": {
+   "project_url": null,
+   "invocation": "sudo rkhunter --check --skip-keypress",
+   "plain_ar": "يبحث عن جذور خفية (rootkits) وملفات مخفية وتغييرات في ملفات النظام.",
+   "invocation_source": "https://manpages.debian.org/trixie/rkhunter/rkhunter.8.en.html",
+   "verified": true
+  },
+  "chkrootkit": {
+   "project_url": null,
+   "invocation": "sudo chkrootkit",
+   "plain_ar": "رأي ثانٍ في كشف الـ rootkits بتوقيعات مختلفة عن rkhunter.",
+   "invocation_source": "https://manpages.debian.org/trixie/chkrootkit/chkrootkit.8.en.html",
+   "verified": true
+  },
+  "clamav": {
+   "project_url": null,
+   "invocation": "clamscan -r --bell -i /home/user/Downloads",
+   "plain_ar": "يفحص ملفات أو مجلدات بحثًا عن فيروسات معروفة، ويعرض المصاب فقط بـ -i.",
+   "invocation_source": "https://manpages.debian.org/trixie/clamav/clamscan.1.en.html",
+   "verified": true
+  },
+  "aide": {
+   "project_url": null,
+   "invocation": "sudo aide --init && sudo mv /var/lib/aide/aide.db.new /var/lib/aide/aide.db",
+   "plain_ar": "يأخذ بصمات لكل ملف في النظام، وبعدها يخبرك بالضبط ما تغيّر.",
+   "invocation_source": "https://manpages.debian.org/trixie/aide/aide.1.en.html",
+   "verified": true
+  },
+  "yara": {
+   "project_url": null,
+   "invocation": "yara rules.yar suspicious_file",
+   "plain_ar": "يطابق ملفًا أو مجلدًا على قواعد تكتبها لوصف عائلة برمجية خبيثة.",
+   "invocation_source": "https://manpages.debian.org/trixie/yara/yara.1.en.html",
+   "verified": true
+  },
+  "pwntools": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  },
+  "checksec": {
+   "project_url": null,
+   "invocation": "checksec --file=./binary",
+   "plain_ar": "يقول لك أي حمايات مفعّلة في الملف التنفيذي: NX، PIE، canary، RELRO.",
+   "invocation_source": "https://manpages.debian.org/trixie/checksec/checksec.1.en.html",
+   "verified": true
+  },
+  "amap": {
+   "project_url": null,
+   "invocation": null,
+   "plain_ar": null,
+   "invocation_source": null,
+   "verified": false
+  }
+ }
+}

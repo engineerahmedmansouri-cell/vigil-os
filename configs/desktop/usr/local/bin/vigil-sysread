@@ -1,0 +1,15 @@
+#!/bin/sh
+# Print CPU and memory use for the panel. Two samples 400ms apart for CPU.
+read -r _ u1 n1 s1 i1 w1 irq1 sirq1 st1 _ < /proc/stat
+t1=$((u1+n1+s1+i1+w1+irq1+sirq1+st1)); idle1=$((i1+w1))
+sleep 0.4
+read -r _ u2 n2 s2 i2 w2 irq2 sirq2 st2 _ < /proc/stat
+t2=$((u2+n2+s2+i2+w2+irq2+sirq2+st2)); idle2=$((i2+w2))
+dt=$((t2-t1)); di=$((idle2-idle1))
+[ "$dt" -gt 0 ] || dt=1
+cpu=$(( (100 * (dt - di)) / dt ))
+mt=$(awk '/^MemTotal:/{print $2}' /proc/meminfo)
+ma=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+mem=0
+[ "${mt:-0}" -gt 0 ] && mem=$(( (100 * (mt - ma)) / mt ))
+printf 'CPU %d%%  MEM %d%%\n' "$cpu" "$mem"

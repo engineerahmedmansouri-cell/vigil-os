@@ -1,0 +1,192 @@
+#!/usr/bin/env bash
+#
+# VIGIL OS — build the bootable ISO.
+#
+# This script has never been run to completion, because the machine it was
+# written on has no root, no live-build and no network. It is written for a
+# Debian machine that has all three, and it refuses to start anywhere else
+# rather than half-building something.
+#
+#   sudo ./build/iso/build-iso.sh
+#
+# What it produces: images/vigil-os-<version>-amd64.hybrid.iso
+#
+# Base: Debian trixie (13), per docs/BASE.md. No Kali, Parrot or Arch
+# repository is added at any point.
+#
+set -euo pipefail
+
+VERSION="${VIGIL_VERSION:-0.1.0}"
+SUITE="${VIGIL_SUITE:-trixie}"
+ARCH="${VIGIL_ARCH:-amd64}"
+NAME="vigil-os"
+WORKDIR="${VIGIL_WORKDIR:-$PWD/build/iso/work}"
+IMAGES="$PWD/build/iso/images"
+REPO="$PWD/build/out/repo"          # our signed apt repository
+KEYRING="$REPO/vigil-archive-keyring.gpg"
+DEBS=("$REPO"/pool/main/v/*.deb)
+
+say()  { printf '\033[38;5;208m==>\033[0m %s\n' "$*"; }
+die()  { printf '\033[38;5;196mSTOP:\033[0m %s\n' "$*" >&2; exit 1; }
+
+# ---------------------------------------------------------------- preflight
+say "preflight"
+
+[ "$(id -u)" -eq 0 ] || die "must run as root: the image build needs debootstrap and loop mounts"
+
+for cmd in lb debootstrap mksquashfs xorriso; do
+    command -v "$cmd" >/dev/null 2>&1 || die "missing $cmd — install live-build, debootstrap, squashfs-tools, xorriso"
+done
+
+[ -d "$REPO/dists/stable" ] || die "no repository at $REPO — run build/build-packages.sh and build/sign-repo.sh first"
+[ -f "$KEYRING" ]           || die "no public keyring at $KEYRING"
+[ "${#DEBS[@]}" -gt 0 ]     || die "no packages in $REPO/pool/main/v"
+
+# our repository must verify before it goes into an image
+say "verifying our repository signature"
+if command -v gpgv >/dev/null 2>&1; then
+    gpgv --keyring "$KEYRING" "$REPO/dists/stable/InRelease" \
+        || die "our own InRelease does not verify — refusing to build an image on an unverified repository"
+else
+    die "gpgv is missing; refusing to build without verifying the repository"
+fi
+
+# network, and the base we claim to use
+say "checking the Debian archive for $SUITE"
+command -v curl >/dev/null 2>&1 || die "curl is missing"
+curl -fsS --max-time 20 "http://deb.debian.org/debian/dists/$SUITE/Release" -o /tmp/vigil-$$-release \
+    || die "cannot reach deb.debian.org for $SUITE — no image can be built without it"
+grep -qi "^Codename: $SUITE" /tmp/vigil-$$-release \
+    || die "deb.debian.org does not report $SUITE as its codename"
+rm -f /tmp/vigil-$$-release
+
+# disk
+FREE_GB=$(df -BG --output=avail "$PWD" | tail -1 | tr -dc '0-9')
+[ "${FREE_GB:-0}" -ge 20 ] || die "need at least 20 GB free, found ${FREE_GB:-0} GB"
+
+say "preflight passed"
+
+# ---------------------------------------------------------------- configure
+say "configuring live-build for $NAME $VERSION ($SUITE/$ARCH)"
+mkdir -p "$WORKDIR" "$IMAGES"
+cd "$WORKDIR"
+
+lb config \
+    --mode debian \
+    --distribution "$SUITE" \
+    --architectures "$ARCH" \
+    --archive-areas "main contrib non-free-firmware" \
+    --debian-installer live \
+    --bootappend-live "boot=live components quiet splash" \
+    --bootappend-live-failsafe "boot=live components memtest noapic noapm nodma nomce nolapic nomodeset nosmp nosplash vga=normal" \
+    --iso-application "VIGIL OS" \
+    --iso-publisher "Anonymous VIGIL — https://vigil-os.local" \
+    --iso-volume "VIGIL_OS_${VERSION}" \
+    --linux-flavours "amd64" \
+    --apt-recommends false \
+    --checksums sha256 \
+    --image-name "$NAME-$VERSION-$ARCH"
+
+# ---------------------------------------------------------------- overlay
+say "overlaying VIGIL into the image"
+
+INCLUDES="config/includes.chroot"
+mkdir -p "$INCLUDES/opt/vigil" \
+         "$INCLUDES/etc/apt/keyrings" \
+         "$INCLUDES/etc/apt/sources.list.d" \
+         "config/hooks/live"
+
+# our packages and the public key
+cp "${DEBS[@]}" "$INCLUDES/opt/vigil/"
+cp -r configs/desktop "$INCLUDES/opt/vigil/desktop"
+cp "$KEYRING"   "$INCLUDES/etc/apt/keyrings/vigil-archive.gpg"
+
+# base sources: Debian only, per docs/BASE.md — nothing else is added here
+cat > "$INCLUDES/etc/apt/sources.list" <<EOF
+deb http://deb.debian.org/debian $SUITE main contrib non-free-firmware
+deb http://deb.debian.org/debian $SUITE-updates main contrib non-free-firmware
+deb http://security.debian.org/debian-security $SUITE-security main contrib non-free-firmware
+EOF
+
+# our own repository, signed-by the keyring we just installed
+cat > "$INCLUDES/etc/apt/sources.list.d/vigil.list" <<EOF
+deb [signed-by=/etc/apt/keyrings/vigil-archive.gpg] https://repo.vigil-os.local/ stable main
+EOF
+
+# pin: our packages never outrank Debian's (docs/BASE.md §3)
+mkdir -p "$INCLUDES/etc/apt/preferences.d"
+cat > "$INCLUDES/etc/apt/preferences.d/vigil" <<'EOF'
+Package: *
+Pin: origin repo.vigil-os.local
+Pin-Priority: 500
+EOF
+
+# the hook that installs VIGIL inside the chroot
+cat > config/hooks/live/0100-vigil.hook.chroot <<'HOOK'
+#!/bin/sh
+set -e
+# No step here is allowed to fail silently. A step that fails is recorded and
+# printed at the end, and the image is still produced so the failure can be read.
+FAILED=""
+run() {
+  if ! "$@"; then
+    FAILED="$FAILED  - $*\n"
+  fi
+}
+echo "VIGIL: installing first-party packages"
+run dpkg -i /opt/vigil/vigil-*.deb
+apt-get -f install -y
+# the panel needs a session to draw in; the launcher needs a terminal
+run apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 xfce4-terminal
+# desktop defaults (configs/desktop): theme, panel readout, update review
+run apt-get install -y --no-install-recommends greybird-gtk-theme xfce4-systemload-plugin \
+    lm-sensors xfce4-sensors-plugin apt-listchanges apt-listbugs
+# ship the desktop defaults into /etc/xdg so a new user session picks them up
+mkdir -p /etc/xdg/xfce4/xfconf/xfce-perchannel-xml /usr/share/backgrounds/vigil
+cp /opt/vigil/desktop/xdg/xfce4/xfconf/xfce-perchannel-xml/*.xml /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/
+cp /opt/vigil/desktop/usr/share/backgrounds/vigil/*.png /usr/share/backgrounds/vigil/
+mkdir -p /usr/share/themes
+cp -r /opt/vigil/desktop/usr/share/themes/Vigil /usr/share/themes/
+# the dark GTK theme is what removes the light frame; without it GTK falls back to light Adwaita
+cp -r /opt/vigil/desktop/usr/share/themes/Vigil-Dark /usr/share/themes/
+# first-run chooser: asks once, then the done marker keeps it quiet
+mkdir -p /etc/xdg/autostart
+cp /opt/vigil/desktop/etc/xdg/autostart/vigil-firstrun.desktop /etc/xdg/autostart/
+# dock entries and the five dock icons the panel config points at
+mkdir -p /usr/share/vigil
+cp -r /opt/vigil/desktop/usr/share/vigil/dock /usr/share/vigil/dock
+cp -r /opt/vigil/desktop/usr/share/vigil/brand/dock /usr/share/vigil/brand/dock
+mkdir -p /etc/apt/apt.conf.d
+cp /opt/vigil/desktop/etc/apt/apt.conf.d/51vigil-review.conf /etc/apt/apt.conf.d/
+# default browser + its policies (Firefox from Debian: updates with the system)
+mkdir -p /etc/firefox-esr
+cp /opt/vigil/desktop/etc/firefox-esr/policies.json /etc/firefox-esr/policies.json
+if [ -f /opt/vigil/desktop/xdg/xfce4/helpers.rc ]; then
+  cp /opt/vigil/desktop/xdg/xfce4/helpers.rc /etc/xdg/xfce4/helpers.rc
+else
+  echo "VIGIL: helpers.rc is not in the kit, so the browser default is left to Debian"
+fi
+cp /opt/vigil/desktop/xdg/mimeapps.list /etc/xdg/mimeapps.list
+# the desktop entry ships in the vigil-panel package; nothing to add here
+if [ -n "$FAILED" ]; then
+  echo "VIGIL: THESE STEPS FAILED WHILE BUILDING THIS IMAGE:"
+  printf "%b" "$FAILED"
+  echo "VIGIL: the image was still produced. Read the list above before shipping it."
+else
+  echo "VIGIL: every install step succeeded"
+fi
+echo "VIGIL: done"
+HOOK
+chmod +x config/hooks/live/0100-vigil.hook.chroot
+
+# ---------------------------------------------------------------- build
+say "building (this takes 20–60 minutes and downloads several hundred packages)"
+lb build 2>&1 | tee build.log
+
+ISO=$(find "$WORKDIR" -maxdepth 1 -name '*.iso' -printf '%f\n' | head -1)
+[ -n "${ISO:-}" ] || die "lb build finished but produced no ISO — read build.log"
+
+mkdir -p "$IMAGES"
+mv "$WORKDIR/$ISO" "$IMAGES/"
+say "image: $IMAGES/$ISO"
+say "now run: sudo ./build/iso/verify-iso.sh $IMAGES/$ISO"

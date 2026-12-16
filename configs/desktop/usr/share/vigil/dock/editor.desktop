@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Editor
+Exec=org.xfce.mousepad
+Icon=/usr/share/vigil/brand/dock/editor.png
+Terminal=false
+StartupNotify=true

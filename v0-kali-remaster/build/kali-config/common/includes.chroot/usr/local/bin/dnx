@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+## dnx — the one command that shows the state of the system
+## usage: dnx [status|tor on|tor off|wipe|help]
+
+set -u
+C_A="\033[38;5;208m"; C_D="\033[90m"; C_G="\033[32m"; C_R="\033[31m"; C_0="\033[0m"
+
+status() {
+  printf "%sDARK NEXUS OS%s %s1.0 blackout%s\n\n" "$C_A" "$C_0" "$C_D" "$C_0"
+  printf "  %-14s %s\n" "kernel"   "$(uname -r)"
+  printf "  %-14s %s\n" "desktop"  "${XDG_CURRENT_DESKTOP:-xfce}"
+  printf "  %-14s %s\n" "user"     "$(id -un)"
+
+  if systemctl is-active --quiet tor 2>/dev/null || pgrep -x tor >/dev/null 2>&1; then
+    printf "  %-14s %sactive%s\n" "tor" "$C_G" "$C_0"
+  else
+    printf "  %-14s %soff%s\n" "tor" "$C_D" "$C_0"
+  fi
+
+  if command -v nft >/dev/null 2>&1; then
+    rules=$(nft list ruleset 2>/dev/null | wc -l)
+    printf "  %-14s %s rules loaded\n" "firewall" "$rules"
+  fi
+
+  mac=$(cat /sys/class/net/$(ip route show default 2>/dev/null | awk '{print $5; exit}')/address 2>/dev/null)
+  printf "  %-14s %s\n" "mac" "${mac:-unknown}"
+
+  if command -v lsblk >/dev/null 2>&1 && lsblk -o TYPE | grep -q crypt; then
+    printf "  %-14s %sLUKS on%s\n" "disk" "$C_G" "$C_0"
+  fi
+  echo
+  printf "%s  tools installed:%s %s\n" "$C_D" "$C_0" "$(ls /usr/share/kali-menu/descriptions 2>/dev/null | wc -l)"
+}
+
+tor_on()  { sudo systemctl start tor 2>/dev/null || sudo service tor start; echo "tor up — traffic through 127.0.0.1:9050"; }
+tor_off() { sudo systemctl stop tor 2>/dev/null || sudo service tor stop; echo "tor down — back on the normal route"; }
+
+wipe() {
+  echo "This wipes RAM (tmpfs) and reboots. Unsaved work is lost."
+  read -r -p "Type WIPE to continue: " a
+  [ "$a" = "WIPE" ] || { echo "cancelled"; exit 1; }
+  sudo swapoff -a 2>/dev/null; sudo systemctl reboot -f
+}
+
+case "${1:-status}" in
+  status) status ;;
+  tor)    [ "${2:-}" = "off" ] && tor_off || tor_on ;;
+  wipe)   wipe ;;
+  update) sudo apt update && sudo apt full-upgrade -y ;;
+  help|*) sed -n '2,4p' "$0" | sed 's/^## //' ;;
+esac

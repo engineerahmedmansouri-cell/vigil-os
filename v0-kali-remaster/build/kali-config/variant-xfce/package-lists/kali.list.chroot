@@ -1,0 +1,6 @@
+## Dark Nexus OS — replaces Kali's default live list
+## We drop kali-linux-default (huge, 600+ tools, slow) and install our own groups instead.
+
+kali-linux-core
+kali-desktop-live
+kali-desktop-xfce

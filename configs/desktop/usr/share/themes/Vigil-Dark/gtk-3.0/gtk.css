@@ -1,0 +1,79 @@
+/* VIGIL OS — Vigil-Dark, GTK3.
+   One rule decides this file: the desktop is one continuous dark field with a
+   single accent (#FF6A00). No bright chrome, no gradients, no second accent. */
+
+@define-color bg        #0C0F14;
+@define-color surface   #12161E;
+@define-color surface2  #161B24;
+@define-color line      #2A3240;
+@define-color ink       #EDF1F6;
+@define-color dim       #98A0AD;
+@define-color faint     #5A626F;
+@define-color accent    #FF6A00;
+
+* { outline-color: alpha(@accent, 0.6); outline-style: dashed; outline-width: 1px; -GtkWidget-focus-line-width: 0; -GtkWidget-focus-padding: 0; }
+
+window, .background { background-color: @bg; color: @ink; }
+window.dialog, .dialog { background-color: @bg; }
+
+headerbar, .titlebar, toolbar, .toolbar {
+  background-image: none; background-color: @bg;
+  border: none; border-bottom: 1px solid @line; box-shadow: none;
+  color: @ink; padding: 4px 6px; min-height: 30px;
+}
+headerbar:backdrop, .titlebar:backdrop { background-color: @bg; color: @faint; }
+headerbar .title, .titlebar .title { font-weight: 600; font-size: 10px; letter-spacing: 1px; }
+
+button, .button {
+  background-image: none; background-color: @surface; color: @ink;
+  border: 1px solid @line; border-radius: 7px; box-shadow: none;
+  padding: 6px 12px; text-shadow: none;
+}
+button:hover, .button:hover { background-color: @surface2; border-color: @accent; color: @ink; }
+button:active, button:checked, .button:active { background-color: #1B2129; border-color: @accent; color: @accent; }
+button:disabled, .button:disabled { color: @faint; border-color: #222833; }
+button.suggested-action { background-color: @accent; color: #10130A; border-color: @accent; font-weight: 700; }
+button.suggested-action:hover { background-color: #FF7D22; }
+
+entry, spinbutton, .entry {
+  background-image: none; background-color: @surface; color: @ink;
+  border: 1px solid @line; border-radius: 7px; box-shadow: none; padding: 6px 9px;
+}
+entry:focus, .entry:focus { border-color: @accent; }
+
+menu, .menu, popover, popover.background, .context-menu {
+  background-image: none; background-color: @surface; color: @ink;
+  border: 1px solid @line; border-radius: 8px; box-shadow: none; padding: 4px;
+}
+menuitem, .menuitem { background-color: transparent; color: @ink; border-radius: 5px; padding: 5px 9px; }
+menuitem:hover, .menuitem:hover { background-color: @surface2; color: @accent; }
+separator, .separator { background-color: @line; min-width: 1px; min-height: 1px; }
+
+treeview.view, treeview.view:selected, .view {
+  background-color: @surface; color: @ink; border: none;
+}
+treeview.view:selected, .view:selected { background-color: #1B2129; color: @accent; }
+treeview.view header button { background-color: @bg; color: @dim; border: none; border-bottom: 1px solid @line; }
+
+scrolledwindow, viewport, .scrolledwindow { background-color: transparent; border: none; }
+scrollbar { background-color: transparent; border: none; }
+scrollbar slider { background-color: #2A3240; border-radius: 6px; min-width: 6px; min-height: 6px; border: 2px solid transparent; }
+scrollbar slider:hover { background-color: @accent; }
+
+notebook > header { background-color: @bg; border-bottom: 1px solid @line; }
+notebook > header tab { background-color: transparent; color: @dim; border: none; padding: 6px 12px; }
+notebook > header tab:checked { color: @accent; box-shadow: inset 0 -2px @accent; }
+
+checkbutton check, radiobutton radio {
+  background-image: none; background-color: @surface; border: 1px solid @line; border-radius: 4px; box-shadow: none;
+}
+checkbutton check:checked, radiobutton radio:checked { background-color: @accent; border-color: @accent; color: #10130A; }
+
+progressbar trough { background-color: @surface; border: 1px solid @line; border-radius: 6px; min-height: 8px; }
+progressbar progress { background-color: @accent; border-radius: 6px; }
+
+tooltip, tooltip.background { background-color: @surface2; color: @ink; border: 1px solid @line; border-radius: 6px; }
+switch { background-color: @surface; border: 1px solid @line; border-radius: 12px; }
+switch:checked { background-color: @accent; border-color: @accent; }
+list, list row, .list { background-color: @surface; color: @ink; }
+list row:hover { background-color: @surface2; }

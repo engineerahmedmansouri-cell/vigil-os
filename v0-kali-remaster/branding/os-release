@@ -1,0 +1,8 @@
+PRETTY_NAME="Dark Nexus OS 1.0 (Blackout)"
+NAME="Dark Nexus OS"
+ID=dnx
+ID_LIKE=kali debian
+VERSION="1.0 (Blackout)"
+VERSION_ID="1.0"
+VERSION_CODENAME=blackout
+HOME_URL="https://dark-nexus-1982.deed.page/"
