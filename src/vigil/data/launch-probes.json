@@ -1,24 +1,80 @@
 {
-  "_note": "The non-interactive probe each command is run with at build time. A probe must return on its own: no prompts, no pager, no network. Anything not listed here is run with --help.",
+  "_note": "The non-interactive probe each command is run with at build time. A probe must return on its own: no prompts, no pager, no network. Anything not listed here is run with --help. If a probe fails, the check retries with --help and then -h before calling it a failure, so a wrong probe does not read as a broken tool.",
   "probes": {
-    "dig": ["-v"],
-    "whois": ["--help"],
-    "dnsrecon": ["-h"],
-    "recon-ng": ["-h"],
-    "sherlock": ["--version"],
-    "nmap": ["--version"],
-    "tcpdump": ["--version"],
-    "socat": ["-V"],
-    "nc": ["-h"],
-    "ssh": ["-V"],
-    "aircrack-ng": ["--help"],
-    "sqlmap": ["--version"],
-    "gobuster": ["--help"],
-    "ffuf": ["-V"],
-    "whatweb": ["--version"],
-    "masscan": ["--version"],
-    "ettercap": ["-h"],
-    "bettercap": ["-version"],
-    "wireshark": ["--version"]
+    "dig": [
+      "-v"
+    ],
+    "whois": [
+      "--help"
+    ],
+    "dnsrecon": [
+      "-h"
+    ],
+    "recon-ng": [
+      "-h"
+    ],
+    "sherlock": [
+      "--version"
+    ],
+    "nmap": [
+      "--version"
+    ],
+    "tcpdump": [
+      "--version"
+    ],
+    "socat": [
+      "-V"
+    ],
+    "nc": [
+      "-h"
+    ],
+    "ssh": [
+      "-V"
+    ],
+    "aircrack-ng": [
+      "--help"
+    ],
+    "sqlmap": [
+      "--version"
+    ],
+    "gobuster": [
+      "--help"
+    ],
+    "ffuf": [
+      "-V"
+    ],
+    "whatweb": [
+      "--version"
+    ],
+    "masscan": [
+      "--version"
+    ],
+    "ettercap": [
+      "-h"
+    ],
+    "bettercap": [
+      "-version"
+    ],
+    "wireshark": [
+      "--version"
+    ],
+    "amap": [
+      "-h"
+    ],
+    "pipal": [
+      "--help"
+    ],
+    "responder": [
+      "-h"
+    ],
+    "subfinder": [
+      "-version"
+    ],
+    "nuclei": [
+      "-version"
+    ],
+    "feroxbuster": [
+      "--version"
+    ]
   }
 }

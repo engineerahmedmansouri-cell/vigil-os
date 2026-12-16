@@ -109,13 +109,32 @@ def first_line(text):
     return ""
 
 
+# A probe that is wrong for the tool would otherwise read as a broken tool. These
+# are the fallbacks tried before a failure is believed; they are all "print what
+# you are", so a tool that answers any of them has started.
+FALLBACK_PROBES = [["--help"], ["-h"], ["-V"]]
+
+
 def check(command, probes):
-    """Run one command once. Returns a record row."""
+    """Run one command once, retrying with generic probes before failing.
+
+    Returns a record row. The retry is deliberate: the point of the record is
+    whether the binary starts, not whether the probe list guessed its flag.
+    """
     path = shutil.which(command)
     if not path:
         return {"command": command, "probe": [], "state": "absent", "rc": None,
                 "first_line": ""}
-    args = probe_for(command, probes)
+    for args in [probe_for(command, probes)] + [p for p in FALLBACK_PROBES
+                                                if p != probe_for(command, probes)]:
+        row = _run(path, command, args)
+        if row["state"] == "ok":
+            return row
+        last = row
+    return last
+
+
+def _run(path, command, args):
     try:
         done = subprocess.run([path] + args, capture_output=True, text=True,
                               timeout=TIMEOUT, stdin=subprocess.DEVNULL)

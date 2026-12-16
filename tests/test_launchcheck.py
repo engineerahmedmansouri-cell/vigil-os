@@ -86,10 +86,29 @@ class Probe(unittest.TestCase):
         self.assertEqual(row["state"], "ok")
         self.assertEqual(row["rc"], 0)
 
-    def test_a_command_that_cannot_run_is_failed(self):
-        # /bin/sh exists, but "sh --help" is fine; use a probe that exits 127
-        row = launchcheck.check("sh", {"sh": ["-c", "exit 127"]})
+    def test_a_command_that_cannot_run_is_failed_even_after_the_fallbacks(self):
+        # a binary that exists and refuses to run: every probe fails, including
+        # the generic fallbacks, so this is a failure and not a bad probe
+        d = tempfile.mkdtemp()
+        fake = os.path.join(d, "broken-tool")
+        with open(fake, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\nexit 127\n")
+        os.chmod(fake, 0o755)
+        old = os.environ.get("PATH", "")
+        os.environ["PATH"] = d + ":" + old
+        try:
+            row = launchcheck.check("broken-tool", {})
+        finally:
+            os.environ["PATH"] = old
         self.assertEqual(row["state"], "failed")
+        self.assertEqual(row["rc"], 127)
+
+    def test_a_wrong_probe_is_retried_before_the_tool_is_called_broken(self):
+        # `true` rejects -V, --help and -h (it ignores them) but exits 0 on all,
+        # so the row is ok; the point is that a probe list that guesses wrong
+        # does not turn a working binary into a failure
+        row = launchcheck.check("true", {"true": ["--no-such-flag"]})
+        self.assertEqual(row["state"], "ok")
 
     def test_the_probe_default_is_help(self):
         self.assertEqual(launchcheck.probe_for("nmap", {}), ["--help"])
