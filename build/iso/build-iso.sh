@@ -114,8 +114,10 @@ if [ "$PROFILE" = "minimal" ]; then
         > config/package-lists/vigil.list.chroot
     say "minimal profile: package list is base + our packages only"
 else
-    grep -vE '^\s*(#|$)' "$KIT/build/iso/minimal/packages-minimal.txt" \
-        > config/package-lists/vigil.list.chroot
+    # strip full-line comments AND trailing ones: 'firmware-iwlwifi  # most laptop
+    # wifi' must reach apt as one package name, not as five words
+    sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$KIT/build/iso/minimal/packages-minimal.txt" \
+        | grep -v '^$' > config/package-lists/vigil.list.chroot
     say "package list: $(grep -c . config/package-lists/vigil.list.chroot) packages from packages-minimal.txt"
 fi
 
