@@ -159,6 +159,7 @@ Pin-Priority: 500
 EOF
 
 # the hook that installs VIGIL inside the chroot
+printf '%s\n' "$PROFILE" > "$INCLUDES/opt/vigil/PROFILE"
 cat > config/hooks/live/0100-vigil.hook.chroot <<'HOOK'
 #!/bin/sh
 set -e
@@ -181,7 +182,7 @@ export APT_LISTBUGS_FRONTEND=none
 
 # the panel needs a session to draw in; the launcher needs a terminal.
 # Dependencies first, so our own packages configure on the first pass.
-if [ "$VIGIL_PROFILE" = "minimal" ]; then
+if [ "$PROFILE" = "minimal" ]; then
     # base + our packages only; the desktop layer is what a minimal run leaves out
     run apt-get install -y --no-install-recommends python3
 else
@@ -190,7 +191,7 @@ fi
 run dpkg -i /opt/vigil/vigil-*.deb
 run apt-get -f install -y
 # desktop defaults (configs/desktop): theme, panel readout, update review
-if [ "$VIGIL_PROFILE" != "minimal" ]; then
+if [ "$PROFILE" != "minimal" ]; then
 run apt-get install -y --no-install-recommends greybird-gtk-theme xfce4-systemload-plugin \
     lm-sensors xfce4-sensors-plugin apt-listchanges
 # ship the desktop defaults into /etc/xdg so a new user session picks them up
