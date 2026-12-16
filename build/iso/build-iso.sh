@@ -453,6 +453,9 @@ cp /opt/vigil/desktop/xdg/mimeapps.list /etc/xdg/mimeapps.list
 # a live image boots into a session instead of a greeter
 mkdir -p /etc/lightdm/lightdm.conf.d
 cp /opt/vigil/desktop/etc/lightdm/lightdm.conf.d/50-vigil-autologin.conf /etc/lightdm/lightdm.conf.d/
+# the greeter's own look: our wallpaper and theme, and no host indicator in the
+# top bar (Debian's default is what put "debian" on the login screen)
+cp /opt/vigil/desktop/etc/lightdm/lightdm-gtk-greeter.conf /etc/lightdm/lightdm-gtk-greeter.conf
 fi   # end of the desktop layer
 # the desktop entry ships in the vigil-panel package; nothing to add here
 if [ -n "$FAILED" ]; then
