@@ -24,7 +24,7 @@ docker run --rm --privileged \
     debian:trixie bash -euxo pipefail -c '
       apt-get update
       apt-get install -y --no-install-recommends \
-          debootstrap gdisk dosfstools e2fsprogs util-linux python3 \
+          debootstrap gdisk dosfstools e2fsprogs util-linux python3 udev \
           grub-efi-amd64-bin grub-common grub2-common linux-image-amd64
 
       # the plan refuses without the VIGIL packages, because an installed
@@ -36,6 +36,15 @@ docker run --rm --privileged \
           exit 1
       fi
       ls -l /kit/build/out/repo/pool/main/v/*.deb
+
+      # A bare container has no udev, so when the installer partitions the loop
+      # device the kernel creates loop0p1 and nothing creates /dev/loop0p1: the
+      # install stopped at "test -b /dev/loop0p1 exited 1" twice. On the live
+      # image udev is running and does this; the harness has to provide the same
+      # thing or it is testing a machine nobody has.
+      /lib/systemd/systemd-udevd --daemon || udevd --daemon || echo "no udevd"
+      udevadm trigger --settle || true
+      udevadm settle --timeout=30 || true
 
       truncate -s 12G install.img
       LOOP=$(losetup --find --show --partscan install.img)
