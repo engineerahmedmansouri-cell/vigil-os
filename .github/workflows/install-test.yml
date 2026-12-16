@@ -197,7 +197,7 @@ jobs:
               apt-get install -y --no-install-recommends \
                   debootstrap gdisk dosfstools e2fsprogs util-linux python3 \
                   grub-efi-amd64-bin grub-common linux-image-amd64
-              # the plan refuses without VIGIL's own packages, because an
+              # the plan refuses without the VIGIL packages, because an
               # installed machine with our configuration and none of our
               # programs has no panel, no greeter and no login screen
               bash /kit/build/build-packages.sh >/work/build-packages.log 2>&1 || {
