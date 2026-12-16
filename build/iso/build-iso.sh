@@ -71,6 +71,16 @@ say "configuring live-build for $NAME $VERSION ($SUITE/$ARCH)"
 mkdir -p "$WORKDIR" "$IMAGES"
 cd "$WORKDIR"
 
+# The failsafe boot entry was removed from live-build after 3.x, and passing the
+# option to a newer lb is a hard parse error, not a warning. Ask the installed lb
+# what it knows instead of assuming a version.
+FAILSAFE=()
+if lb config --help 2>/dev/null | grep -q -- "--bootappend-live-failsafe"; then
+    FAILSAFE=(--bootappend-live-failsafe "boot=live components memtest noapic noapm nodma nomce nolapic nomodeset nosmp nosplash vga=normal")
+else
+    say "this live-build has no failsafe boot entry; building without it"
+fi
+
 lb config \
     --mode debian \
     --distribution "$SUITE" \
@@ -78,7 +88,7 @@ lb config \
     --archive-areas "main contrib non-free-firmware" \
     --debian-installer live \
     --bootappend-live "boot=live components quiet splash" \
-    --bootappend-live-failsafe "boot=live components memtest noapic noapm nodma nomce nolapic nomodeset nosmp nosplash vga=normal" \
+    "${FAILSAFE[@]}" \
     --iso-application "VIGIL OS" \
     --iso-publisher "Anonymous VIGIL — https://vigil-os.local" \
     --iso-volume "VIGIL_OS_${VERSION}" \
