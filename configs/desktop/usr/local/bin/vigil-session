@@ -36,5 +36,6 @@ SESSION_LOG=/tmp/vigil-session.log
   /usr/local/bin/vigil-wallpaper ) >/dev/null 2>&1 &
 ( sleep 25; /usr/local/bin/vigil-session-diag >/dev/null 2>&1 ) &
 /usr/local/bin/vigil-firstrun-run >/dev/null 2>&1 &
+( sleep 8; /usr/local/bin/vigil-panel-settings ) >/dev/null 2>&1 &
 
 exec xfce4-session

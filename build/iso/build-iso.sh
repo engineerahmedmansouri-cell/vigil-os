@@ -464,10 +464,12 @@ cp /opt/vigil/desktop/usr/local/bin/vigil-session \
    /opt/vigil/desktop/usr/local/bin/vigil-session-diag \
    /opt/vigil/desktop/usr/local/bin/vigil-probe \
    /opt/vigil/desktop/usr/local/bin/vigil-probe-session \
+   /opt/vigil/desktop/usr/local/bin/vigil-panel-settings \
    /usr/local/bin/
 chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/local/bin/vigil-meter \
            /usr/local/bin/vigil-firstrun-run /usr/local/bin/vigil-session-diag \
-           /usr/local/bin/vigil-probe /usr/local/bin/vigil-probe-session
+           /usr/local/bin/vigil-probe /usr/local/bin/vigil-probe-session \
+           /usr/local/bin/vigil-panel-settings
 # the probe runs as a system service so that its absence is meaningful: if the
 # probe prints and the session's own autostart diagnostics do not, the fault is
 # in autostart, not in the scripts

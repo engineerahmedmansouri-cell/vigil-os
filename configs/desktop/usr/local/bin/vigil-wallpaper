@@ -8,7 +8,7 @@
 # applied, and the first boot showed a black desktop. Here the names are read
 # from the session and the wallpaper is set on all of them.
 
-WALL=/usr/share/backgrounds/vigil/wallpaper-1920x1080.png
+WALL=/usr/share/backgrounds/vigil/wallpaper-1920x1200.png
 [ -f "$WALL" ] || { echo "vigil-wallpaper: no $WALL"; exit 0; }
 
 {
@@ -38,8 +38,8 @@ for p in $paths; do
         n=$((n + 1))
     fi
     style="${p%/last-image}/image-style"
-    xfconf-query -c xfce4-desktop -p "$style" -n -t int -s 5 2>/dev/null \
-        || xfconf-query -c xfce4-desktop -p "$style" -s 5 2>/dev/null || true
+    xfconf-query -c xfce4-desktop -p "$style" -n -t int -s 4 2>/dev/null \
+        || xfconf-query -c xfce4-desktop -p "$style" -s 4 2>/dev/null || true
 done
 echo "--- names found: ${paths:-NONE}"
 echo "--- xrandr:"; xrandr --query 2>&1 | head -5
@@ -57,8 +57,15 @@ for m in $mons; do
             n=$((n + 1))
         fi
         st="/backdrop/screen0/monitor${m}/workspace${ws}/image-style"
-        xfconf-query -c xfce4-desktop -p "$st" -n -t int -s 5 2>/dev/null || true
+        xfconf-query -c xfce4-desktop -p "$st" -n -t int -s 4 2>/dev/null || true
     done
+done
+# image-style 4 fits the whole picture instead of cropping it: with 5 (zoom) a
+# 16:9 wallpaper on a 16:10 screen loses 96 px off each side, which cut the
+# wordmark in half. The letterbox colour is the wallpaper's own base colour.
+for c in $(echo "$paths" | tr ' ' '\n' | sed 's|/last-image$|/rgba1|'); do
+    xfconf-query -c xfce4-desktop -p "$c" -n -t double -t double -t double -t double \
+        -s 0.031 -s 0.043 -s 0.063 -s 1 2>/dev/null || true
 done
 echo "--- set on $n"
 # xfdesktop does not always pick up a property written by another process

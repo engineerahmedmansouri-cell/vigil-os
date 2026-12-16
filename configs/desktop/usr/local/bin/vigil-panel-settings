@@ -1,0 +1,38 @@
+#!/bin/sh
+# The panel's own plugin settings, applied to the running session.
+#
+# The shipped /etc/xdg panel XML is read for the panel's structure - position,
+# background, plugin order, the dock - and every plugin's own properties were
+# ignored: the clock kept its default uptime layout and the systemload plugin
+# kept drawing swap and net after the XML said not to. Writing them through
+# xfconf-query in the session is the mechanism that demonstrably works here, the
+# same one that puts the wallpaper up.
+
+LOG=/tmp/vigil-panel.log
+{
+    echo "=== vigil-panel $(date -Is)"
+
+    # the readout: cpu and mem only. swap is empty on a live session and net
+    # needs two samples, so neither is shown rather than shown as a blank bar.
+    for kv in uptime:false loadavg:false cpu:true mem:true swap:false net:false; do
+        key=${kv%%:*}; val=${kv#*:}
+        xfconf-query -c xfce4-panel -p "/plugins/plugin-5/$key" -n -t bool -s "$val" 2>/dev/null \
+            || xfconf-query -c xfce4-panel -p "/plugins/plugin-5/$key" -s "$val" 2>/dev/null
+    done
+
+    # the clock: time and date, no uptime
+    xfconf-query -c xfce4-panel -p /plugins/plugin-7/digital-layout -n -t uint -s 3 2>/dev/null \
+        || xfconf-query -c xfce4-panel -p /plugins/plugin-7/digital-layout -s 3 2>/dev/null
+    xfconf-query -c xfce4-panel -p /plugins/plugin-7/digital-time-format -n -t string -s '%H:%M' 2>/dev/null \
+        || xfconf-query -c xfce4-panel -p /plugins/plugin-7/digital-time-format -s '%H:%M' 2>/dev/null
+    xfconf-query -c xfce4-panel -p /plugins/plugin-7/digital-date-format -n -t string -s '%a %d %b' 2>/dev/null \
+        || xfconf-query -c xfce4-panel -p /plugins/plugin-7/digital-date-format -s '%a %d %b' 2>/dev/null
+
+    echo "--- after:"
+    xfconf-query -c xfce4-panel -p /plugins/plugin-5 -l -v 2>&1
+    xfconf-query -c xfce4-panel -p /plugins/plugin-7 -l -v 2>&1
+
+    # the panel only re-reads some plugin properties on restart
+    xfce4-panel -r >/dev/null 2>&1 && echo "--- panel restarted" || echo "--- panel restart failed"
+    echo "=== end"
+} >"$LOG" 2>&1
