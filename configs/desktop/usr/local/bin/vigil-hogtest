@@ -20,6 +20,16 @@ trigger=""
 case "$(cat /proc/cmdline 2>/dev/null)" in
     *vigil.hogtest=1*) trigger="cmdline" ;;
 esac
+# qemu -fw_cfg name=opt/vigil/hogtest,string=1 puts a file in the guest that any
+# user can read. It is the most direct of the three triggers: no privilege, no
+# DMI quirks, and no dependence on how the machine was named.
+if [ -z "$trigger" ]; then
+    if [ -r /sys/firmware/qemu_fw_cfg/by_name/opt/vigil/hogtest/raw ] && \
+       grep -q '1' /sys/firmware/qemu_fw_cfg/by_name/opt/vigil/hogtest/raw 2>/dev/null; then
+        trigger="fw_cfg"
+        flagdisk=/sys/firmware/qemu_fw_cfg/by_name/opt/vigil/hogtest/raw
+    fi
+fi
 # The disk path needs root to read a block device, and the session's sudo asks
 # for a password on purpose (configs/desktop/etc/live/config/0045-vigil-sudo).
 # So the automated trigger is the machine's own serial number, which every user
@@ -51,6 +61,7 @@ if [ -z "$trigger" ]; then
     echo "vigil-hogtest: no trigger found, so nothing was measured." >&2
     echo "  looked for vigil.hogtest=1 on /proc/cmdline" >&2
     echo "  looked for VIGIL-HOGTEST-1 in /sys/class/dmi/id/product_serial and chassis_serial" >&2
+    echo "  looked for /sys/firmware/qemu_fw_cfg/by_name/opt/vigil/hogtest/raw" >&2
     echo "  looked in the first 64 bytes of /dev/vd? and /dev/sd?" >&2
     echo "  session user: $(id -un 2>/dev/null), uid $(id -u 2>/dev/null)" >&2
     exit 1

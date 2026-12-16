@@ -36,6 +36,7 @@ qemu-system-x86_64 \
   -machine q35 -accel tcg -smp 2 -m 2048 \
   -cdrom "$ISO" -boot d \
   -smbios type=1,serial=VIGIL-HOGTEST-1 \
+  -fw_cfg name=opt/vigil/hogtest,string=1 \
   -drive file=flag.img,format=raw,if=virtio,readonly=on \
   -display none -vnc 127.0.0.1:0 \
   -serial file:serial.log \

@@ -268,8 +268,8 @@ MIN_MAIN_GB = 12
 # line: a precondition that can be checked without writing must be checked
 # before the first write. The first proof run found the installer partitioning a
 # disk and then failing at debootstrap because debootstrap was not installed.
-MAIN_TOOLS = ["sgdisk", "mkfs.vfat", "mkfs.ext4", "debootstrap", "mount",
-              "chroot", "grub-install", "update-grub", "apt-get"]
+MAIN_TOOLS = ["sgdisk", "blockdev", "mkfs.vfat", "mkfs.ext4", "debootstrap",
+              "mount", "chroot", "grub-install", "update-grub", "apt-get", "dpkg"]
 
 MAIN_TREE_FILES = [
     os.path.join("configs", "desktop", "packages-desktop.txt"),
@@ -440,11 +440,17 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                    "--change-name=1:VIGIL-EFI", disk],
                   ["sgdisk", "--new=2:0:0", "--typecode=2:" + LINUX_PART,
                    "--change-name=2:VIGIL-ROOT", disk],
-                  ["sgdisk", "--print", disk]]},
+                  ["sgdisk", "--print", disk],
+                  # sgdisk writes the table; the kernel does not always read it
+                  # back, and on a loop device it does not: the first proof run
+                  # reached mkfs.vfat with /dev/loop0p1 not existing at all.
+                  ["blockdev", "--rereadpt", disk]]},
         {"title": "Make the filesystems",
          "why": "FAT32 on the EFI partition, ext4 on the root. No swap partition: "
                 "a swap file inside the root is one thing to resize, not two.",
-         "cmds": [["mkfs.vfat", "-F32", "-n", "VIGIL-EFI", p1],
+         "cmds": [["test", "-b", p1],
+                  ["test", "-b", p2],
+                  ["mkfs.vfat", "-F32", "-n", "VIGIL-EFI", p1],
                   ["mkfs.ext4", "-L", "VIGIL-ROOT", p2]]},
         {"title": "Install the base",
          "why": "Debian trixie, the suite docs/BASE.md pins, with the archive "
@@ -509,7 +515,11 @@ def flash_plan(disk, partition_number=None, size_gb=4):
          "why": "The live system boots from a partition on this stick. That "
                 "partition is not resized, not formatted, not touched.",
          "cmds": [["lsblk", "-o", "NAME,SIZE,LABEL,PARTUUID", disk],
-                  ["sgdisk", "--print", disk]]},
+                  ["sgdisk", "--print", disk],
+                  # sgdisk writes the table; the kernel does not always read it
+                  # back, and on a loop device it does not: the first proof run
+                  # reached mkfs.vfat with /dev/loop0p1 not existing at all.
+                  ["blockdev", "--rereadpt", disk]]},
         {"title": "Add one partition, labelled persistence",
          "why": "live-boot only keeps changes on a volume it can identify as "
                 "persistence, by label or by GPT name. That name is the whole "
