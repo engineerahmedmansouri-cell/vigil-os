@@ -102,7 +102,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$BUILD_ROOT"
+          # /mnt belongs to root on the hosted runner, so the runner user cannot
+          # create anything under it. Make the build root, then hand it to the
+          # user that runs the rest of the steps.
+          sudo mkdir -p "$BUILD_ROOT"
+          sudo chown "$(id -u):$(id -g)" "$BUILD_ROOT"
           cp -a "$GITHUB_WORKSPACE/." "$BUILD_ROOT/"
           cd "$BUILD_ROOT"
           for f in build/out/repo/dists/stable/InRelease \
