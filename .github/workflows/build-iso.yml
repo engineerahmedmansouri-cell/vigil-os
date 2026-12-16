@@ -29,6 +29,15 @@ on:
         options: [full, minimal]
   push:
     branches: [main]
+    # A change to the test harness or to a document does not change the image,
+    # and a build is twelve minutes plus a 1.9 GB release. Only the things the
+    # image is made of trigger one.
+    paths-ignore:
+      - '.github/workflows/boot-test.yml'
+      - 'docs/**'
+      - 'HANDOVER.md'
+      - 'SECURITY.md'
+      - 'README.md'
 
 permissions:
   contents: write   # needed to attach the ISO to a release

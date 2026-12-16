@@ -76,7 +76,7 @@ jobs:
           set -euo pipefail
           WORK="${RUNNER_TEMP:-/tmp}/boot-test"
           cd "$WORK"
-          ls -lh "$ISO"   # fail loudly here if the path from the previous step is wrong
+          ls -lh "$ISO"
           # TCG, no KVM: -accel tcg. -no-reboot so a panic loop cannot run forever.
           qemu-system-x86_64 \
             -machine q35 -accel tcg -smp 2 -m 2048 \
@@ -90,44 +90,64 @@ jobs:
 
           mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true; }
 
-          shoot() {  # shoot <name>
+          shoot() {
             mon "screendump $1.ppm"
             if [ -f "$1.ppm" ]; then convert "$1.ppm" "$1.png" 2>/dev/null || true; fi
           }
 
-          # The image now boots itself after 10 seconds. These ENTERs are for the
-          # case where it does not: they also prove the keyboard path works.
+          # A blank 1280x800 frame compresses to a few hundred bytes; anything
+          # with a desktop on it is tens of kilobytes. That is the difference
+          # between "X started" and "something is actually drawn", and the last
+          # run was fooled by shooting while the screen was still black.
+          drawn() {
+            [ -f "$1.png" ] && [ "$(stat -c %s "$1.png" 2>/dev/null || echo 0)" -gt 4000 ]
+          }
+
+          # The image boots itself after 10 seconds; these ENTERs cover the case
+          # where it does not, and prove the keyboard path works.
           sleep 25
           mon 'sendkey ret'
           sleep 10
           mon 'sendkey ret'
 
-          # A picture every minute, so a hang shows WHERE it hung instead of
-          # leaving one frame of the boot menu at the end.
-          deadline=$(( $(date +%s) + 40*60 ))
-          up=0
+          # Phase 1: wait for the graphical target.
+          deadline=$(( $(date +%s) + 30*60 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            if ! kill -0 $QPID 2>/dev/null; then echo "qemu exited on its own"; break; fi
+            if grep -qiE 'Reached target graphical|lightdm' serial.log 2>/dev/null; then
+              echo "graphical target reached in the serial log"
+              break
+            fi
+            sleep 20
+          done
+
+          # Phase 2: wait for the screen to have something on it. X, then a
+          # session, then the panel and the first-run window are three separate
+          # things under software emulation, and they take their time.
+          desk=0
           n=0
+          deadline=$(( $(date +%s) + 20*60 ))
           while [ "$(date +%s)" -lt "$deadline" ]; do
             if ! kill -0 $QPID 2>/dev/null; then echo "qemu exited on its own"; break; fi
             n=$(( n + 1 ))
-            shoot "$(printf 'frame-%03d' "$n")"
-            if grep -qiE 'Reached target graphical|lightdm|login:' serial.log 2>/dev/null; then
-              up=1
-              echo "serial log reached a session after $(( n )) frames"
+            frame=$(printf 'frame-%03d' "$n")
+            shoot "$frame"
+            if drawn "$frame"; then
+              echo "frame $n has content"
+              desk=1
               break
             fi
-            sleep 60
+            sleep 20
           done
 
-          if [ "$up" -eq 1 ]; then
-            # give the session time to draw the panel and the first-run window
-            sleep 45
+          if [ "$desk" -eq 1 ]; then
+            sleep 60                      # let the panel and first-run window settle
+            mon 'sendkey shift'           # wake the screen if it blanked
             shoot session
-            sleep 20
+            sleep 30
             shoot session-later
           else
-            echo "no session appeared in 40 minutes; keeping the last frame"
-            sleep 2
+            echo "nothing was ever drawn on the screen"
             shoot last-state
           fi
 
