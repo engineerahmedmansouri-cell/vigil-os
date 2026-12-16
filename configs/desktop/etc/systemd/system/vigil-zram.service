@@ -20,15 +20,10 @@ RemainAfterExit=yes
 # a machine without the module, or without permission, keeps working: no swap
 # in RAM is slower, not broken
 ExecStart=-/sbin/modprobe zram
-ExecStart=/bin/sh -c 'if [ -b /dev/zram0 ] && ! swapon --show=NAME --noheadings | grep -q zram0; then \
-    size=$(awk "/MemTotal/{printf \"%d\", \$2*1024/2}" /proc/meminfo); \
-    cap=$((4*1024*1024*1024)); \
-    [ "$size" -gt "$cap" ] && size=$cap; \
-    echo "$size" > /sys/block/zram0/disksize 2>/dev/null || exit 0; \
-    mkswap /dev/zram0 >/dev/null 2>&1 || exit 0; \
-    swapon /dev/zram0 2>/dev/null || exit 0; \
-    echo "VIGIL: zram0 swap active, $((size/1024/1024)) MB"; \
-  fi'
+ExecStart=/usr/local/bin/vigil-zram-setup
+# the code is in a file on purpose: systemd expands $size and $((...)) in
+# ExecStart before the shell runs, so the inline version ran, exited 0 and
+# set no swap. See the script's own header.
 ExecStart=-/bin/sh -c 'logger -t vigil-zram "zram0 ready: $(swapon --show=NAME,SIZE --noheadings 2>/dev/null | tr "\n" " ")"'
 
 [Install]

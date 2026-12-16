@@ -582,11 +582,13 @@ cp /opt/vigil/desktop/usr/local/bin/vigil-session \
    /opt/vigil/desktop/usr/local/bin/vigil-guard \
    /opt/vigil/desktop/usr/local/bin/vigil-hog \
    /opt/vigil/desktop/usr/local/bin/vigil-hogtest \
+   /opt/vigil/desktop/usr/local/bin/vigil-zram-setup \
    /usr/local/bin/
 chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/local/bin/vigil-meter \
            /usr/local/bin/vigil-firstrun-run /usr/local/bin/vigil-session-diag \
            /usr/local/bin/vigil-panel-settings /usr/local/bin/vigil-guard \
-           /usr/local/bin/vigil-hog /usr/local/bin/vigil-hogtest
+           /usr/local/bin/vigil-hog /usr/local/bin/vigil-hogtest \
+           /usr/local/bin/vigil-zram-setup
 # --- memory: zram, one guard, one launch path -----------------------------
 # compressed swap first, so a 2 GB machine degrades before anything dies
 # zram is set up by our own oneshot service, not by systemd-zram-generator:

@@ -20,7 +20,21 @@ trigger=""
 case "$(cat /proc/cmdline 2>/dev/null)" in
     *vigil.hogtest=1*) trigger="cmdline" ;;
 esac
-flagdisk=""
+# The disk path needs root to read a block device, and the session's sudo asks
+# for a password on purpose (configs/desktop/etc/live/config/0045-vigil-sudo).
+# So the automated trigger is the machine's own serial number, which every user
+# can read: qemu -smbios type=1,serial=VIGIL-HOGTEST-1.
+if [ -z "$trigger" ]; then
+    for f in /sys/class/dmi/id/product_serial /sys/class/dmi/id/chassis_serial; do
+        [ -r "$f" ] || continue
+        if grep -q 'VIGIL-HOGTEST-1' "$f" 2>/dev/null; then
+            trigger="smbios"
+            flagdisk="$f"
+            break
+        fi
+    done
+fi
+# kept for a root run: the disk path still works when the session is root
 if [ -z "$trigger" ]; then
     for d in /dev/vd? /dev/sd?; do
         [ -b "$d" ] || continue

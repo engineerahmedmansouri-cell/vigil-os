@@ -93,7 +93,13 @@ jobs:
           WORK="${RUNNER_TEMP:-/tmp}/boot-test"
           cd "$WORK"
           ls -lh "$ISO"
-          # The hog test is asked for with a 16-byte disk rather than by typing
+          # The hog test is asked for by the machine's own serial number, which
+          # every user can read, and by a 16-byte disk as a second trigger. The
+          # disk alone was not enough: reading a block device needs root, and
+          # the session's sudo asks for a password on purpose, so the guest saw
+          # no trigger at all on iso-20261216-1700 and the hog test never ran.
+          # The original reason for a disk over typing into the boot menu still
+          # holds: a keysym the menu rejects is a silent skip.
           # into the boot menu. Typing depended on a keysym the menu accepts and
           # on the menu still being open; when either failed the test silently
           # did not run, and a green run then meant nothing. A disk is either
@@ -105,6 +111,7 @@ jobs:
           qemu-system-x86_64 \
             -machine q35 -accel tcg -smp 2 -m 2048 \
             -cdrom "$ISO" -boot d \
+            -smbios type=1,serial=VIGIL-HOGTEST-1 \
             -drive file=flag.img,format=raw,if=virtio,readonly=on \
             -display none -vnc 127.0.0.1:0 \
             -serial file:serial.log \

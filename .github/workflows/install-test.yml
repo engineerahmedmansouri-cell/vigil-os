@@ -93,8 +93,14 @@ jobs:
               missing=1
             fi
           done
-          [ -f /usr/share/OVMF/OVMF_CODE.fd ] || {
-            echo "::error::the boot case needs /usr/share/OVMF/OVMF_CODE.fd (ovmf)"; missing=1; }
+          # OVMF is only needed by the boot case, and its filename differs
+          # between distributions (OVMF_CODE.fd, OVMF_CODE_4M.fd), so the check
+          # is a search and it only applies when the boot case will run.
+          if [ "${{ github.event.inputs.cases || 'failure-only' }}" = "all" ]; then
+            if ! ls /usr/share/OVMF/OVMF_CODE*.fd /usr/share/ovmf/OVMF.fd >/dev/null 2>&1; then
+              echo "::error::the boot case needs OVMF firmware and this runner has none"; missing=1
+            fi
+          fi
           [ "$missing" -eq 0 ] || exit 1
           echo "the harness has everything it needs"
 
