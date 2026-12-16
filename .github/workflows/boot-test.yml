@@ -28,9 +28,6 @@ jobs:
     timeout-minutes: 90
     env:
       TAG: ${{ github.event.inputs.tag || '' }}
-      # /mnt is root-owned on a hosted runner; RUNNER_TEMP is writable and is
-      # wiped with the job, which is what we want for a 1.8 GB ISO.
-      WORK: ${{ runner.temp }}/boot-test
 
     steps:
       - name: Work out which release to test
@@ -49,6 +46,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # /mnt is root-owned on a hosted runner; RUNNER_TEMP is writable and
+          # is thrown away with the job, which is what a 1.8 GB ISO wants.
+          WORK="${RUNNER_TEMP:-/tmp}/boot-test"
           mkdir -p "$WORK"
           cd "$WORK"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.iso' --pattern 'ISO.sha256'
@@ -74,6 +74,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          WORK="${RUNNER_TEMP:-/tmp}/boot-test"
           cd "$WORK"
           ls -lh "$ISO"   # fail loudly here if the path from the previous step is wrong
           # TCG, no KVM: -accel tcg. -no-reboot so a panic loop cannot run forever.
@@ -119,6 +120,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          WORK="${RUNNER_TEMP:-/tmp}/boot-test"
           cd "$WORK"
           echo "screenshots:"; ls -lh *.png 2>/dev/null || echo "  none"
           if grep -qiE 'login:|Reached target graphical' serial.log; then
