@@ -32,7 +32,10 @@ LOG=/tmp/vigil-panel.log
     xfconf-query -c xfce4-panel -p /plugins/plugin-5 -l -v 2>&1
     xfconf-query -c xfce4-panel -p /plugins/plugin-7 -l -v 2>&1
 
-    # the panel only re-reads some plugin properties on restart
-    xfce4-panel -r >/dev/null 2>&1 && echo "--- panel restarted" || echo "--- panel restart failed"
+    # NOT restarting the panel from here. `xfce4-panel -r` in this session fails
+    # with "GDBus.Error: The name org.xfce.Panel was not provided by any .service
+    # files" and puts that error on the screen in a dialog, which is worse than
+    # the readout it was meant to fix. Wired up again only with a method that
+    # does not raise a dialog when it fails.
     echo "=== end"
 } >"$LOG" 2>&1

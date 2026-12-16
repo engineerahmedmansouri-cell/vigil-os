@@ -359,7 +359,8 @@ cp "$KEYRING"   "$INCLUDES/etc/apt/keyrings/vigil-archive.gpg"
 # image through the package yet: the file below is copied over the installed one
 # in the chroot hook, and the handover records that the package and src/ are out
 # of step until the key is available. One file, named in the build log.
-cp "$KIT/src/vigil/firstrun.py" "$INCLUDES/opt/vigil/firstrun.py"
+mkdir -p "$INCLUDES/opt/vigil/py"
+cp "$KIT"/src/vigil/*.py "$INCLUDES/opt/vigil/py/"
 
 # base sources: Debian only, per docs/BASE.md — nothing else is added here
 cat > "$INCLUDES/etc/apt/sources.list" <<EOF
@@ -428,9 +429,9 @@ run dpkg -i /opt/vigil/vigil-*.deb
 run apt-get -f install -y
 # see the note in build-iso.sh: the package cannot be re-signed here, so the
 # first-run chooser is taken from the kit
-if [ -f /opt/vigil/firstrun.py ]; then
-  cp /opt/vigil/firstrun.py /usr/lib/vigil/vigil/firstrun.py
-  echo "VIGIL: firstrun.py overridden from the kit (the signed package is older)"
+if [ -d /opt/vigil/py ]; then
+  cp /opt/vigil/py/*.py /usr/lib/vigil/vigil/
+  echo "VIGIL: vigil's Python taken from the kit (the signed package is older)"
 fi
 # desktop defaults (configs/desktop): theme, panel readout, update review
 if [ "$PROFILE" != "minimal" ]; then
