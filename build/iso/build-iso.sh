@@ -20,6 +20,7 @@ VERSION="${VIGIL_VERSION:-0.1.0}"
 SUITE="${VIGIL_SUITE:-trixie}"
 ARCH="${VIGIL_ARCH:-amd64}"
 NAME="vigil-os"
+PROFILE="${VIGIL_PROFILE:-full}"     # full | minimal (minimal skips the desktop layer)
 KIT="$PWD"                          # the kit root, before any cd into the work dir
 WORKDIR="${VIGIL_WORKDIR:-$PWD/build/iso/work}"
 IMAGES="$PWD/build/iso/images"
@@ -127,7 +128,11 @@ mkdir -p "$INCLUDES/opt/vigil" \
 
 # our packages and the public key
 cp "${DEBS[@]}" "$INCLUDES/opt/vigil/"
-cp -r "$KIT/configs/desktop" "$INCLUDES/opt/vigil/desktop"
+if [ "$PROFILE" = "minimal" ]; then
+    say "minimal profile: skipping the desktop layer (base, our packages, squashfs, xorriso)"
+else
+    cp -r "$KIT/configs/desktop" "$INCLUDES/opt/vigil/desktop"
+fi
 cp "$KEYRING"   "$INCLUDES/etc/apt/keyrings/vigil-archive.gpg"
 
 # base sources: Debian only, per docs/BASE.md — nothing else is added here
@@ -176,12 +181,18 @@ export APT_LISTBUGS_FRONTEND=none
 
 # the panel needs a session to draw in; the launcher needs a terminal.
 # Dependencies first, so our own packages configure on the first pass.
-run apt-get install -y --no-install-recommends python3 python3-gi gir1.2-gtk-3.0 xfce4-terminal
+if [ "$VIGIL_PROFILE" = "minimal" ]; then
+    # base + our packages only; the desktop layer is what a minimal run leaves out
+    run apt-get install -y --no-install-recommends python3
+else
+    run apt-get install -y --no-install-recommends python3 python3-gi gir1.2-gtk-3.0 xfce4-terminal
+fi
 run dpkg -i /opt/vigil/vigil-*.deb
 run apt-get -f install -y
 # desktop defaults (configs/desktop): theme, panel readout, update review
+if [ "$VIGIL_PROFILE" != "minimal" ]; then
 run apt-get install -y --no-install-recommends greybird-gtk-theme xfce4-systemload-plugin \
-    lm-sensors xfce4-sensors-plugin apt-listchanges apt-listbugs
+    lm-sensors xfce4-sensors-plugin apt-listchanges
 # ship the desktop defaults into /etc/xdg so a new user session picks them up
 mkdir -p /etc/xdg/xfce4/xfconf/xfce-perchannel-xml /usr/share/backgrounds/vigil
 cp /opt/vigil/desktop/xdg/xfce4/xfconf/xfce-perchannel-xml/*.xml /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/
@@ -210,6 +221,7 @@ else
   echo "VIGIL: helpers.rc is not in the kit, so the browser default is left to Debian"
 fi
 cp /opt/vigil/desktop/xdg/mimeapps.list /etc/xdg/mimeapps.list
+fi   # end of the desktop layer
 # the desktop entry ships in the vigil-panel package; nothing to add here
 if [ -n "$FAILED" ]; then
   echo "VIGIL: THESE STEPS FAILED WHILE BUILDING THIS IMAGE:"
@@ -220,6 +232,8 @@ else
 fi
 echo "VIGIL: done"
 HOOK
+chmod +x config/hooks/live/0100-vigil.hook.chroot
+
 chmod +x config/hooks/live/0100-vigil.hook.chroot
 
 # apt-listbugs aborts any apt run that touches a package with a grave bug, which

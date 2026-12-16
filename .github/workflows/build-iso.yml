@@ -21,6 +21,12 @@ name: build-iso
 
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: 'full image, or minimal to prove squashfs and xorriso first'
+        type: choice
+        default: full
+        options: [full, minimal]
   push:
     branches: [main]
 
@@ -109,6 +115,7 @@ jobs:
             -v "$BUILD_ROOT":/build \
             -w /build \
             -e VIGIL_VERSION="${VIGIL_VERSION:-0.1.0}" \
+            -e VIGIL_PROFILE="${{ github.event.inputs.profile || 'full' }}" \
             debian:trixie bash -lc '
               set -euo pipefail
               # The runner passes empty proxy variables into the container, and
