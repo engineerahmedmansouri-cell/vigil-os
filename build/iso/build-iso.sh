@@ -646,7 +646,8 @@ if [ -f /opt/vigil/vendor/manifest.json ]; then
     mkdir -p /var/tmp/vigil-vendor
     python3 - "$@" <<'VENDORPY'
 import json, subprocess, sys, os, hashlib
-sys.path.insert(0, "/usr/lib/vigil/vigil")
+# the package directory is /usr/lib/vigil/vigil, so the import root is its parent
+sys.path.insert(0, "/usr/lib/vigil")
 from vigil import toolgate
 manifest = json.load(open("/opt/vigil/vendor/manifest.json"))
 record = toolgate.load("/usr/lib/vigil/vigil/data/tool-install.json")
