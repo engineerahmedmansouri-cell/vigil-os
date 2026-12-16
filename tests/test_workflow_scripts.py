@@ -140,3 +140,23 @@ class NoLongInlineShell(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkflowsThatRunRepoScriptsCheckOut(unittest.TestCase):
+    """A workflow that runs a file from the repository has to check the
+    repository out first. Boot test 18 did not, and died with
+    `bash: .../build/iso/boot-and-watch.sh: No such file or directory`."""
+
+    def test_every_workflow_that_names_the_workspace_checks_out(self):
+        offenders = []
+        for name in sorted(os.listdir(WORKFLOWS)):
+            if not name.endswith((".yml", ".yaml")):
+                continue
+            text = open(os.path.join(WORKFLOWS, name), encoding="utf-8").read()
+            if "GITHUB_WORKSPACE" not in text and "build/iso/" not in text:
+                continue
+            if "actions/checkout" not in text:
+                offenders.append(name)
+        self.assertEqual([], offenders,
+                         "these workflows use files from the repository without "
+                         "checking it out")

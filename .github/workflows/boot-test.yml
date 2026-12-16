@@ -30,6 +30,13 @@ jobs:
       TAG: ${{ github.event.inputs.tag || '' }}
 
     steps:
+      # the scripts this job runs live in the repository, so the repository has
+      # to be here: boot test 18 died with
+      #   bash: /home/runner/work/vigil-os/vigil-os/build/iso/boot-and-watch.sh:
+      #   No such file or directory
+      # because this workflow had never checked anything out
+      - uses: actions/checkout@v4
+
       - name: Work out which release to test
         shell: bash
         run: |
