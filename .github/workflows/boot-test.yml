@@ -88,29 +88,50 @@ jobs:
           QPID=$!
           echo "qemu pid $QPID"
 
+          mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true; }
+
           shoot() {  # shoot <name>
-            printf 'screendump %s.ppm\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true
+            mon "screendump $1.ppm"
             if [ -f "$1.ppm" ]; then convert "$1.ppm" "$1.png" 2>/dev/null || true; fi
           }
 
-          deadline=$(( $(date +%s) + 45*60 ))
+          # The image now boots itself after 10 seconds. These ENTERs are for the
+          # case where it does not: they also prove the keyboard path works.
+          sleep 25
+          mon 'sendkey ret'
+          sleep 10
+          mon 'sendkey ret'
+
+          # A picture every minute, so a hang shows WHERE it hung instead of
+          # leaving one frame of the boot menu at the end.
+          deadline=$(( $(date +%s) + 40*60 ))
           up=0
+          n=0
           while [ "$(date +%s)" -lt "$deadline" ]; do
             if ! kill -0 $QPID 2>/dev/null; then echo "qemu exited on its own"; break; fi
-            if grep -qiE 'login:|Reached target graphical|lightdm' serial.log 2>/dev/null; then up=1; fi
-            if [ "$up" -eq 1 ]; then
-              # give the session time to draw the panel and the first-run window
-              sleep 45
-              shoot session
-              sleep 20
-              shoot session-later
+            n=$(( n + 1 ))
+            shoot "$(printf 'frame-%03d' "$n")"
+            if grep -qiE 'Reached target graphical|lightdm|login:' serial.log 2>/dev/null; then
+              up=1
+              echo "serial log reached a session after $(( n )) frames"
               break
             fi
-            sleep 20
+            sleep 60
           done
-          # always keep one picture, even of a hang
-          [ -f session.png ] || { sleep 5; shoot last-state; }
-          echo "--- serial tail:"; tail -40 serial.log || true
+
+          if [ "$up" -eq 1 ]; then
+            # give the session time to draw the panel and the first-run window
+            sleep 45
+            shoot session
+            sleep 20
+            shoot session-later
+          else
+            echo "no session appeared in 40 minutes; keeping the last frame"
+            sleep 2
+            shoot last-state
+          fi
+
+          echo "--- serial tail:"; tail -60 serial.log || true
           kill $QPID 2>/dev/null || true
           sleep 3
           kill -9 $QPID 2>/dev/null || true
