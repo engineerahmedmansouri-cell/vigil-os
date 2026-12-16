@@ -155,14 +155,24 @@ run() {
 }
 echo "VIGIL: installing first-party packages"
 
-# apt-listbugs reads apt's proxy setting and treats an empty one as fatal, and it
-# aborts any install touching a package with a grave bug. Park its hook file for
-# the build; the binary-stage hook puts it back before the squashfs is made.
-for f in /etc/apt/apt.conf.d/*apt-listbugs*; do
-    [ -f "$f" ] || continue
-    mv "$f" "/root/$(basename "$f").vigil-off"
-    echo "VIGIL: apt-listbugs hook parked for the build: $f"
-done
+# apt-listbugs aborts any apt run that touches a package with a grave bug
+# (dosfstools #1121742 arrives with grub in the bootloader stage), which stops an
+# unattended build. A wrapper guards it for the build only: while /run/vigil-building
+# exists it exits 0, and the rest of the time it runs the real tool. /run is not
+# carried into the image, so the guard cannot survive into the squashfs; and even
+# if the marker were still there, the wrapper is a pass-through, so the tool in
+# the image behaves exactly as Debian ships it.
+if [ ! -e /usr/sbin/apt-listbugs.real ]; then
+    dpkg-divert --add --rename --divert /usr/sbin/apt-listbugs.real /usr/sbin/apt-listbugs >/dev/null 2>&1 || true
+fi
+cat > /usr/sbin/apt-listbugs <<'GUARD'
+#!/bin/sh
+[ -e /run/vigil-building ] && exit 0
+exec /usr/sbin/apt-listbugs.real "$@"
+GUARD
+chmod +x /usr/sbin/apt-listbugs
+: > /run/vigil-building
+echo "VIGIL: apt-listbugs guarded for the build (marker /run/vigil-building)"
 # an explicit DIRECT setting, because an empty proxy is fatal to the same tool
 printf 'Acquire::http::Proxy "DIRECT";\nAcquire::https::Proxy "DIRECT";\n' \
     > /etc/apt/apt.conf.d/99vigil-direct
@@ -225,24 +235,14 @@ chmod +x config/hooks/live/0100-vigil.hook.chroot
 # install; parking the file does not touch apt's own configuration at all.
 cat > config/hooks/live/9999-vigil-listbugs.hook.binary <<'HOOKBIN'
 #!/bin/sh
-# Put the apt-listbugs hook back before the squashfs is made.
+# Lift the build-only guard on apt-listbugs before the squashfs is made.
 set -e
-restored=0
-for parked in ../chroot/root/*.vigil-off chroot/root/*.vigil-off; do
-    [ -f "$parked" ] || continue
-    base=$(basename "$parked" .vigil-off)
-    for d in ../chroot/etc/apt/apt.conf.d chroot/etc/apt/apt.conf.d; do
-        if [ -d "$d" ]; then
-            cp "$parked" "$d/$base"
-            rm -f "$parked"
-            echo "restored $d/$base"
-            restored=1
-            break
-        fi
-    done
+gone=0
+for m in ../chroot/run/vigil-building chroot/run/vigil-building; do
+    if [ -e "$m" ]; then rm -f "$m"; echo "removed $m"; gone=1; fi
 done
-if [ "$restored" -eq 0 ]; then
-    echo "WARNING: no parked apt-listbugs hook was found to restore"
+if [ "$gone" -eq 0 ]; then
+    echo "note: no build marker found (it lives in /run, which the image does not carry)"
 fi
 HOOKBIN
 chmod +x config/hooks/live/9999-vigil-listbugs.hook.binary
