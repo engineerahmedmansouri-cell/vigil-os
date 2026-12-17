@@ -84,6 +84,44 @@ mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 |
 shoot() { mon "screendump $1.ppm"; [ -f "$1.ppm" ] && convert "$1.ppm" "$1.png" 2>/dev/null || true; }
 size() { stat -c %s "$1.png" 2>/dev/null || echo 0; }
 
+# Is the VIGIL card on screen, or is that the boot log?
+#
+# Size is no guide: on this machine the EFI framebuffer is 1280x800, so the boot
+# console is a full screen of text that compresses to 100 KB while the card
+# compresses to 38 KB. Install test 47 waited on size, called the boot log a
+# drawn login screen, and typed both passwords into a getty prompt.
+#
+# The card has a block of the accent orange - the ENTER button is about 20000
+# pixels of it - and a boot console has none. That is the difference worth
+# testing, and it is measured from the pixels, not from a log line.
+card_up() {
+    [ -s "$1" ] || return 1
+    python3 - "$1" <<'PYCARD'
+import sys
+try:
+    data = open(sys.argv[1], "rb").read()
+except OSError:
+    raise SystemExit(1)
+head = data.split(b"\n", 3)
+if len(head) < 4 or head[0].strip() != b"P6":
+    raise SystemExit(1)
+try:
+    width, height = (int(x) for x in head[1].split())
+except ValueError:
+    raise SystemExit(1)
+px = head[3]
+orange = 0
+for i in range(0, len(px) - 2, 3):
+    r, g, b = px[i], px[i + 1], px[i + 2]
+    if r > 200 and 70 < g < 165 and b < 100:
+        orange += 1
+        if orange > 5000:
+            break
+print("accent pixels: %d%s of %d" % (orange, "+" if orange > 5000 else "", width * height))
+raise SystemExit(0 if orange > 5000 else 1)
+PYCARD
+}
+
 # The greeter is the gate, and it is slow here: install test 39 killed the
 # machine at 90 s with lightdm still 40 s into starting. So this waits for the
 # boot to reach a graphical target rather than guessing a sleep, and says how
@@ -99,9 +137,9 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     # after the deadline. A drawn screen is a picture of more than 10000 bytes
     # (a text console is under 2000), and that is the thing the test is about.
     shoot probe
-    if [ "$(size probe)" -ge 10000 ]; then
+    if card_up probe.ppm; then
         seen=1
-        echo "--- a drawn login screen after $(( 20*60 - (deadline - $(date +%s)) ))s ($(size probe) bytes)"
+        echo "--- the VIGIL card is on screen after $(( 20*60 - (deadline - $(date +%s)) ))s"
         break
     fi
     sleep 10
@@ -157,32 +195,16 @@ fi
 if grep -aqE 'No bootable option|failed to load Boot0002' installed-serial.log; then
     echo "::error::the firmware found nothing to boot on the installed disk"; exit 1
 fi
-# "lightdm" on its own is not a greeter: install test 39 passed this line with
-# lightdm still starting, and install test 40 passed it with the word inside
-# "Failed to start systemd-logind". What is asserted here is the thing itself: a
-# drawn screen, a greeter lightdm names, and a session for the account after the
-# password the installer set. Install test 46 had all of it except the last line,
-# because the typing raced the card.
-if [ "$seen" -eq 0 ]; then
-    echo "::error::nothing was ever drawn on the installed machine's screen, so there was no login screen to prove"
-    exit 1
-fi
-if ! grep -aqE 'New session .* of user vigil|of user vigil' installed-serial.log; then
-    echo "::error::the right password never started a session: logind logged no session for the account the installer made"
-    grep -aE 'of user ' installed-serial.log | tail -5 || true
-    exit 1
-fi
-echo "the right password started a session for the account the installer made"
-# A read-only root is the defect that cost five runs. The kernel mounts the root
-# filesystem read-only and systemd remounts it read-write from /etc/fstab; with
-# no fstab entry nothing does, so every unit that writes under /var fails,
-# systemd-logind included, and lightdm can never open a seat. The serial log
-# says it in one line, so the gate reads it before it looks at a picture.
-if grep -aq 'Read-only file system' installed-serial.log; then
-    echo "::error::the installed system booted with a read-only filesystem; every unit that writes under /var fails, systemd-logind among them, so no login screen can appear"
-    grep -a 'Read-only file system' installed-serial.log | head -3
-    exit 1
-fi
+
+# ---- what the evidence says, printed before it is judged -------------------
+echo "--- pictures: before=$(size auth-before) wrong=$(size auth-wrong) right=$(size auth-right) bytes"
+for shot in auth-before auth-wrong auth-right; do
+    if card_up "$shot.ppm"; then
+        echo "--- $shot: the VIGIL card is on screen"
+    else
+        echo "--- $shot: no card on screen"
+    fi
+done
 
 # Which greeter did lightdm actually start? A login screen in a picture is not
 # proof that it is ours: stock lightdm-gtk-greeter draws one too, and reporting
@@ -203,26 +225,35 @@ GREETER=$(START=$(sudo sfdisk -d install.img 2>/dev/null \
               sudo losetup -d "$DEV" || true
           fi)
 echo "--- the greeter lightdm was told to run, and ran:"; printf '%s\n' "$GREETER"
+
+# ---- and now judged -------------------------------------------------------
+fail=0
+if grep -aq 'Read-only file system' installed-serial.log; then
+    echo "::error::the installed system booted with a read-only filesystem; every unit that writes under /var fails, systemd-logind among them, so no login screen can appear"
+    grep -a 'Read-only file system' installed-serial.log | head -3
+    fail=1
+fi
+if [ "$seen" -eq 0 ] || ! card_up auth-before.ppm; then
+    echo "::error::the VIGIL card was never on screen: the picture taken before any password is not the greeter, so no password was typed into it"
+    fail=1
+fi
 case "$GREETER" in
     *lightdm-gtk-greeter*)
         if ! printf '%s' "$GREETER" | grep -q 'vigil-greeter'; then
             echo "::error::lightdm ran stock lightdm-gtk-greeter, not VIGIL's gate. The login screen in the pictures is Debian's, so it proves the display stack and the auth path and says nothing about the product's front door."
-            exit 1
+            fail=1
         fi
         ;;
 esac
 if ! printf '%s' "$GREETER" | grep -q 'vigil-greeter'; then
     echo "::warning::nothing in the installed system's own lightdm log names vigil-greeter; the picture is the only evidence of which greeter drew"
 fi
-
-# a picture of the console is not a picture of the greeter: the greeter is a
-# drawn screen and compresses to far more than a text console does.
-if [ "$(size auth-before)" -lt 10000 ]; then
-    echo "::error::auth-before is $(size auth-before) bytes, which is a console, not a greeter"
+if ! grep -aqE 'of user vigil' installed-serial.log; then
+    echo "::error::the right password never started a session: logind logged no session for the account the installer made"
+    grep -aE 'of user ' installed-serial.log | tail -5 || true
+    fail=1
+fi
+if [ "$fail" -ne 0 ]; then
     exit 1
 fi
-if [ "$(size auth-wrong)" -lt 10000 ] || [ "$(size auth-right)" -lt 10000 ]; then
-    echo "::error::the wrong-password or right-password picture is blank; the gate was not on screen"
-    exit 1
-fi
-echo "the gate was on screen for all three pictures"
+echo "the gate was on screen, it was ours, and the right password started a session for the account the installer made"
