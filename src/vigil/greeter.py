@@ -24,7 +24,6 @@ import math
 import os
 import sys
 import time
-import time
 
 import cairo
 import gi
@@ -258,14 +257,12 @@ class Gate(Gtk.Window):
         self.set_app_paintable(True)
 
         self.freeze = freeze
-        self.state = state or "ready"
         self.demo = HAVE_LIGHTDM is False if demo is None else demo
         self.greeter = None
         self.login_user, self.login_why = login_account()
         if user:
             self.login_user, self.login_why = user, "named on the command line"
         self.pending_secret = None
-        self.username = user or facts.greeting_name()[1]
         # LightDM's conversation state: a prompt has to be waiting before a
         # password can be handed over, and the refusal text arrives as a message.
         self.prompt_waiting = False
@@ -275,8 +272,6 @@ class Gate(Gtk.Window):
         self.phase = "intro"
         self.phase_t0 = self.t0
         self.progress = 0.0
-        self.shake = 0
-        self.fail_message = ""
 
         self._build()
         self._load_facts()
@@ -390,15 +385,38 @@ class Gate(Gtk.Window):
         return col
 
     def _card(self):
+        """The gate: what you are entering, one password field, one way in.
+
+        Four pieces, because a hundred lines in one function is a hundred lines
+        nobody can check: the identity block, the account row, the password
+        field, and the footer with the session and the way out.
+        """
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         card.get_style_context().add_class("card")
         card.set_size_request(400, -1)
         card.set_valign(Gtk.Align.CENTER)
         self.card = card
+        self._card_identity(card)
+        self._card_account(card)
+        self._card_password(card)
+        self._card_footer(card)
+        return card
 
-        # The card names the system, not a person. No avatar, no initial, no
-        # personal name anywhere on this screen: the thing you are logging into
-        # is VIGIL, and the only field is the password under it.
+    def _field_label(self, text, spacing=2.4):
+        """A small capitalised label above a field, spaced the same way each time."""
+        label = Gtk.Label(label=text)
+        label.get_style_context().add_class("field-label")
+        spaced(label, spacing)
+        label.set_xalign(0)
+        return label
+
+    def _card_identity(self, card):
+        """The card names the system, not a person.
+
+        No avatar, no initial, no personal name anywhere on this screen: the
+        thing you are logging into is VIGIL, and the only field is the password
+        under it.
+        """
         who = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         self.name_label = Gtk.Label(label=SYSTEM_NAME)
         self.name_label.get_style_context().add_class("who-name")
@@ -412,16 +430,16 @@ class Gate(Gtk.Window):
         who.pack_start(self.login_label, False, False, 0)
         card.pack_start(who, False, False, 0)
 
-        label = Gtk.Label(label="LOGIN")
-        label.get_style_context().add_class("field-label")
-        spaced(label, 2.4)
-        label.set_xalign(0)
-        self.user_label = label
-        card.pack_start(label, False, False, 4)
+    def _card_account(self, card):
+        """The login row, which exists only when the machine cannot answer for it.
 
-        # Only on a machine the greeter cannot answer for: more than one account
-        # and nothing saying which one this card belongs to. A single-operator
-        # machine - what the installer makes - never sees this row.
+        One account - what the installer makes - and the card stays a password
+        field. More than one, and nothing saying which one this card belongs to,
+        and the person is asked, because a gate that guesses the account is a
+        gate that refuses the right password.
+        """
+        self.user_label = self._field_label("LOGIN")
+        card.pack_start(self.user_label, False, False, 4)
         self.user_entry = Gtk.Entry()
         self.user_entry.get_style_context().add_class("pw")
         self.user_entry.set_placeholder_text("account")
@@ -434,19 +452,14 @@ class Gate(Gtk.Window):
                 widget.set_no_show_all(True)
                 widget.hide()
 
-        label = Gtk.Label(label="PASSWORD")
-        label.get_style_context().add_class("field-label")
-        spaced(label, 2.4)
-        label.set_xalign(0)
-        card.pack_start(label, False, False, 4)
-
+    def _card_password(self, card):
+        card.pack_start(self._field_label("PASSWORD"), False, False, 4)
         self.entry = Gtk.Entry()
         self.entry.get_style_context().add_class("pw")
         self.entry.set_visibility(False)
         self.entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
         self.entry.set_placeholder_text("password")
         self.entry.connect("activate", self._on_submit)
-        self.entry.connect("focus-in-event", self._on_focus)
         card.pack_start(self.entry, False, False, 0)
 
         self.err = Gtk.Label(label="")
@@ -467,10 +480,12 @@ class Gate(Gtk.Window):
         sep.set_size_request(-1, 1)
         card.pack_start(sep, False, False, 4)
 
-        # Two things a login screen should not make you hunt for: the session
-        # you are about to enter, and the way out. The keyboard layout lives in
-        # the top strip, where it is visible before you type, so it is not
-        # repeated here.
+    def _card_footer(self, card):
+        """The session you are about to enter, and the way out.
+
+        The keyboard layout lives in the top strip, where it is visible before
+        you type, so it is not repeated here.
+        """
         mini = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         mini.set_margin_top(4)
         self.session_btn = Gtk.Button(label=self._session_label())
@@ -490,7 +505,6 @@ class Gate(Gtk.Window):
         card.pack_start(self.mode_note, False, False, 0)
         if self.demo:
             self.mode_note.set_text("demo auth · no session will start · password: vigil")
-        return card
 
     def _bottom(self):
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
@@ -805,9 +819,6 @@ class Gate(Gtk.Window):
             return True
         return False
 
-    def _on_focus(self, _w, _e):
-        return False
-
     # -- auth --------------------------------------------------------------
     def _on_submit(self, *_a):
         if self.phase in ("auth", "open"):
@@ -864,7 +875,6 @@ class Gate(Gtk.Window):
         self.phase = "ready"
         self.pending_secret = None
         self.prompt_waiting = False
-        self.fail_message = message
         self.err.set_text(message)
         self.err.show()
         ctx = self.entry.get_style_context()
