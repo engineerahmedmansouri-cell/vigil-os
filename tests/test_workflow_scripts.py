@@ -39,8 +39,6 @@ DEBT = {
         "build/iso/install-failure-cases.sh",
     "install-test.yml:The three checks that make the login proof mean something":
         "build/iso/install-sudo-checks.sh",
-    "install-test.yml:Boot the installed disk, no ISO, no network":
-        "build/iso/install-boot-and-authenticate.sh",
     "boot-test.yml:Fetch the ISO and its published hash":
         "build/iso/boot-fetch.sh",
     "boot-test.yml:Hog test verdict":

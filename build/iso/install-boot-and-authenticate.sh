@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Boot the installed disk with no ISO and no network, photograph the greeter,
+# and type a wrong password and then the right one. Called by
+# .github/workflows/install-test.yml.
+#
+#   boot-installed.sh <work-dir>
+#
+# Kept out of the workflow for the same reason as the other scripts here: the
+# inline version was a program inside a list of steps, and the repo's own rule
+# says so.
+set -euo pipefail
+
+W="${1:?the work directory}"
+cd "$W"
+ls -lh install.img
+
+# install.img is made by root inside the installer's run, and this runs as the
+# runner user.
+sudo chown "$(id -u):$(id -g)" install.img
+
+OVMF=""
+for f in /usr/share/OVMF/OVMF_CODE*.fd /usr/share/ovmf/OVMF_CODE*.fd /usr/share/ovmf/OVMF.fd; do
+    if [ -f "$f" ]; then OVMF="$f"; break; fi
+done
+if [ -z "$OVMF" ]; then echo "::error::no OVMF firmware on this runner"; exit 1; fi
+echo "firmware: $OVMF"
+
+qemu-system-x86_64 \
+  -machine q35 -accel tcg -smp 2 -m 2048 \
+  -drive file=install.img,format=raw,if=virtio \
+  -drive if=pflash,format=raw,readonly=on,file="$OVMF" \
+  -display none -vnc 127.0.0.1:0 \
+  -serial file:installed-serial.log \
+  -monitor unix:monitor.sock,server,nowait \
+  -no-reboot -net none &
+QPID=$!
+
+mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true; }
+shoot() { mon "screendump $1.ppm"; [ -f "$1.ppm" ] && convert "$1.ppm" "$1.png" 2>/dev/null || true; }
+size() { stat -c %s "$1.png" 2>/dev/null || echo 0; }
+
+# The greeter is the gate, and it is slow here: install test 39 killed the
+# machine at 90 s with lightdm still 40 s into starting. So this waits for the
+# boot to reach a graphical target rather than guessing a sleep, and says how
+# long it waited.
+echo "--- waiting for the installed system to reach a greeter"
+deadline=$(( $(date +%s) + 12*60 ))
+seen=0
+while [ "$(date +%s)" -lt "$deadline" ]; do
+    if ! kill -0 $QPID 2>/dev/null; then echo "qemu exited on its own"; break; fi
+    if grep -qaE 'Reached target graphical|lightdm.service - Light Display Manager.*Started|Started lightdm' installed-serial.log 2>/dev/null; then
+        seen=1
+        echo "--- the graphical target is up after $(( 12*60 - (deadline - $(date +%s)) ))s"
+        break
+    fi
+    sleep 5
+done
+if [ "$seen" -eq 0 ]; then
+    echo "::warning::the graphical target never appeared; photographing whatever is on screen"
+fi
+
+# let the greeter draw itself, then take the picture the whole test is for
+sleep 45
+shoot auth-before
+echo "--- auth-before: $(size auth-before) bytes"
+
+send_text() {
+    printf '%s' "$1" | fold -w1 | while read -r c; do
+        case "$c" in
+            -) k=minus ;; .) k=dot ;; ' ') k=spc ;; *) k=$c ;;
+        esac
+        mon "sendkey $k"; sleep 0.15
+    done
+    mon "sendkey ret"
+}
+
+echo "--- typing a wrong password"
+send_text 'not-the-password'
+sleep 20
+shoot auth-wrong
+echo "--- auth-wrong: $(size auth-wrong) bytes"
+
+echo "--- typing the password the installer set"
+send_text 'vigil-test-only'
+sleep 45
+shoot auth-right
+echo "--- auth-right: $(size auth-right) bytes"
+
+echo "--- serial: the greeter and the session"
+grep -aiE 'vigil-greeter|lightdm|greeter|session|demo auth|password' installed-serial.log | tail -25 || true
+
+sleep 30
+shoot installed-final
+echo "--- serial tail:"; tail -40 installed-serial.log || true
+
+kill $QPID 2>/dev/null || true; sleep 3; kill -9 $QPID 2>/dev/null || true
+
+# evidence or it did not happen
+if [ ! -s installed-serial.log ]; then
+    echo "::error::there is no installed-serial.log, so the installed disk never booted"; exit 1
+fi
+if ! ls ./*.png >/dev/null 2>&1; then
+    echo "::error::the boot case produced no screenshots, so it proves nothing"; exit 1
+fi
+if grep -aqE 'No bootable option|failed to load Boot0002' installed-serial.log; then
+    echo "::error::the firmware found nothing to boot on the installed disk"; exit 1
+fi
+if ! grep -aqE 'lightdm|greeter|graphical' installed-serial.log; then
+    echo "::error::the installed system never reached a greeter or a graphical session"; exit 1
+fi
+# a picture of the console is not a picture of the greeter: the greeter is a
+# drawn screen and compresses to far more than a text console does.
+if [ "$(size auth-before)" -lt 10000 ]; then
+    echo "::error::auth-before is $(size auth-before) bytes, which is a console, not a greeter"
+    exit 1
+fi
+if [ "$(size auth-wrong)" -lt 10000 ] || [ "$(size auth-right)" -lt 10000 ]; then
+    echo "::error::the wrong-password or right-password picture is blank; the gate was not on screen"
+    exit 1
+fi
+echo "the gate was on screen for all three pictures"

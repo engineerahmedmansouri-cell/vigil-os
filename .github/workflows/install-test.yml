@@ -289,102 +289,12 @@ jobs:
       - name: Boot the installed disk, no ISO, no network
         if: ${{ github.event.inputs.cases == 'all' }}
         shell: bash
+        # the boot, the photographs and the two password attempts live in
+        # build/iso/install-boot-and-authenticate.sh: it is a program, and the repo's rule is
+        # that a program does not live in a workflow.
         run: |
           set -euo pipefail
-          W="$RUNNER_TEMP/install-test"; cd "$W"
-          ls -lh install.img
-          # install.img is made by root inside the trixie container, so this
-          # step - which runs as the runner user - could not open it: "Could not
-          # open 'install.img': Permission denied" (install test 14).
-          sudo chown "$(id -u):$(id -g)" install.img
-          # install test 12 reported this step green with no screenshots at
-          # all: qemu exited at once because the firmware path was hardcoded
-          # and this runner has OVMF_CODE_4M.fd, not OVMF_CODE.fd. A green
-          # step that produced no evidence is the failure this project keeps
-          # having to fix, so the firmware is found and its absence is fatal.
-          # a for loop, not ls | head: with pipefail, ls exits 2 when one of
-          # the three globs does not match, the assignment takes that status,
-          # and set -e ended the step before qemu started at all (install test 13).
-          OVMF=""
-          for f in /usr/share/OVMF/OVMF_CODE*.fd /usr/share/ovmf/OVMF_CODE*.fd \
-                   /usr/share/ovmf/OVMF.fd; do
-            if [ -f "$f" ]; then OVMF="$f"; break; fi
-          done
-          if [ -z "$OVMF" ]; then echo "::error::no OVMF firmware on this runner"; exit 1; fi
-          echo "firmware: $OVMF"
-          qemu-system-x86_64 \
-            -machine q35 -accel tcg -smp 2 -m 2048 \
-            -drive file=install.img,format=raw,if=virtio \
-            -drive if=pflash,format=raw,readonly=on,file="$OVMF" \
-            -display none -vnc 127.0.0.1:0 \
-            -serial file:installed-serial.log \
-            -monitor unix:monitor.sock,server,nowait \
-            -no-reboot -net none &
-          QPID=$!
-          mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true; }
-          shoot() { mon "screendump $1.ppm"; [ -f "$1.ppm" ] && convert "$1.ppm" "$1.png" 2>/dev/null || true; }
-          n=0
-          deadline=$(( $(date +%s) + 45*60 ))
-          while [ "$(date +%s)" -lt "$deadline" ]; do
-            if ! kill -0 $QPID 2>/dev/null; then echo "qemu exited on its own"; break; fi
-            n=$((n+1)); shoot "installed-$(printf '%03d' $n)"
-            if [ -f "installed-$(printf '%03d' $n).png" ] && \
-               [ "$(stat -c %s "installed-$(printf '%03d' $n).png")" -gt 4000 ]; then
-              echo "frame $n has content"; break
-            fi
-            if grep -qiE 'emergency|not found|error:' installed-serial.log 2>/dev/null; then
-              echo "the installed system said something worth reading"; break
-            fi
-            sleep 20
-          done
-          # --- the authentication step, typed at the machine, not summarised.
-          # The greeter is the gate: a wrong password must be refused and stay on
-          # the card, the right one must hand off to the session. Both are sent
-          # as keystrokes through the monitor, and both are photographed.
-          send_text() {
-            printf '%s' "$1" | fold -w1 | while read -r c; do
-              case "$c" in
-                -) k=minus ;; .) k=dot ;; ' ') k=spc ;; *) k=$c ;;
-              esac
-              mon "sendkey $k"; sleep 0.12
-            done
-            mon "sendkey ret"
-          }
-          echo "--- waiting for the gate to be on screen"
-          sleep 45
-          shoot auth-before
-          echo "--- typing a wrong password"
-          send_text 'not-the-password'
-          sleep 10
-          shoot auth-wrong
-          echo "--- typing the password the installer set"
-          send_text 'vigil-test-only'
-          sleep 30
-          shoot auth-right
-          echo "--- serial: the greeter and the session"
-          grep -aiE 'vigil-greeter|lightdm|greeter|session|demo auth|password' installed-serial.log | tail -25 || true
-
-          sleep 30; shoot installed-final
-          echo "--- serial tail:"; tail -40 installed-serial.log || true
-          kill $QPID 2>/dev/null || true; sleep 3; kill -9 $QPID 2>/dev/null || true
-          # evidence or it did not happen: install test 12 reported this step
-          # green after qemu died on a bad firmware path, with no serial log
-          # and no pictures.
-          if [ ! -s installed-serial.log ]; then
-            echo "::error::there is no installed-serial.log, so the installed disk never booted"; exit 1
-          fi
-          if ! ls ./*.png >/dev/null 2>&1; then
-            echo "::error::the boot case produced no screenshots, so it proves nothing"; exit 1
-          fi
-          # install test 15 was green with four screenshots that were all the
-          # firmware's own menus: "BdsDxe: No bootable option or device was
-          # found". A picture of the boot menu is not a boot.
-          if grep -aqE 'No bootable option|failed to load Boot0002' installed-serial.log; then
-            echo "::error::the firmware found nothing to boot on the installed disk"; exit 1
-          fi
-          if ! grep -aqE 'lightdm|greeter|graphical' installed-serial.log; then
-            echo "::error::the installed system never reached a greeter or a graphical session"; exit 1
-          fi
+          bash "$GITHUB_WORKSPACE/build/iso/install-boot-and-authenticate.sh" "$RUNNER_TEMP/install-test"
 
       - name: Say what was found
         if: always()
