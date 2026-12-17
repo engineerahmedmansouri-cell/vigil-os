@@ -49,9 +49,12 @@ docker run --rm --privileged \
       truncate -s 12G install.img
       LOOP=$(losetup --find --show --partscan install.img)
       echo "loop: $LOOP"
+      # the installer's status is the step's status. install tests 15 and 16
+      # were green here while the install had stopped before the bootloader,
+      # because this line swallowed the failure with || echo.
       python3 /kit/build/iso/install-drive.py \
           --disk "$LOOP" --tree /kit --confirm "$(basename "$LOOP")" \
           --debs-dir /kit/build/out/repo/pool/main/v \
-          --log /work/install.log || echo "installer exited $?"
+          --log /work/install.log
       losetup -d "$LOOP" || true
     '
