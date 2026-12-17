@@ -38,7 +38,7 @@ bootloader: grub-efi-amd64-bin, grub2-common, grub-common
 # what the panel and the greeter are written in. python3-gi was the first of
 # the three defects: the panel's own dependency line, and the install stopped
 # on it
-toolkit: python3-gi, gir1.2-gtk-3.0, python3-cairo, gir1.2-lightdm-1
+toolkit: python3-gi, gir1.2-gtk-3.0, python3-cairo, python3-gi-cairo, gir1.2-lightdm-1
 
 # the two services the shipped configuration turns on
 services: nftables, unattended-upgrades

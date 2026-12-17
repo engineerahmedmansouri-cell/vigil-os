@@ -43,6 +43,14 @@ gir1.2-lightdm-1
 python3-gi                      # the panel's GTK binding
 gir1.2-gtk-3.0                  # the typelib python3-gi loads for GTK3
 python3-cairo                   # the first-run window draws with cairo; its absence was the 0914 bug
+# python3-cairo is the cairo binding; python3-gi-cairo is the bridge that lets
+# PyGObject pass a cairo.Context to a GTK draw callback. Without it every custom
+# draw raises "TypeError: Couldn't find foreign struct converter for
+# 'cairo.Context'" and the widget draws nothing - which is what the installed
+# machine's greeter did (install test 51). The greeter's own card is drawn that
+# way, so the gate was a picture of GTK's default widgets with none of our
+# surface on it, and the drawing code never ran at all.
+python3-gi-cairo
 # An installed machine needs a kernel and a bootloader of its own. The live
 # image gets both from the ISO build, and this list named neither, so
 # grub-install inside the installed root was "exit 127, command not found"

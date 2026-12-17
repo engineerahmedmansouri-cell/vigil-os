@@ -45,7 +45,10 @@ from . import facts, motion, ui  # noqa: E402
 # wherever LightDM decided to put it, and install test 49 typed a password into
 # the card and left no trace of what the card did with it. Never the password
 # itself: only what was attempted and what came back.
-LOG_PATH = os.environ.get("VIGIL_GREETER_LOG", "/var/log/vigil/greeter.log")
+# /var/log/lightdm is the one log directory the greeter's own user can write to:
+# the first version wrote to /var/log/vigil and the mkdir failed as the lightdm
+# user, so the gate that was supposed to explain itself explained nothing.
+LOG_PATH = os.environ.get("VIGIL_GREETER_LOG", "/var/log/lightdm/vigil-greeter.log")
 
 
 def note(message):
@@ -54,7 +57,13 @@ def note(message):
         with open(LOG_PATH, "a") as fh:
             fh.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S"), message))
     except OSError:
-        pass
+        # last resort: somewhere every user can write, so a permission problem
+        # in one directory does not silence the gate entirely
+        try:
+            with open("/tmp/vigil-greeter.log", "a") as fh:
+                fh.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S"), message))
+        except OSError:
+            pass
     print(message)
 
 try:

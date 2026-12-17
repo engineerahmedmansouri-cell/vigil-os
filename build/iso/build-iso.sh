@@ -535,7 +535,14 @@ if [ "$PROFILE" = "minimal" ]; then
     # base + our packages only; the desktop layer is what a minimal run leaves out
     run apt-get install -y --no-install-recommends python3
 else
-    run apt-get install -y --no-install-recommends python3 python3-gi gir1.2-gtk-3.0 xfce4-terminal
+    # python3-gi-cairo is the bridge that lets a GTK draw callback take a
+    # cairo.Context. Without it the greeter's own surface raises
+    # "TypeError: Couldn't find foreign struct converter for 'cairo.Context'"
+    # and draws nothing (install test 51). The live image never shows the
+    # greeter because autologin wins, which is exactly why this was invisible
+    # here until an installed machine drew one.
+    run apt-get install -y --no-install-recommends python3 python3-gi gir1.2-gtk-3.0 \
+        python3-cairo python3-gi-cairo xfce4-terminal
 fi
 run dpkg -i /opt/vigil/vigil-*.deb
 run apt-get -f install -y
