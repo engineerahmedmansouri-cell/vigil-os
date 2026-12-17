@@ -265,6 +265,11 @@ jobs:
           else
             echo "::error::the created account is not in the sudo group"; fail=1
           fi
+          if sudo test -s /mnt/installed/boot/grub/grub.cfg; then
+            echo "ok: the installed system has a grub configuration"
+          else
+            echo "::error::there is no /boot/grub/grub.cfg in the installed system, so nothing can boot it"; fail=1
+          fi
           if sudo grep -qE '^vigil:' /mnt/installed/etc/passwd; then
             echo "ok: the account exists"
           else

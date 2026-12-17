@@ -546,7 +546,8 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   # photographed. The stub finds the root by its label and hands
                   # over to the real configuration.
                   {"write": "/mnt/boot/efi/EFI/BOOT/grub.cfg",
-                   "text": "search --no-floppy --label --set=root VIGIL-ROOT\n"
+                   "text": "insmod part_gpt\ninsmod ext2\ninsmod search_label\n"
+                           "search --no-floppy --label VIGIL-ROOT --set=root\n"
                            "configfile ($root)/boot/grub/grub.cfg\n"},
                   # an installed machine boots with kernel messages on the
                   # serial console as well as the screen, so a boot can be read
@@ -556,6 +557,10 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                            'GRUB_TIMEOUT=5\nGRUB_DEFAULT=0\n'
                            'GRUB_DISTRIBUTOR="VIGIL OS"\n'},
                   ["chroot", "/mnt", "update-grub"],
+                  # the same stub beside the real binary: whichever path the
+                  # firmware takes, GRUB finds a configuration.
+                  ["cp", "/mnt/boot/efi/EFI/BOOT/grub.cfg",
+                   "/mnt/boot/efi/EFI/VIGIL/grub.cfg"],
                   ["umount", "-R", "/mnt/sys"],
                   ["umount", "-R", "/mnt/proc"]]},
     ]
