@@ -157,6 +157,37 @@ if ! grep -aqE 'Started lightdm|Reached target graphical' installed-serial.log; 
     echo "::error::the installed system never started a display manager or reached the graphical target"
     exit 1
 fi
+# Which greeter did lightdm actually start? A login screen in a picture is not
+# proof that it is ours: stock lightdm-gtk-greeter draws one too, and reporting
+# Debian's greeter as the product's front door would be the worst kind of green.
+# lightdm writes its own log on the installed disk and names the greeter it ran,
+# so that is what this reads - from the disk, not from the picture.
+GREETER=$(START=$(sudo sfdisk -d install.img 2>/dev/null \
+              | awk -F'[=,]' '/img2[[:space:]]*:/ {gsub(/[[:space:]]/,"",$2); print $2; exit}')
+          if [ -n "${START:-}" ]; then
+              DEV=$(sudo losetup --find --show --offset $((START * 512)) install.img)
+              sudo mkdir -p /mnt/vigil-greeter
+              if sudo mount -o ro "$DEV" /mnt/vigil-greeter 2>/dev/null; then
+                  sudo grep -ao 'greeter-session=[A-Za-z0-9._-]*' /mnt/vigil-greeter/etc/lightdm/lightdm.conf.d/*.conf 2>/dev/null | tail -1
+                  sudo grep -aoE 'Greeter.*(vigil-greeter|lightdm-gtk-greeter)|Starting greeter: [A-Za-z0-9._-]*' \
+                      /mnt/vigil-greeter/var/log/lightdm/lightdm.log 2>/dev/null | tail -3
+                  sudo umount /mnt/vigil-greeter
+              fi
+              sudo losetup -d "$DEV" || true
+          fi)
+echo "--- the greeter lightdm was told to run, and ran:"; printf '%s\n' "$GREETER"
+case "$GREETER" in
+    *lightdm-gtk-greeter*)
+        if ! printf '%s' "$GREETER" | grep -q 'vigil-greeter'; then
+            echo "::error::lightdm ran stock lightdm-gtk-greeter, not VIGIL's gate. The login screen in the pictures is Debian's, so it proves the display stack and the auth path and says nothing about the product's front door."
+            exit 1
+        fi
+        ;;
+esac
+if ! printf '%s' "$GREETER" | grep -q 'vigil-greeter'; then
+    echo "::warning::nothing in the installed system's own lightdm log names vigil-greeter; the picture is the only evidence of which greeter drew"
+fi
+
 # a picture of the console is not a picture of the greeter: the greeter is a
 # drawn screen and compresses to far more than a text console does.
 if [ "$(size auth-before)" -lt 10000 ]; then
