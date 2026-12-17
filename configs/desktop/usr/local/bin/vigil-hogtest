@@ -112,13 +112,21 @@ say "--- user manager: $(systemctl --user is-system-running 2>&1 | head -1)"
 say "--- runtime dir: ${XDG_RUNTIME_DIR:-unset}"
 ( printf '\n' | VIGIL_MEM_HIGH=40% VIGIL_MEM_MAX=45% /usr/local/bin/vigil-guard vigil-hog >/tmp/vigil-hog.out 2>&1; echo "guard exit=$?" >>/tmp/vigil-hog.out ) &
 
-# the kill should land well inside five minutes, even on an emulated machine
+# The kill lands quickly on real hardware. Under software emulation the hog has
+# to fault in three gigabytes of pages first, and boot test 22 waited 300 s and
+# then reported "stopped: no" about a hog that was still filling memory. The
+# wait is longer and it says what it is waiting for, every minute, so a slow
+# machine and a dead launch cannot look the same again.
 i=0
 stopped=no
-while [ "$i" -lt 300 ]; do
+while [ "$i" -lt 600 ]; do
     if [ -s "$RECORD" ] && grep -q '"tool":"vigil-hog"' "$RECORD" 2>/dev/null; then
         stopped=yes
         break
+    fi
+    if [ $((i % 60)) -eq 0 ] && [ "$i" -gt 0 ]; then
+        rss=$(ps -eo rss,args 2>/dev/null | grep -E 'vigil-hog|vigil-guard' | grep -v grep | awk '{printf "%d MB ", $1/1024}')
+        say "--- waiting ${i}s: hog/guard rss ${rss:-none}"
     fi
     i=$((i + 1)); sleep 1
 done
