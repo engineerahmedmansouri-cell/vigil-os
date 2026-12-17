@@ -150,6 +150,24 @@ jobs:
             echo "::error::the hog test did not pass; see the block above"
             exit 1
           fi
+          # The record is what the panel reads, so the gate reads the number and
+          # not just the line. A zero in peak_bytes is a claim that the tool used
+          # no memory, which cannot be true of a tool the kernel killed at 45% of
+          # RAM: boot tests 23 to 28 all wrote 0, because the scope's cgroup is
+          # released when the tool exits and MemoryPeak is "[not set]" by then.
+          # A line that parses and always says zero is worse than one that fails.
+          PEAK=$(grep -o '"peak_bytes":[^,}]*' serial.log | tail -1 | cut -d: -f2)
+          if [ -z "$PEAK" ]; then
+            echo "::error::the stop record carries no peak_bytes field at all"
+            exit 1
+          fi
+          case "$PEAK" in
+            null|0)
+              echo "::error::the stop record says peak_bytes=$PEAK, so the number the panel shows is not a measurement of anything"
+              exit 1
+              ;;
+          esac
+          echo "the stop record carries a measured peak: $PEAK bytes"
 
       - name: Say what was found
         if: always()

@@ -23,6 +23,17 @@ echo "$@" > "$STUB_LOG"
 exit 137
 """
 
+STUB_SYSTEMCTL_NOT_SET = """#!/bin/sh
+# what systemd actually answers once the scope's cgroup is released
+for a in "$@"; do
+    case "$a" in
+        Result) echo "oom-kill"; exit 0 ;;
+        MemoryPeak) echo "[not set]"; exit 0 ;;
+    esac
+done
+exit 0
+"""
+
 STUB_SYSTEMCTL = """#!/bin/sh
 # $1 show, $2 unit, then -p Property --value
 for a in "$@"; do
@@ -81,6 +92,31 @@ class Guard(unittest.TestCase):
         self.assertEqual(rec["reason"], "oom-kill")
         self.assertEqual(rec["peak_bytes"], 1610612736)
         self.assertEqual(rec["limit"], "45%")
+
+    def test_a_peak_that_could_not_be_read_is_null_not_zero(self):
+        # Boot tests 23 to 28 all recorded "peak_bytes":0 for a tool the kernel
+        # had just killed at 45% of RAM. The cgroup is released when the scope
+        # ends, so MemoryPeak is "[not set]" by the time it is asked for, and the
+        # zero that was written to make the line parse is a claim the guard
+        # cannot support. A record that says null is honest; a zero is a lie
+        # nobody looks at twice.
+        with open(os.path.join(self.bin, "systemctl"), "w", encoding="utf-8") as fh:
+            fh.write(STUB_SYSTEMCTL_NOT_SET)
+        self.run_guard()
+        with open(self.record, encoding="utf-8") as fh:
+            rec = json.loads(fh.read().strip().splitlines()[-1])
+        self.assertEqual(rec["reason"], "oom-kill")
+        self.assertIsNone(rec["peak_bytes"],
+                          "an unreadable peak has to be null, not 0")
+
+    def test_the_peak_is_sampled_while_the_scope_is_alive(self):
+        # the sampler is the fix, so the guard has to start one: a peak read only
+        # after the tool is gone is a peak that does not exist
+        with open(GUARD, encoding="utf-8") as fh:
+            body = fh.read()
+        self.assertIn("memory.peak", body)
+        self.assertIn("sampler=$!", body)
+        self.assertIn('kill "$sampler"', body)
 
     def test_tools_run_in_their_own_slice_not_the_sessions(self):
         self.run_guard()

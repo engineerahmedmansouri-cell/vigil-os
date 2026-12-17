@@ -51,6 +51,15 @@ class LastKill(unittest.TestCase):
 
 
 class Describe(unittest.TestCase):
+    def test_a_record_with_no_peak_says_unknown_rather_than_zero(self):
+        # the guard writes null when it could not read a peak; the sentence has
+        # to say so instead of claiming the tool used no memory
+        line = contain.describe({
+            "ts": "2026-12-17T08:47:23+00:00", "tool": "vigil-hog",
+            "reason": "signal-15", "peak_bytes": None, "limit": "45%"})
+        self.assertIn("peak unknown", line)
+        self.assertNotIn("peak 0", line)
+
     def test_oom_kill_names_tool_time_ceiling_and_peak(self):
         line = contain.describe({
             "ts": "2026-12-16T14:03:11+00:00", "tool": "vigil-hog",
