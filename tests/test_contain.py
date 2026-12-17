@@ -116,3 +116,12 @@ class TheGuardFindsTheCgroupItMeasures(unittest.TestCase):
         # still said signal-15 because that is what the scope's shell reported
         self.assertIn('memory.events', self.script)
         self.assertIn('result="oom-kill"', self.script)
+
+    def test_the_scope_itself_reports_what_the_cgroup_saw(self):
+        # the scope's own shell is inside the cgroup and survives the tool, so it
+        # can read memory.peak and memory.events at the moment the cgroup is
+        # about to be released - which is the only way to catch an oom_kill that
+        # lands between two samples
+        self.assertIn('scope_probe', self.script)
+        self.assertIn('memory.events', self.script)
+        self.assertIn('oom_kill=', self.script)

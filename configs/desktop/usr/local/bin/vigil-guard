@@ -67,6 +67,32 @@ if command -v systemd-run >/dev/null 2>&1; then
     # worse than a failure, because nobody looks at it again.
     peak_file=$(mktemp 2>/dev/null) || peak_file="/tmp/vigil-peak-$$"
     : >"$peak_file" 2>/dev/null || true
+    # The most exact witness of what the tool did is the scope's own shell: it
+    # runs inside the cgroup, and it is still inside it after the tool dies, so
+    # it can read memory.peak and memory.events at the moment the cgroup is
+    # about to be released. Sampling from outside cannot be that precise - boot
+    # test 34 sampled six times, got the peak right, and still missed the
+    # kernel's oom_kill counter because its last sample landed a moment before
+    # the kill - so the record said "signal-15" for a tool stopped at the
+    # ceiling.
+    scope_probe="$peak_file.scope"
+    probe_script="$peak_file.run"
+    cat >"$probe_script" <<'WRAPPER'
+#!/bin/sh
+# inside the scope's cgroup: run the tool, then read the cgroup's own numbers
+probe="$1"; shift
+"$@"
+status=$?
+cg=$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null)
+dir="/sys/fs/cgroup$cg"
+{
+    printf 'status=%s\n' "$status"
+    printf 'peak=%s\n' "$(cat "$dir/memory.peak" 2>/dev/null)"
+    awk '$1 == "oom_kill" { print "oom_kill=" $2 }' "$dir/memory.events" 2>/dev/null
+} >"$probe" 2>/dev/null
+exit "$status"
+WRAPPER
+    chmod 700 "$probe_script" 2>/dev/null || true
     (
         # Ask systemd where the scope's cgroup is rather than guessing the path:
         # the manager's own layout differs between a session scope and a
@@ -115,7 +141,7 @@ if command -v systemd-run >/dev/null 2>&1; then
     run_err=$(systemd-run --user --scope --quiet --unit="$unit" --slice=vigil-tools.slice \
         -p MemoryHigh="$MEM_HIGH" -p MemoryMax="$MEM_MAX" -p MemorySwapMax=0 \
         -p CollectMode=inactive-or-failed \
-        -- /bin/sh -c '"$@"' _ "$cmd" 2>&1 >/dev/null)
+        -- /bin/sh "$probe_script" "$scope_probe" "$cmd" 2>&1 >/dev/null)
     status=$?
     if [ -n "$run_err" ]; then
         printf 'VIGIL: the scope for %s did not start. systemd-run said: %s\n' "$cmd" "$run_err"
@@ -137,6 +163,13 @@ if command -v systemd-run >/dev/null 2>&1; then
     [ "$sampled" -gt "$peak" ] && peak="$sampled"
     oom_kills=$(sort -n "$peak_file.oom" 2>/dev/null | tail -1)
     case "$oom_kills" in ''|*[!0-9]*) oom_kills=0 ;; esac
+    # what the scope's own shell saw, which is the sharpest evidence there is
+    probe_peak=$(sed -n 's/^peak=//p' "$scope_probe" 2>/dev/null)
+    case "$probe_peak" in ''|*[!0-9]*) probe_peak=0 ;; esac
+    probe_oom=$(sed -n 's/^oom_kill=//p' "$scope_probe" 2>/dev/null)
+    case "$probe_oom" in ''|*[!0-9]*) probe_oom=0 ;; esac
+    [ "$probe_oom" -gt "$oom_kills" ] && oom_kills="$probe_oom"
+    [ "$probe_peak" -gt "$peak" ] && peak="$probe_peak"
     samples=$(cat "$peak_file.count" 2>/dev/null || echo 0)
     case "$samples" in ''|*[!0-9]*) samples=0 ;; esac
     if [ "$samples" -eq 0 ]; then
@@ -151,7 +184,8 @@ if command -v systemd-run >/dev/null 2>&1; then
     else
         printf 'VIGIL: %s memory samples taken while %s ran\n' "$samples" "$cmd"
     fi
-    rm -f "$peak_file" "$peak_file.count" "$peak_file.oom" 2>/dev/null || true
+    rm -f "$peak_file" "$peak_file.count" "$peak_file.oom" \
+          "$scope_probe" "$probe_script" 2>/dev/null || true
     # a peak nobody could read is null, not zero: the bar says "unknown" and the
     # record does not claim the tool used no memory at all
     case "$peak" in ''|0) peak_json=null ;; *) peak_json="$peak" ;; esac
