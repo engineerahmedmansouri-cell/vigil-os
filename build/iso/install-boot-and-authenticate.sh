@@ -280,6 +280,18 @@ GREETER=$(START=$(sudo sfdisk -d install.img 2>/dev/null \
                   if sudo test -d /mnt/vigil-greeter/home/vigil/.config; then
                       sudo ls -la /mnt/vigil-greeter/home/vigil/.config 2>/dev/null | head -12
                   fi
+                  echo "--- the session's own log (what it started):"
+                  sudo tail -20 /mnt/vigil-greeter/home/vigil/.cache/vigil/session.log 2>/dev/null \
+                      || echo "  (no session log)"
+                  sudo tail -10 /mnt/vigil-greeter/home/vigil/.cache/vigil/bar.log 2>/dev/null || true
+                  echo "--- the desktop layout the session reads:"
+                  sudo ls /mnt/vigil-greeter/etc/xdg/xfce4/xfconf/xfce-perchannel-xml 2>/dev/null \
+                      || echo "  (no /etc/xdg/xfce4/xfconf/xfce-perchannel-xml)"
+                  if sudo test -d /mnt/vigil-greeter/xdg; then
+                      echo "STRAY-XDG: yes"
+                  else
+                      echo "STRAY-XDG: no"
+                  fi
                   if sudo test -d /mnt/vigil-greeter/home/vigil/.config/xfce4 \
                      || sudo test -d /mnt/vigil-greeter/home/vigil/.cache/sessions \
                      || sudo test -d /mnt/vigil-greeter/home/vigil/.config/xfce4-session; then
@@ -339,6 +351,18 @@ elif printf '%s' "$GREETER" | grep -q 'HOME-SESSION-FILES: yes'; then
 else
     echo "::error::the right password never started a session: logind logged no session for the account the installer made, and the account's home has no session files in it"
     grep -aE 'of user ' installed-serial.log | tail -5 || true
+    fail=1
+fi
+if printf '%s' "$GREETER" | grep -q 'STRAY-XDG: yes'; then
+    echo "::error::the installer left configs/desktop/xdg in /xdg on the installed machine. The ISO build maps that tree into /etc/xdg, so a machine installed from the same tree got its panel layout, mimeapps.list and helpers.rc in a directory nothing reads."
+    fail=1
+fi
+if printf '%s' "$GREETER" | grep -q 'no /etc/xdg/xfce4/xfconf/xfce-perchannel-xml'; then
+    echo "::error::the installed machine has no /etc/xdg/xfce4/xfconf/xfce-perchannel-xml, so the session has no VIGIL panel layout to read"
+    fail=1
+fi
+if printf '%s' "$GREETER" | grep -q 'NOT started: vigil-bar'; then
+    echo "::error::the session could not find the VIGIL bar launcher, so the desktop it opened has no bar"
     fail=1
 fi
 if ! printf '%s' "$GREETER" | grep -q "asking lightdm to start session 'vigil'"; then

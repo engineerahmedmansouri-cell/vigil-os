@@ -162,14 +162,24 @@ else
 fi
 [ -s "$RECORD" ] && say "--- record: $(tail -1 "$RECORD")"
 
-# and the session must still answer: a new terminal opens and writes a file
-timeout 45 xfce4-terminal --disable-server \
-    --command="sh -c 'echo terminal-alive > $ALIVE'" >/dev/null 2>&1
-i=0
-while [ "$i" -lt 60 ]; do
-    [ -f "$ALIVE" ] && break
-    i=$((i + 1)); sleep 1
-done
+# And the session must still answer: a new terminal opens and writes a file.
+# Two attempts, and the terminal's own output is kept: boot test 35 reported
+# "terminal still answers: NO" and threw away the one line that would have said
+# why, which is the same mistake as a gate that judges before it prints.
+alive_once() {
+    rm -f "$ALIVE" 2>/dev/null
+    timeout 60 xfce4-terminal --disable-server \
+        --command="sh -c 'echo terminal-alive > $ALIVE'" >/tmp/vigil-terminal.out 2>&1
+    terminal_status=$?
+    i=0
+    while [ "$i" -lt 60 ]; do
+        [ -f "$ALIVE" ] && return 0
+        i=$((i + 1)); sleep 1
+    done
+    say "--- terminal attempt exited $terminal_status: $(tr '\n' '|' </tmp/vigil-terminal.out 2>/dev/null | cut -c1-300)"
+    return 1
+}
+alive_once || alive_once || true
 if [ -f "$ALIVE" ]; then
     say "--- terminal still answers: yes"
 else

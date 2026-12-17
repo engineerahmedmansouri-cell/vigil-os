@@ -522,6 +522,14 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                 "image (autologin, the serial probe), and an installed system "
                 "gets none of it.",
          "cmds": [["cp", "-a", os.path.join(tree_root, "configs", "desktop") + "/.", "/mnt/"],
+                  # configs/desktop/xdg is a staging name for /etc/xdg, the way
+                  # the ISO build maps it file by file. Copying the tree verbatim
+                  # left it in /xdg on the installed machine, where nothing reads
+                  # it: install test 58's session came up with the VIGIL wallpaper
+                  # and first-run window and no VIGIL bar, because the panel
+                  # layout it needs was sitting in a directory with the wrong name.
+                  ["cp", "-a", "/mnt/xdg/.", "/mnt/etc/xdg/"],
+                  ["rm", "-rf", "/mnt/xdg"],
                   ["cp", os.path.join(tree_root, "configs", "desktop", "etc",
                                       "apt", "sources.list"),
                    "/mnt/etc/apt/sources.list"],

@@ -170,6 +170,14 @@ WRAPPER
     case "$probe_oom" in ''|*[!0-9]*) probe_oom=0 ;; esac
     [ "$probe_oom" -gt "$oom_kills" ] && oom_kills="$probe_oom"
     [ "$probe_peak" -gt "$peak" ] && peak="$probe_peak"
+    # whether the scope's own probe arrived at all: without this line a missing
+    # probe and a probe that said "no kill" look identical from outside
+    if [ -s "$scope_probe" ]; then
+        printf 'VIGIL: the scope reported %s\n' \
+            "$(tr '\n' ' ' <"$scope_probe" 2>/dev/null | cut -c1-200)"
+    else
+        printf 'VIGIL: the scope wrote no probe, so its own peak and oom count are missing\n'
+    fi
     samples=$(cat "$peak_file.count" 2>/dev/null || echo 0)
     case "$samples" in ''|*[!0-9]*) samples=0 ;; esac
     if [ "$samples" -eq 0 ]; then
