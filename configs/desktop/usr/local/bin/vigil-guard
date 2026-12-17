@@ -49,6 +49,12 @@ if command -v systemd-run >/dev/null 2>&1; then
     # process is gone, which is the only reason the Result below can still be
     # read once the kernel has killed the tool. Without it the scope is
     # garbage-collected on exit and the kill has no name attached.
+    # The tool runs under a one-line shell, and that is not decoration: when the
+    # kernel kills the tool inside the cgroup, the shell is the scope's main
+    # process and it reports 128+signal. Boot tests 23, 24 and 25 all killed the
+    # tool and the guard saw status 0 with no Result, so it wrote no record and
+    # the test said "stopped: no" about a process the kernel had just killed.
+    #
     # stderr is kept: when the scope cannot be created, systemd-run says why,
     # and boot test 20 showed what the alternative looks like - a tool that was
     # never started, a guard that said nothing, and a containment test that
@@ -56,7 +62,7 @@ if command -v systemd-run >/dev/null 2>&1; then
     run_err=$(systemd-run --user --scope --quiet --unit="$unit" --slice=vigil-tools.slice \
         -p MemoryHigh="$MEM_HIGH" -p MemoryMax="$MEM_MAX" -p MemorySwapMax=0 \
         -p CollectMode=inactive-or-failed \
-        -- "$cmd" 2>&1 >/dev/null)
+        -- /bin/sh -c '"$@"' _ "$cmd" 2>&1 >/dev/null)
     status=$?
     if [ -n "$run_err" ]; then
         printf 'VIGIL: the scope for %s did not start. systemd-run said: %s\n' "$cmd" "$run_err"
