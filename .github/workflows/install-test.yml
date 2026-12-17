@@ -206,8 +206,12 @@ jobs:
           W="$RUNNER_TEMP/install-test"; cd "$W"
           LOOP=$(sudo losetup --find --show --partscan install.img)
           # the same missing node as inside the installer, on the host this
-          # time: install test 17 mounted nothing because /dev/loop1p2 did not
-          # exist after losetup --partscan. Same helper, same rule.
+          # time: install tests 17 and 18 mounted nothing because /dev/loop1p2
+          # did not exist after losetup --partscan. --partscan sets the flag,
+          # it does not guarantee a scan has happened, so the kernel is asked
+          # to read the table and only then are the nodes made. Same helper,
+          # same rule.
+          sudo partx -u "$LOOP" 2>/dev/null || sudo blockdev --rereadpt "$LOOP" 2>/dev/null || true
           sudo python3 "$GITHUB_WORKSPACE/build/iso/ensure-parts.py" "${LOOP}p1" "${LOOP}p2"
           sudo mkdir -p /mnt/installed
           sudo mount "${LOOP}p2" /mnt/installed
