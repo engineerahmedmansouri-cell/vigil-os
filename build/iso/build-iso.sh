@@ -674,6 +674,11 @@ cp /opt/vigil/desktop-live/etc/lightdm/lightdm.conf.d/50-vigil-autologin.conf /e
 cp /opt/vigil/desktop/etc/lightdm/lightdm.conf.d/60-vigil-greeter.conf /etc/lightdm/lightdm.conf.d/
 mkdir -p /usr/share/xgreeters
 cp /opt/vigil/desktop/usr/share/xgreeters/vigil-greeter.desktop /usr/share/xgreeters/
+# the gate's log directory, made before lightdm starts: the greeter runs as the
+# lightdm user and cannot create a directory under /var/log itself, so without
+# this rule it has nowhere to say what it did (install test 54)
+install -D -m 0644 /opt/vigil/desktop/usr/lib/tmpfiles.d/vigil-greeter.conf \
+    /usr/lib/tmpfiles.d/vigil-greeter.conf
 # the serial-console probe: live only, and it does nothing unless /dev/ttyS0
 install -m 0644 /opt/vigil/desktop-live/etc/systemd/system/vigil-probe.service /etc/systemd/system/vigil-probe.service
 install -m 0644 /opt/vigil/desktop-live/etc/systemd/system/vigil-probe-session.service /etc/systemd/system/vigil-probe-session.service

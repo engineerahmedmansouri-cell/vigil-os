@@ -59,6 +59,10 @@ RULES = [
     ("etc/vigil/", "vigil-toolctl", False),
     ("usr/share/applications/", "desktop-file-utils", True),
     ("usr/local/bin/", "bash", True),
+    # the gate's log directory: systemd-tmpfiles makes it at boot, before
+    # lightdm runs, which is the only way a greeter running as the lightdm user
+    # gets a writable directory under /var/log
+    ("usr/lib/tmpfiles.d/", "systemd", True),
     ("etc/live/", "live-config", True),
     ("etc/skel/", "bash", True),
     ("etc/environment", "pam", True),

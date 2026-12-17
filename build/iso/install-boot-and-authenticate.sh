@@ -225,10 +225,31 @@ GREETER=$(START=$(sudo sfdisk -d install.img 2>/dev/null \
                   # password. Install test 49 typed a password into the card and
                   # nothing happened at all - no refusal, no session - and the
                   # only place that says which of those it was is this file.
+                  echo "--- the directories the gate could log in:"
+                  for d in var/log/vigil var/log/lightdm var/lib/lightdm; do
+                      sudo ls -ld "/mnt/vigil-greeter/$d" 2>/dev/null || echo "  (no /$d)"
+                  done
+                  sudo ls -l /mnt/vigil-greeter/var/log/lightdm 2>/dev/null | head -10 || true
                   echo "--- the greeter's own log:"
-                  sudo tail -25 /mnt/vigil-greeter/var/log/lightdm/vigil-greeter.log 2>/dev/null \
-                      || sudo tail -25 /mnt/vigil-greeter/tmp/vigil-greeter.log 2>/dev/null \
-                      || echo "  (no greeter log)"
+                  # Every path the gate will try, in its own order. Install test
+                  # 54's gate ran and left no log at all: it read /var/log/vigil,
+                  # which did not exist, fell back to /var/log/lightdm, which is
+                  # root's, and then to /tmp, which the power-off emptied. The
+                  # rule is: find it wherever it went, and say which.
+                  FOUND=""
+                  for log in var/log/vigil/greeter.log var/log/lightdm/vigil-greeter.log \
+                             var/lib/lightdm/vigil-greeter.log tmp/vigil-greeter.log; do
+                      if sudo test -s "/mnt/vigil-greeter/$log"; then
+                          FOUND="/$log"
+                          echo "  (at /$log)"
+                          sudo tail -30 "/mnt/vigil-greeter/$log"
+                          break
+                      fi
+                  done
+                  if [ -z "$FOUND" ]; then
+                      echo "  (no greeter log anywhere)"
+                  fi
+                  echo "GREETER-LOG-FOUND: ${FOUND:-none}"
                   echo "--- lightdm's greeter log:"
                   sudo tail -15 /mnt/vigil-greeter/var/log/lightdm/x-0-greeter.log 2>/dev/null || echo "  (none)"
                   echo "--- the seat log:"
@@ -262,6 +283,10 @@ case "$GREETER" in
 esac
 if ! printf '%s' "$GREETER" | grep -q 'vigil-greeter'; then
     echo "::warning::nothing in the installed system's own lightdm log names vigil-greeter; the picture is the only evidence of which greeter drew"
+fi
+if printf '%s' "$GREETER" | grep -q 'GREETER-LOG-FOUND: none'; then
+    echo "::error::the gate left no log of what it did. A card that refuses a password and a card that opens a session look the same in a picture, so the log is what makes the difference readable: the greeter writes it as the lightdm user, and there is no directory it can write to."
+    fail=1
 fi
 if ! grep -aqE 'of user vigil' installed-serial.log; then
     echo "::error::the right password never started a session: logind logged no session for the account the installer made"

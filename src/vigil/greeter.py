@@ -45,25 +45,44 @@ from . import facts, motion, ui  # noqa: E402
 # wherever LightDM decided to put it, and install test 49 typed a password into
 # the card and left no trace of what the card did with it. Never the password
 # itself: only what was attempted and what came back.
-# /var/log/lightdm is the one log directory the greeter's own user can write to:
-# the first version wrote to /var/log/vigil and the mkdir failed as the lightdm
-# user, so the gate that was supposed to explain itself explained nothing.
-LOG_PATH = os.environ.get("VIGIL_GREETER_LOG", "/var/log/lightdm/vigil-greeter.log")
+#
+# Which directory that file lives in took two install tests to get right, and
+# the lesson is that a greeter cannot create one for itself. It runs as the
+# lightdm user, /var/log is root's, and the lightdm package's own log directory
+# is root-owned too: install test 54's gate drew the card, refused a wrong
+# password and left no log anywhere, because every path it tried was either
+# unwritable or on a tmpfs that the power-off threw away. So the directory is
+# created for it - /var/log/vigil, by the tmpfiles.d rule this package ships -
+# and the list below is the fallback order, with the path that actually worked
+# printed on the first line of the log.
+LOG_CANDIDATES = tuple(
+    p for p in (os.environ.get("VIGIL_GREETER_LOG"),
+                "/var/log/vigil/greeter.log",
+                "/var/log/lightdm/vigil-greeter.log",
+                "/var/lib/lightdm/vigil-greeter.log",
+                "/tmp/vigil-greeter.log") if p)
+LOG_PATH = None          # set by the first successful write
 
 
 def note(message):
-    try:
-        os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
-        with open(LOG_PATH, "a") as fh:
-            fh.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S"), message))
-    except OSError:
-        # last resort: somewhere every user can write, so a permission problem
-        # in one directory does not silence the gate entirely
+    global LOG_PATH
+    line = "%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S"), message)
+    for path in ((LOG_PATH,) if LOG_PATH else ()) + LOG_CANDIDATES:
         try:
-            with open("/tmp/vigil-greeter.log", "a") as fh:
-                fh.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S"), message))
+            directory = os.path.dirname(path)
+            if directory:
+                os.makedirs(directory, exist_ok=True)
+            with open(path, "a") as fh:
+                if fh.tell() == 0:
+                    fh.write("# this is the VIGIL gate's own log; it writes here because "
+                             "nothing else recorded what the gate did\n")
+                fh.write(line)
         except OSError:
-            pass
+            continue
+        if LOG_PATH != path:
+            LOG_PATH = path
+            print("logging to %s" % path)
+        break
     print(message)
 
 try:
@@ -76,6 +95,56 @@ except (ValueError, ImportError):
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 SYSTEM_NAME = "VIGIL"
+
+# The card names the machine, not a person, so it has no user name field - which
+# means the greeter has to know whose password it is holding. Install test 54
+# showed why that matters: the gate asked LightDM to authenticate the account it
+# was running as ("lightdm", because that is whose process it is), so the
+# password the installer set could never open the session. The account is the
+# machine's operator: named in /etc/vigil/greeter-user when someone says so, and
+# otherwise the single human account on the machine.
+USER_FILE = os.environ.get("VIGIL_GREETER_USER_FILE", "/etc/vigil/greeter-user")
+AUTH_TIMEOUT_S = 10       # how long the card waits for the login service
+NOBODY_SHELLS = ("", "/bin/false", "/usr/bin/false", "/bin/sync",
+                 "/sbin/nologin", "/usr/sbin/nologin", "/bin/nologin")
+
+
+def human_accounts():
+    """Accounts a person can log in with: a real uid, a real shell."""
+    import pwd
+    out = []
+    try:
+        entries = pwd.getpwall()
+    except OSError:                              # pragma: no cover - no passwd db
+        return out
+    for ent in entries:
+        if ent.pw_uid < 1000 or ent.pw_uid >= 60000:
+            continue
+        if ent.pw_name in ("lightdm", "nobody"):
+            continue
+        if ent.pw_shell in NOBODY_SHELLS:
+            continue
+        out.append(ent.pw_name)
+    return sorted(out)
+
+
+def login_account():
+    """(account, why). account is None when the machine cannot say."""
+    try:
+        with open(USER_FILE) as fh:
+            named = fh.read().strip()
+    except OSError:
+        named = ""
+    if named:
+        return named, "%s names it" % USER_FILE
+    accounts = human_accounts()
+    if len(accounts) == 1:
+        return accounts[0], "the only human account on this machine"
+    if not accounts:
+        return None, "no human account exists"
+    return None, "%d human accounts (%s) and no %s" % (
+        len(accounts), ", ".join(accounts), USER_FILE)
+
 BG = (0.039, 0.055, 0.078)          # #0A0E14
 LINE = (0.106, 0.133, 0.172)        # #1B222C
 ACCENT = (1.0, 0.416, 0.0)          # #FF6A00
@@ -192,6 +261,10 @@ class Gate(Gtk.Window):
         self.state = state or "ready"
         self.demo = HAVE_LIGHTDM is False if demo is None else demo
         self.greeter = None
+        self.login_user, self.login_why = login_account()
+        if user:
+            self.login_user, self.login_why = user, "named on the command line"
+        self.pending_secret = None
         self.username = user or facts.greeting_name()[1]
         # LightDM's conversation state: a prompt has to be waiting before a
         # password can be handed over, and the refusal text arrives as a message.
@@ -338,6 +411,28 @@ class Gate(Gtk.Window):
         spaced(self.login_label, 2.4)
         who.pack_start(self.login_label, False, False, 0)
         card.pack_start(who, False, False, 0)
+
+        label = Gtk.Label(label="LOGIN")
+        label.get_style_context().add_class("field-label")
+        spaced(label, 2.4)
+        label.set_xalign(0)
+        self.user_label = label
+        card.pack_start(label, False, False, 4)
+
+        # Only on a machine the greeter cannot answer for: more than one account
+        # and nothing saying which one this card belongs to. A single-operator
+        # machine - what the installer makes - never sees this row.
+        self.user_entry = Gtk.Entry()
+        self.user_entry.get_style_context().add_class("pw")
+        self.user_entry.set_placeholder_text("account")
+        self.user_entry.set_text(self.login_user or "")
+        self.user_entry.connect("activate", lambda _e: self.entry.grab_focus())
+        card.pack_start(self.user_entry, False, False, 0)
+        if self.login_user:
+            # no_show_all, or show_all() puts the row back on the card
+            for widget in (self.user_label, self.user_entry):
+                widget.set_no_show_all(True)
+                widget.hide()
 
         label = Gtk.Label(label="PASSWORD")
         label.get_style_context().add_class("field-label")
@@ -675,10 +770,18 @@ class Gate(Gtk.Window):
         if action in ("shutdown", "restart", "logout"):
             Gtk.main_quit()
 
-    def _on_prompt(self, _greeter, _text, prompt_type):
+    def _on_prompt(self, _greeter, text, prompt_type):
         """LightDM is asking for something. A secret prompt is the password."""
+        if prompt_type != LightDM.PromptType.SECRET:
+            # A visible prompt is the login name, which the card already holds.
+            note("lightdm asked for a visible answer: %r" % (text,))
+            return ""
         self.prompt_waiting = True
-        return 0 if prompt_type == LightDM.PromptType.SECRET else ""
+        secret = self.pending_secret
+        if secret is not None:
+            self.pending_secret = None
+            GLib.idle_add(self._send_pending, secret)
+        return 0
 
     def _on_message(self, _greeter, text, _message_type):
         """What LightDM wants the person to be told - a refusal lives here."""
@@ -703,27 +806,34 @@ class Gate(Gtk.Window):
         if not secret:
             self._fail("empty password")
             return
+        if self.greeter is None:
+            self.phase = "auth"
+            note("submit: %d characters, no lightdm connection, demo result"
+                 % len(secret))
+            GLib.timeout_add(motion.STANDARD_MS, self._demo_result, secret)
+            return
+        user = self.login_user or self.user_entry.get_text().strip()
+        if not user:
+            self._fail("no account to open")
+            return
         self.phase = "auth"
         self.err.hide()
-        note("submit: %d characters, phase %s, lightdm %s"
-             % (len(secret), self.phase, "connected" if self.greeter is not None else "absent"))
-        if self.greeter is not None:
-            if not self.prompt_waiting:
-                note("submit with no prompt waiting; asking the login service to try again")
-                self.phase = "ready"
-                self._fail("the login service is not ready")
-                return
-            self.prompt_waiting = False
-            self.greeter.respond(secret)
-            # A gate that waits forever for an answer it is not going to get is
-            # a gate nobody can log in through, and it looks exactly like a
-            # correct password doing nothing: install test 49 typed a wrong
-            # password, then the right one, and the second attempt was ignored
-            # because the first was still waiting. Ten seconds, then say so and
-            # let the person try again.
-            GLib.timeout_add_seconds(10, self._auth_timeout)
-        else:
-            GLib.timeout_add(motion.STANDARD_MS, self._demo_result, secret)
+        # Every attempt starts a new authentication. LightDM ends the
+        # conversation when it refuses one, and install test 54 typed a wrong
+        # password and then the right one: the second attempt was answered with
+        # "the login service is not ready" because the first conversation was
+        # already closed, so the right password was never tried at all.
+        self.prompt_waiting = False
+        self.pending_secret = secret
+        note("submit: %d characters for %r; starting an authentication (%s)"
+             % (len(secret), user, self.login_why))
+        try:
+            self.greeter.authenticate(user)
+        except Exception as exc:                 # noqa: BLE001
+            note("authenticate(%r) raised: %s" % (user, exc))
+            self._fail("the login service refused the attempt")
+            return
+        GLib.timeout_add_seconds(AUTH_TIMEOUT_S, self._auth_timeout)
 
     def _demo_result(self, secret):
         if secret == os.environ.get("VIGIL_DEMO_PASSWORD", "vigil"):
@@ -732,9 +842,18 @@ class Gate(Gtk.Window):
             self._fail("wrong password")
         return False
 
+    def _send_pending(self, secret):
+        """Hand the password over as soon as LightDM asks for it."""
+        if self.greeter is not None and self.prompt_waiting:
+            self.prompt_waiting = False
+            self.greeter.respond(secret)
+        return False
+
     def _fail(self, message):
         note("refused: %s" % message)
         self.phase = "ready"
+        self.pending_secret = None
+        self.prompt_waiting = False
         self.fail_message = message
         self.err.set_text(message)
         self.err.show()
@@ -784,6 +903,7 @@ class Gate(Gtk.Window):
     # -- lightdm -----------------------------------------------------------
     def connect_lightdm(self):
         if not HAVE_LIGHTDM:
+            note("no lightdm greeter library on this machine; demo mode, no session will start")
             return False
         try:
             self.greeter = LightDM.Greeter()
@@ -798,9 +918,8 @@ class Gate(Gtk.Window):
             # (install test 52).
             self.greeter.connect("show-prompt", self._on_prompt)
             self.greeter.connect("show-message", self._on_message)
-            self.username = self.greeter.get_authentication_user() or self.username
-            note("lightdm connected, authenticating as %r" % (self.username,))
-            self.greeter.authenticate(self.username)
+            note("lightdm connected; the card will open %r (%s)"
+                 % (self.login_user, self.login_why))
             return True
         except Exception as exc:                 # noqa: BLE001
             note("lightdm unavailable: %s" % exc)
@@ -809,7 +928,7 @@ class Gate(Gtk.Window):
 
     def _auth_timeout(self):
         if self.phase == "auth":
-            note("no answer from the login service after 10s")
+            note("no answer from the login service after %ds" % AUTH_TIMEOUT_S)
             self._fail("no answer from the login service")
         return False
 
