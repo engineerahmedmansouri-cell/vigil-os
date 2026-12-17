@@ -46,8 +46,14 @@ docker run --rm --privileged \
       udevadm trigger --settle || true
       udevadm settle --timeout=30 || true
 
-      truncate -s 12G install.img
-      LOOP=$(losetup --find --show --partscan install.img)
+      # A trace on /work, appended after every phase, because install tests 21
+      # and 22 both ended the container two seconds after the loop device was
+      # named with nothing on stdout and nothing to explain it. What is on /work
+      # outlives the container.
+      T=/work/container-trace
+      echo "start $(date -Is)" > "$T"
+      truncate -s 12G install.img && echo "truncated" >> "$T"
+      LOOP=$(losetup --find --show --partscan install.img) && echo "loop: $LOOP" >> "$T"
       echo "loop: $LOOP"
       # the installer's status is the step's status. install tests 15 and 16
       # were green here while the install had stopped before the bootloader,
@@ -59,12 +65,14 @@ docker run --rm --privileged \
       # its status is written down, and the workflow asserts both afterwards:
       # a step that cannot say the installer ran is not a step that passed.
       rm -f /work/install.log /work/install-ran
+      echo "running the installer against $LOOP" >> "$T"
       echo "running the installer against $LOOP"
       PYTHONUNBUFFERED=1 python3 /kit/build/iso/install-drive.py \
           --disk "$LOOP" --tree /kit --confirm "$(basename "$LOOP")" \
           --debs-dir /kit/build/out/repo/pool/main/v \
           --log /work/install.log
       rc=$?
+      echo "installer-exit=$rc" >> "$T"
       echo "installer-exit=$rc"
       echo "$rc" > /work/install-ran
       exit "$rc"

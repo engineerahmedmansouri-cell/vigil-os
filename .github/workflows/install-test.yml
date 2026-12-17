@@ -196,6 +196,7 @@ jobs:
           # the container's own word that the installer ran, and its status.
           # install test 21 passed this step with no install.log and no driver
           # output at all.
+          if [ -f "$W/container-trace" ]; then echo "container trace:"; cat "$W/container-trace"; fi
           if [ ! -f "$W/install-ran" ]; then
             echo "::error::the container never reached the installer"; exit 1
           fi
