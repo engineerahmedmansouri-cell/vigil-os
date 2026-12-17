@@ -566,6 +566,12 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   ["mkdir", "-p", "/mnt/boot/grub"],
                   ["touch", "/mnt/boot/grub/grub.cfg"],
                   ["chroot", "/mnt", "update-grub"],
+                  # run 36: grub.cfg was left at 0 bytes and grub.cfg.new held
+                  # the 4503-byte configuration, with update-grub exiting 0 - its
+                  # own rename did not happen. The content is copied into place
+                  # here, which is what the rename was for.
+                  ["cp", "-f", "/mnt/boot/grub/grub.cfg.new",
+                   "/mnt/boot/grub/grub.cfg"],
                   # the same stub beside the real binary: whichever path the
                   # firmware takes, GRUB finds a configuration.
                   ["cp", "/mnt/boot/efi/EFI/BOOT/grub.cfg",
