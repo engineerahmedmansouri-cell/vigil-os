@@ -52,9 +52,21 @@ docker run --rm --privileged \
       # the installer's status is the step's status. install tests 15 and 16
       # were green here while the install had stopped before the bootloader,
       # because this line swallowed the failure with || echo.
-      python3 /kit/build/iso/install-drive.py \
+      #
+      # install test 21 then ended the container two seconds after the loop
+      # device was named, with no driver output and no /work/install.log at all,
+      # and the step still passed. So the run is announced before it starts and
+      # its status is written down, and the workflow asserts both afterwards:
+      # a step that cannot say the installer ran is not a step that passed.
+      rm -f /work/install.log /work/install-ran
+      echo "running the installer against $LOOP"
+      PYTHONUNBUFFERED=1 python3 /kit/build/iso/install-drive.py \
           --disk "$LOOP" --tree /kit --confirm "$(basename "$LOOP")" \
           --debs-dir /kit/build/out/repo/pool/main/v \
           --log /work/install.log
+      rc=$?
+      echo "installer-exit=$rc"
+      echo "$rc" > /work/install-ran
+      exit "$rc"
       losetup -d "$LOOP" || true
     '
