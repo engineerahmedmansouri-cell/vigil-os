@@ -131,6 +131,16 @@ while [ "$i" -lt 600 ]; do
     i=$((i + 1)); sleep 1
 done
 say "--- stopped: $stopped after ${i}s"
+# what systemd says about the scope itself: the guard decides whether to write
+# its one-line record from this, and boot test 24 showed the tool killed by the
+# cgroup with no record written, so the scope's own properties are printed.
+unit=$(systemctl --user list-units --all --no-legend 'vigil-tool-*' 2>/dev/null | awk '{print $1}' | head -1)
+if [ -n "$unit" ]; then
+    say "--- scope: $unit result=$(systemctl --user show "$unit" -p Result --value 2>&1) state=$(systemctl --user show "$unit" -p ActiveState --value 2>&1) exec=$(systemctl --user show "$unit" -p ExecMainStatus --value 2>&1)"
+else
+    say "--- scope: none left in the user manager"
+fi
+say "--- record: $([ -s "$RECORD" ] && tail -1 "$RECORD" || echo none)"
 # what the guard itself said, so "nothing happened" can be told apart from
 # "the launch failed and nothing was ever started"
 if [ -s /tmp/vigil-hog.out ]; then

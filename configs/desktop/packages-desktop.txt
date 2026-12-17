@@ -43,3 +43,10 @@ gir1.2-lightdm-1
 python3-gi                      # the panel's GTK binding
 gir1.2-gtk-3.0                  # the typelib python3-gi loads for GTK3
 python3-cairo                   # the first-run window draws with cairo; its absence was the 0914 bug
+# An installed machine needs a kernel and a bootloader of its own. The live
+# image gets both from the ISO build, and this list named neither, so
+# grub-install inside the installed root was "exit 127, command not found"
+# (install test 24) and the disk had no kernel to boot even with a boot entry.
+linux-image-amd64               # the kernel the installed machine boots
+grub-efi-amd64-bin              # grub-install, for the target
+grub2-common                    # the modules grub-install writes
