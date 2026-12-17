@@ -465,7 +465,13 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   # sgdisk writes the table; the kernel does not always read it
                   # back, and on a loop device it does not: the first proof run
                   # reached mkfs.vfat with /dev/loop0p1 not existing at all.
-                  ["blockdev", "--rereadpt", disk],
+                  # blockdev --rereadpt fails outright with "Device or resource
+                  # busy" when something has just read the table, which is what
+                  # stopped install test 48 four commands in. What matters is not
+                  # the ioctl's exit status but whether the kernel published the
+                  # partitions, so that is what is waited for.
+                  ["python3", os.path.join(tree_root, "build", "iso",
+                                           "reread-parts.py"), disk, p1, p2],
                   # and re-reading the table is not the same as the node
                   # existing. On a live image udev makes /dev/loop0p1; in the
                   # container the install proof runs in, nothing does, so the
