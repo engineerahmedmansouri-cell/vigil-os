@@ -489,6 +489,19 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   ["mount", p1, "/mnt/boot/efi"],
                   ["debootstrap", "--arch=amd64", "trixie", "/mnt",
                    "http://deb.debian.org/debian"]]},
+        {"title": "Write the file system table",
+         "why": "The kernel mounts the root filesystem read-only and systemd "
+                "remounts it read-write from /etc/fstab. The installer never wrote "
+                "one, so nothing did: the machine booted with a read-only root and "
+                "every unit that writes under /var failed, including systemd-logind "
+                "('Failed to set up special execution directory in /var/lib: "
+                "Read-only file system'), and lightdm cannot open a seat without "
+                "logind. That is what install tests 38 to 45 died of, five runs "
+                "after I decided it was a machine-id problem. The partitions are "
+                "named by UUID: the disk the machine is installed to is not the "
+                "disk it boots from.",
+         "cmds": [["python3", os.path.join(tree_root, "build", "iso", "write-fstab.py"),
+                   "--root", "/mnt", "--root-part", p2, "--efi-part", p1]]},
         {"title": "Put VIGIL on it",
          "why": "The tree's own configs and the tree's own sources.list, so an "
                 "installed system cannot end up pointing at different archives "

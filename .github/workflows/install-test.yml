@@ -277,6 +277,19 @@ jobs:
             sudo find /mnt/installed -maxdepth 3 -name 'grub.cfg' 2>/dev/null | head -5
             fail=1
           fi
+          # The kernel mounts the root filesystem read-only and systemd remounts
+          # it read-write from this file. Install tests 38 to 45 booted a machine
+          # with no /etc/fstab at all: the root stayed read-only, systemd-logind
+          # failed with "Failed to set up special execution directory in
+          # /var/lib: Read-only file system", and lightdm never got a seat. This
+          # is the check that would have said so before the machine was booted.
+          if sudo grep -qE '^UUID=[0-9a-fA-F-]+[[:space:]]+/[[:space:]]' /mnt/installed/etc/fstab 2>/dev/null; then
+            echo "ok: /etc/fstab names the root filesystem by UUID, so it can be remounted read-write"
+          else
+            echo "::error::the installed system has no /etc/fstab entry for /, so it boots with a read-only root and no login screen can appear"
+            sudo cat /mnt/installed/etc/fstab 2>&1 | head -5 || true
+            fail=1
+          fi
           if sudo grep -qE '^vigil:' /mnt/installed/etc/passwd; then
             echo "ok: the account exists"
           else

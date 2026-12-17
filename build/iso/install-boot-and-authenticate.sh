@@ -157,6 +157,17 @@ if ! grep -aqE 'Started lightdm|Reached target graphical' installed-serial.log; 
     echo "::error::the installed system never started a display manager or reached the graphical target"
     exit 1
 fi
+# A read-only root is the defect that cost five runs. The kernel mounts the root
+# filesystem read-only and systemd remounts it read-write from /etc/fstab; with
+# no fstab entry nothing does, so every unit that writes under /var fails,
+# systemd-logind included, and lightdm can never open a seat. The serial log
+# says it in one line, so the gate reads it before it looks at a picture.
+if grep -aq 'Read-only file system' installed-serial.log; then
+    echo "::error::the installed system booted with a read-only filesystem; every unit that writes under /var fails, systemd-logind among them, so no login screen can appear"
+    grep -a 'Read-only file system' installed-serial.log | head -3
+    exit 1
+fi
+
 # Which greeter did lightdm actually start? A login screen in a picture is not
 # proof that it is ours: stock lightdm-gtk-greeter draws one too, and reporting
 # Debian's greeter as the product's front door would be the worst kind of green.

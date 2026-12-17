@@ -52,15 +52,16 @@ class MainPathRefusesBeforeWriting(unittest.TestCase):
         result = installplan.plan("main", path, tools=lambda t: "/usr/bin/" + t,
                                   net=lambda: True, account=ACCOUNT, deb_dir=DEBS)
         self.assertTrue(result["ok"])
-        # partition, filesystems, base, account, tree, the chroot's kernel
-        # filesystems, packages, the tools Debian does not package, our
+        # partition, filesystems, base, fstab, account, tree, the chroot's
+        # kernel filesystems, packages, the tools Debian does not package, our
         # packages, the check that the machine can do what the live image does,
         # identity, bootloader
-        self.assertEqual(12, len(result["steps"]))
+        self.assertEqual(13, len(result["steps"]))
         titles = [st["title"] for st in result["steps"]]
         self.assertIn("Put VIGIL's own packages on it", titles)
         self.assertIn("Put the tools Debian does not package on it", titles)
         self.assertIn("Check the machine can do what the live image does", titles)
+        self.assertIn("Write the file system table", titles)
 
     def test_the_package_steps_cannot_stop_at_a_conffile_prompt(self):
         # install test 11 stopped with "end of file at conffile prompt" and exit
