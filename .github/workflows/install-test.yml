@@ -237,7 +237,13 @@ jobs:
           sudo losetup -D || true
           sudo losetup -j "$W/install.img" || true
           sudo mkdir -p /mnt/installed
-          sudo mount -o loop,ro,offset=$((START * 512)) install.img /mnt/installed
+          # mount -o loop,offset= refuses with "overlapping loop device exists"
+          # even after every loop on this runner is dropped (install tests 29
+          # and 30), so the device is made explicitly at the offset and mounted
+          # read-only. One loop, one range, no helper deciding.
+          ROOTDEV=$(sudo losetup --find --show --offset $((START * 512)) install.img)
+          echo "root device: $ROOTDEV"
+          sudo mount -o ro "$ROOTDEV" /mnt/installed
           fail=0
           if sudo test -x /mnt/installed/usr/bin/sudo; then
             echo "ok: /usr/bin/sudo exists and is executable"
@@ -265,6 +271,7 @@ jobs:
             echo "::error::the account the installer reported creating is not in /etc/passwd"; fail=1
           fi
           sudo umount /mnt/installed
+          sudo losetup -d "$ROOTDEV" || true
           exit "$fail"
 
       - name: Boot the installed disk, no ISO, no network
