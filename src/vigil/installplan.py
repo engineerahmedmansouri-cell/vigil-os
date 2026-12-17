@@ -517,8 +517,18 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
          "why": "EFI only, into the partition we just made. No MBR install: the "
                 "firmware this is aimed at boots EFI.",
          "cmds": [["mount", "--bind", "/dev", "/mnt/dev"],
+                  # grub-install reads /proc/devices to work out which drive it
+                  # is installing to, and a chroot with no /proc gives
+                  # "/proc/devices: fopen failed" and then "cannot find a GRUB
+                  # drive for /dev/loop0p1" (install test 25). --no-nvram keeps
+                  # it from trying to write firmware variables that a chroot
+                  # cannot reach either.
+                  ["mkdir", "-p", "/mnt/proc", "/mnt/sys"],
+                  ["mount", "-t", "proc", "proc", "/mnt/proc"],
+                  ["mount", "-t", "sysfs", "sysfs", "/mnt/sys"],
                   ["chroot", "/mnt", "grub-install", "--target=x86_64-efi",
-                   "--efi-directory=/boot/efi", "--bootloader-id=VIGIL"],
+                   "--efi-directory=/boot/efi", "--bootloader-id=VIGIL",
+                   "--no-nvram"],
                   # grub-install inside a chroot cannot write the firmware's
                   # boot variables: efivarfs is not there, and it says so and
                   # carries on. The machine then has EFI/VIGIL/grubx64.efi and
@@ -529,7 +539,9 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   ["mkdir", "-p", "/mnt/boot/efi/EFI/BOOT"],
                   ["cp", "/mnt/boot/efi/EFI/VIGIL/grubx64.efi",
                    "/mnt/boot/efi/EFI/BOOT/BOOTX64.EFI"],
-                  ["chroot", "/mnt", "update-grub"]]},
+                  ["chroot", "/mnt", "update-grub"],
+                  ["umount", "-R", "/mnt/sys"],
+                  ["umount", "-R", "/mnt/proc"]]},
     ]
     # The account is made before the tree goes on, so the first thing the new
     # system has is a way in.
