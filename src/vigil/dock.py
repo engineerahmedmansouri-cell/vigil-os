@@ -6,12 +6,15 @@ each drawn with the icon that ships with it. The dock is a dock, not a panel: no
 labels, no menus, just the five things a session starts with, in our own shape.
 """
 import os
+import subprocess
 import sys
 
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib  # noqa: E402
+
+from vigil import diag  # noqa: E402
 
 CSS = """
 window.vigildock { background-color: #0C0F14; border: 1px solid #1B222C; border-radius: 12px; }
@@ -121,18 +124,18 @@ class Dock(Gtk.Window):
         """Left click opens the tool. Nothing else, no menu."""
         if not exe:
             return
-        import subprocess
         try:
             subprocess.Popen(exe.split(), stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, start_new_session=True)
-        except Exception:                        # noqa: BLE001
-            pass
+        except (OSError, ValueError) as exc:
+            # a dock button that does nothing is the worst outcome here: the
+            # person clicked and the machine said nothing anywhere
+            diag.warn("vigil-dock", "could not start %r" % (exe,), exc)
 
     def _on_press(self, _btn, event, exe):
         """Right click offers the one extra thing a tool has: its manual."""
         if event.button != 3 or not exe:
             return False
-        import subprocess
         cmd = exe.split()[0]
         for term in (["xfce4-terminal", "-x", "sh", "-c",
                       "man %s || %s --help; exec sh" % (cmd, cmd)],

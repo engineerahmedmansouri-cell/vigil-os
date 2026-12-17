@@ -11,6 +11,7 @@ the right the four readouts the system actually measures plus the clock.
 Everything it prints is measured here and now, or it prints UNKNOWN.
 """
 import os
+import subprocess
 import sys
 import time
 
@@ -20,7 +21,7 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from vigil import checks, summary  # noqa: E402
+from vigil import checks, diag, summary  # noqa: E402
 
 ACCENT = "#FF6A00"
 DIM = "#6E7683"
@@ -96,7 +97,8 @@ class Bar(Gtk.Window):
         n = 0
         try:
             n = screen.get_number_of_workspaces() or 0
-        except Exception:                        # noqa: BLE001
+        except (AttributeError, TypeError) as exc:
+            diag.warn("vigil-bar", "could not count the workspaces; showing four", exc)
             n = 0
         total = n or 4
         names = self._workspace_names(total)
@@ -175,7 +177,10 @@ class Bar(Gtk.Window):
     def _checks(self):
         try:
             s = summary.summarise(checks.run_all())
-        except Exception:                        # noqa: BLE001
+        except (OSError, ValueError, KeyError) as exc:
+            # the bar keeps drawing; the readout says it could not measure rather
+            # than showing a stale or invented state
+            diag.warn("vigil-bar", "could not read the security summary", exc)
             self.readouts["watch"].set_text("WATCH ?")
             return True
         colour = s.get("colour") or DIM
@@ -191,11 +196,15 @@ class Bar(Gtk.Window):
         the window manager cannot disagree about what workspace 3 is called.
         """
         try:
-            import subprocess
             out = subprocess.run(
                 ["xfconf-query", "-c", "xfwm4", "-p", "/general/workspace_names"],
                 capture_output=True, text=True, timeout=2).stdout
-        except Exception:                        # noqa: BLE001
+        except (OSError, subprocess.SubprocessError) as exc:
+            # a machine without xfconf names its workspaces 01, 02, 03; that is a
+            # normal state, so this is said once, and not at all when the tool is
+            # simply not installed
+            if not isinstance(exc, FileNotFoundError):
+                diag.warn("vigil-bar", "could not read the workspace names", exc)
             return []
         names = [ln.strip() for ln in out.splitlines()
                  if ln.strip() and not ln.startswith("Value is an array")]
@@ -204,7 +213,6 @@ class Bar(Gtk.Window):
     def _on_ws_click(self, _widget, event, index):
         if event.button != 1:
             return False
-        import subprocess
         for cmd in (["xdotool", "set_desktop", str(index)],
                     ["wmctrl", "-s", str(index)]):
             try:
@@ -243,8 +251,8 @@ class Bar(Gtk.Window):
                     ctx.add_class("on")
                 else:
                     ctx.remove_class("on")
-        except Exception:                        # noqa: BLE001
-            pass
+        except (AttributeError, TypeError) as exc:
+            diag.warn("vigil-bar", "could not mark the active workspace", exc)
         return True
 
 
@@ -259,8 +267,8 @@ def main(argv=None):
         try:
             icons["mark"] = GdkPixbuf.Pixbuf.new_from_file_at_scale(
                 argv[argv.index("--mark") + 1], 18, 18, True)
-        except Exception:                        # noqa: BLE001
-            pass
+        except (OSError, ValueError) as exc:
+            diag.warn("vigil-bar", "could not load the mark at %r" % (argv[argv.index("--mark") + 1],), exc)
     provider = Gtk.CssProvider()
     provider.load_from_data(CSS.encode())
     Gtk.StyleContext.add_provider_for_screen(
