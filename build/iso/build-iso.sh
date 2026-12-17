@@ -748,6 +748,19 @@ for entry in manifest.get("packages", []):
         record[name] = {"state": "refused", "reason": "the install failed after the simulation allowed it"}
         print("VIGIL: vendored %s: install failed" % name)
 json.dump(record, open("/usr/lib/vigil/vigil/data/tool-install.json", "w"), indent=1, sort_keys=True)
+# the medium has to carry the tools it installed, because the installer has no
+# repository for them: an installed machine's tools come from this stick or
+# from nowhere, and "from nowhere" is how a menu of tools that are not there
+# happens quietly. One line, and the build stops if a kept .deb is missing.
+kept = sorted(n for n in os.listdir("/opt/vigil/vendor") if n.endswith(".deb")) \
+    if os.path.isdir("/opt/vigil/vendor") else []
+allowed = sorted(n for n, r in record.items() if r.get("state") == "allowed")
+print("VIGIL: the medium carries %d of %d pinned tools: %s"
+      % (len(kept), len(allowed), " ".join(kept)))
+if len(kept) < len(allowed):
+    print("VIGIL: the medium is missing a tool this image installed, so no machine "
+          "installed from it could have that tool")
+    raise SystemExit(1)
 VENDORPY
 else
     echo "VIGIL: no vendored tools in this build"
