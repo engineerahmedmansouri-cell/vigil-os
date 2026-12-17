@@ -86,8 +86,19 @@ if command -v systemd-run >/dev/null 2>&1; then
     # the Result systemd reported for that scope was none of the two words this
     # case knew. A tool that did not exit cleanly is a tool that was stopped, so
     # any non-zero status is recorded, with whatever reason systemd gave.
-    if [ -z "$result" ] && [ "${status:-0}" -ne 0 ]; then
+    # The status is the signal, not systemd's word for it: boot test 26 killed
+    # the tool inside the cgroup, the scope's shell reported 143, and systemd's
+    # Result for that scope was neither oom-kill nor a signal - so the record the
+    # panel reads was never written. A non-zero status writes the line, whatever
+    # systemd says; Result only adds detail when it agrees something happened.
+    if [ "${status:-0}" -ne 0 ] && [ -z "$result" ]; then
         result="exit-$status"
+    fi
+    if [ "${status:-0}" -ne 0 ] && [ -n "$result" ]; then
+        case "$result" in
+            oom-kill|timeout|signal-*|exit-*|killed|failed) ;;
+            *) result="exit-$status" ;;
+        esac
     fi
     case "$result" in
         oom-kill|timeout)
