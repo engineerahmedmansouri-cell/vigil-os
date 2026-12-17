@@ -539,6 +539,22 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   ["mkdir", "-p", "/mnt/boot/efi/EFI/BOOT"],
                   ["cp", "/mnt/boot/efi/EFI/VIGIL/grubx64.efi",
                    "/mnt/boot/efi/EFI/BOOT/BOOTX64.EFI"],
+                  # the fallback binary looks for its configuration beside
+                  # itself, and update-grub writes the real one to /boot/grub on
+                  # the root partition: without this the firmware boots GRUB and
+                  # lands on a bare "grub>" prompt, which is what install test 31
+                  # photographed. The stub finds the root by its label and hands
+                  # over to the real configuration.
+                  {"write": "/mnt/boot/efi/EFI/BOOT/grub.cfg",
+                   "text": "search --no-floppy --label --set=root VIGIL-ROOT\n"
+                           "configfile ($root)/boot/grub/grub.cfg\n"},
+                  # an installed machine boots with kernel messages on the
+                  # serial console as well as the screen, so a boot can be read
+                  # from outside the machine the way the live image's can.
+                  {"write": "/mnt/etc/default/grub",
+                   "text": 'GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200n8"\n'
+                           'GRUB_TIMEOUT=5\nGRUB_DEFAULT=0\n'
+                           'GRUB_DISTRIBUTOR="VIGIL OS"\n'},
                   ["chroot", "/mnt", "update-grub"],
                   ["umount", "-R", "/mnt/sys"],
                   ["umount", "-R", "/mnt/proc"]]},
