@@ -210,9 +210,18 @@ jobs:
           # blockdev --rereadpt. The check does not need a loop device: the
           # partition table says where the root starts, and mount can take the
           # offset directly. Nothing here depends on udev or on partscan.
-          START=$(sudo sfdisk -d install.img | awk -F'[=,]' '/img2[[:space:]]*:/ {gsub(/[[:space:]]/,"",$2); print $2; exit}')
+          ls -l install.img
+          sudo sfdisk -d install.img > parts.txt 2>&1 || true
+          head -3 parts.txt
+          START=$(awk -F'[=,]' '/img2[[:space:]]*:/ {gsub(/[[:space:]]/,"",$2); print $2; exit}' parts.txt)
           if [ -z "$START" ]; then
-            echo "::error::install.img has no second partition in its table, so there is no installed root to check"; exit 1
+            # install test 20 reached here with "does not contain a recognized
+            # partition table" while the install step had reported success, so
+            # this prints what the file actually is before it fails.
+            echo "::error::install.img has no second partition in its table, so there is no installed root to check"
+            sudo file install.img || true
+            sudo od -An -tx1 -N16 -j512 install.img || true
+            exit 1
           fi
           echo "installed root starts at sector $START"
           sudo mkdir -p /mnt/installed

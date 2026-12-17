@@ -74,6 +74,15 @@ if command -v systemd-run >/dev/null 2>&1; then
         result="signal-$((status - 128))"
     fi
 
+    # boot test 23: the kernel killed the hog inside its own cgroup - the serial
+    # log has "Memory cgroup out of memory: Killed process ... oom_memcg=...
+    # vigil-tool-vigil_hog-1305.scope" - and the guard wrote no record, because
+    # the Result systemd reported for that scope was none of the two words this
+    # case knew. A tool that did not exit cleanly is a tool that was stopped, so
+    # any non-zero status is recorded, with whatever reason systemd gave.
+    if [ -z "$result" ] && [ "${status:-0}" -ne 0 ]; then
+        result="exit-$status"
+    fi
     case "$result" in
         oom-kill|timeout)
             # the tool was stopped, not broken: say so where it was running and
@@ -86,7 +95,7 @@ if command -v systemd-run >/dev/null 2>&1; then
             printf '{"ts":"%s","tool":"%s","reason":"%s","peak_bytes":%s,"limit":"%s"}\n' \
                 "$(date -Is)" "$cmd" "$result" "${peak:-0}" "$MEM_MAX" >>"$RECORD" 2>/dev/null || true
             ;;
-        signal-*)
+        signal-*|exit-*|killed|failed)
             printf 'VIGIL: %s was killed (signal %s) and did not exit on its own.\n' \
                 "$cmd" "${result#signal-}"
             printf 'The rest of the session is still running.\n'
