@@ -31,7 +31,7 @@ except (ValueError, ImportError):            # pragma: no cover - optional
     Pango = None
 from gi.repository import Gdk, GdkPixbuf, Gtk  # noqa: E402
 
-from . import facts, motion, ui  # noqa: E402
+from . import diag, facts, motion, ui  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 STATE_COLOURS = {"ok": "#3DDC84", "warn": "#FFC53D",
@@ -87,8 +87,10 @@ def spaced(label, px):
         attrs = Pango.AttrList()
         attrs.insert(Pango.attr_letter_spacing_new(int(px * Pango.SCALE)))
         label.set_attributes(attrs)
-    except Exception:                            # noqa: BLE001
-        pass
+    except (AttributeError, TypeError, ValueError) as exc:
+        # letter spacing is a detail; the label is still readable without it, so
+        # this is said once and never blocks the draw
+        diag.warn("vigil-firstrun", "could not set letter spacing", exc)
     return label
 
 

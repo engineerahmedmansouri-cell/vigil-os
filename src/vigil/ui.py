@@ -12,7 +12,9 @@ import gi
 
 gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, GdkPixbuf, Gtk  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
+
+from . import diag  # noqa: E402
 
 MARK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "mark-256.png")
 THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -32,7 +34,11 @@ def install_theme():
             Gdk.Screen.get_default(), provider,
             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         return True
-    except Exception:
+    except (OSError, GLib.Error) as exc:
+        # the theme is a file; a surface that cannot read it still draws, in the
+        # default GTK look, and this line is how anyone finds out why it looks
+        # wrong
+        diag.warn("vigil-ui", "could not load the theme at %s" % THEME, exc)
         return False
 
 
@@ -44,7 +50,9 @@ def paint_mark(cr, width, height, mark_height=300, alpha=0.10,
         return
     try:
         pb = GdkPixbuf.Pixbuf.new_from_file(path)
-    except Exception:
+    except (OSError, GLib.Error) as exc:
+        # a missing mark is a product defect, not a machine state: say it
+        diag.warn("vigil-ui", "could not load the mark at %s" % path, exc)
         return
 
     scale = mark_height / float(pb.get_height())
@@ -92,7 +100,8 @@ def read_view_mode(default="simple"):
         with open(VIEW_FILE, encoding="utf-8") as fh:
             mode = (json.load(fh) or {}).get("mode", default)
         return mode if mode in VIEW_MODES else default
-    except Exception:
+    except (OSError, ValueError) as exc:
+        diag.warn("vigil-ui", "could not read the view mode; using %r" % default, exc)
         return default
 
 
@@ -107,7 +116,10 @@ def write_view_mode(mode):
             fh.write("\n")
         os.replace(tmp, VIEW_FILE)
         return True
-    except Exception:
+    except OSError as exc:
+        # a preference that silently does not save is a lie to the person who set
+        # it, so the failure gets a line even though the caller only sees False
+        diag.warn("vigil-ui", "could not save the view mode to %s" % VIEW_FILE, exc)
         return False
 
 
@@ -121,5 +133,6 @@ def mark_firstrun_done():
         with open(FIRSTRUN_MARK, "w", encoding="utf-8") as fh:
             fh.write("1\n")
         return True
-    except Exception:
+    except OSError as exc:
+        diag.warn("vigil-ui", "could not mark the first run as done at %s" % FIRSTRUN_MARK, exc)
         return False

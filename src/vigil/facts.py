@@ -15,7 +15,7 @@ import os
 import platform
 import socket
 
-from . import checks
+from . import checks, diag
 
 OK, WARN, FAIL, UNKNOWN = checks.OK, checks.WARN, checks.FAIL, checks.UNKNOWN
 
@@ -119,5 +119,6 @@ def greeting_name(fallback="operator"):
         ent = pwd.getpwuid(os.getuid())
         gecos = (ent.pw_gecos or "").split(",")[0].strip()
         return (gecos or ent.pw_name or fallback), ent.pw_name
-    except Exception:                            # noqa: BLE001
+    except (KeyError, OSError) as exc:
+        diag.warn("vigil-facts", "could not read this account's own name", exc)
         return fallback, fallback
