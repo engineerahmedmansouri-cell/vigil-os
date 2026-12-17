@@ -50,3 +50,100 @@ python3-cairo                   # the first-run window draws with cairo; its abs
 linux-image-amd64               # the kernel the installed machine boots
 grub-efi-amd64-bin              # grub-install, for the target
 grub2-common                    # the modules grub-install writes
+# --- everything the live image has and this list did not name ---------------
+# Install tests 10 and 40 failed the same way: the live image had something the
+# installed machine did not, because the image's build hook installs it by hand
+# and this file - the one the installer reads - never named it. python3-gi
+# first, then the kernel and grub, then the X server. Three defects, one cause,
+# found one run at a time.
+#
+# So the diff was done once, against the built image rather than the hook's
+# source. iso-20261217-0512 carries live/filesystem.packages, the live chroot's
+# own dpkg set (763 packages); the installed set is the debootstrap base plus
+# the resolution install test 40 logged (954 packages). 224 packages were on
+# the image and not on the machine. The 206 below are the ones a Debian archive
+# can supply.
+#
+# Left out, and why:
+#   amap burpsuite ghidra jadx nuclei pipal responder subfinder veracrypt
+#   zaproxy - the image takes these from Kali's pool as pinned .debs listed in
+#             build/iso/vendor/manifest.json. No Debian archive has them, so
+#             naming them here would fail the install outright. The installer
+#             has no path for them yet; that is a decision about the product,
+#             not a line in this list.
+#   vigil-brand vigil-panel vigil-toolctl - our own three, installed from the
+#             medium with dpkg -i by the plan's own step.
+#   live-boot live-boot-initramfs-tools live-config live-config-systemd
+#   user-setup - the live medium's own machinery. Putting it on a machine with
+#             a disk is not a parity fix.
+#
+# Versions are not pinned here: these come from trixie as it stands, and a pin
+# in this file is a pin the installer has to keep true. The entries above are
+# pinned because each one was checked by hand against madison.
+
+# firmware and microcode: the image has it, the installed machine had none (36)
+amd64-microcode, b43-fwcutter, firmware-ast, firmware-ath9k-htc,
+firmware-atheros, firmware-b43-installer, firmware-b43legacy-installer,
+firmware-bnx2, firmware-bnx2x, firmware-brcm80211, firmware-carl9170,
+firmware-cavium, firmware-cirrus, firmware-intel-graphics,
+firmware-intel-misc, firmware-intel-sound, firmware-ipw2x00,
+firmware-ivtv, firmware-iwlwifi, firmware-libertas, firmware-linux,
+firmware-linux-nonfree, firmware-marvell-prestera, firmware-mediatek,
+firmware-myricom, firmware-netronome, firmware-netxen,
+firmware-nvidia-graphics, firmware-qlogic, firmware-realtek,
+firmware-siano, firmware-sof-signed, firmware-zd1211, intel-microcode,
+iucode-tool, wireless-regdb
+
+# the Java the reversing and web tools are launched with (11)
+ca-certificates-java, default-jre, default-jre-headless, java-common,
+java-wrappers, openjdk-21-jre, openjdk-21-jre-headless, openjdk-25-jdk,
+openjdk-25-jdk-headless, openjdk-25-jre, openjdk-25-jre-headless
+
+# python the tools and the panel's probes import (61)
+python3-aioquic, python3-aniso8601, python3-attr, python3-bcrypt,
+python3-blinker, python3-capstone, python3-certifi, python3-cffi-backend,
+python3-chardet, python3-charset-normalizer, python3-click,
+python3-colorama, python3-dateutil, python3-dbus, python3-dicttoxml,
+python3-distro-info, python3-dnspython, python3-et-xmlfile,
+python3-flasgger, python3-flask, python3-flask-restful, python3-html5lib,
+python3-itsdangerous, python3-jinja2, python3-jsonschema,
+python3-jsonschema-specifications, python3-lxml, python3-markupsafe,
+python3-mechanize, python3-mistune, python3-netaddr, python3-netifaces,
+python3-numpy, python3-numpy-dev, python3-openpyxl, python3-packaging,
+python3-pandas, python3-pandas-lib, python3-pefile, python3-pil,
+python3-pyasn1, python3-pyasn1-modules, python3-pycryptodome,
+python3-pylsqpack, python3-pytz, python3-redis, python3-referencing,
+python3-requests, python3-requests-futures, python3-rpds-py, python3-rq,
+python3-service-identity, python3-six, python3-stem, python3-tz,
+python3-webencodings, python3-werkzeug, python3-xlsxwriter, python3-yaml,
+python3-yara, python3-zombie-imp
+
+# ruby the tools need (2)
+ruby-json, ruby-levenshtein
+
+# the X server, the fonts and the desktop pieces the live session draws with (15)
+fonts-inter, fonts-jetbrains-mono, libglu1-mesa, libkeybinder-3.0-0,
+libopengl0, libxfce4ui-utils, papirus-icon-theme, x11-apps,
+x11-session-utils, xfce4-appfinder, xfce4-genmon-plugin,
+xfce4-pulseaudio-plugin, xfonts-75dpi, xinit, xorg
+
+# tools the catalogue launches (18)
+bind9-dnsutils, bind9-host, bind9-libs, curl, dnsrecon, ethtool,
+geoip-database, ieee-data, masscan, net-tools, netcat-traditional, nmap,
+nmap-common, openssh-client, socat, tcpdump, wget, whois
+
+# base utilities and libraries the image carries and the install did not (63)
+atmel-firmware, bluez-firmware, bsdextrautils, bzip2, console-setup-linux,
+dahdi-firmware-nonfree, ettercap-common, ettercap-text-only, groff-base,
+indi-dsi, kbd, libasyncns0, libayatana-appindicator3-1, libc-l10n,
+libcapstone5, libcbor0.10, libfftw3-double3, libfido2-1, libflac14,
+libfstrm0, libgeoip1t64, libindi-data, libindidriver1, libjemalloc2,
+libjs-skeleton, liblinear4, liblmdb0, liblua5.4-0, libluajit-5.1-2,
+libluajit-5.1-common, libmagic-mgc, libmagic1t64, libmaxminddb0,
+libmpg123-0t64, libncurses6, libnet1, libnova-0.16-0t64, libpcap0.8t64,
+libpcre2-32-0, libpcsclite1, libpipeline1, libprotobuf-c1,
+libpulse-mainloop-glib0, libpulse0, libraqm0, libsndfile1, libuchardet0,
+liburcu8t64, libuv1t64, libwebpdemux2, libwxbase3.2-1t64,
+libwxgtk3.2-1t64, libxcb-damage0, libxslt1.1, libyara10, locales, man-db,
+node-normalize.css, recon-ng, sherlock, systemd-oomd, unattended-upgrades,
+xz-utils
