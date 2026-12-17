@@ -18,6 +18,51 @@ ls -lh install.img
 # runner user.
 sudo chown "$(id -u):$(id -g)" install.img
 
+# --- make the boot explain itself ------------------------------------------
+# Install tests 38, 39 and 40 each photographed a text console while the serial
+# log said "Failed to start systemd-logind.service" and never said why: a unit's
+# own error goes to the journal, and the journal of a machine that never
+# finishes booting cannot be read from here. So the image under test is given
+# two units of its own - logind's output copied to the console, and a timer that
+# dumps the failure 75 s in - written into the image, not into the product.
+START=$(sudo sfdisk -d install.img 2>/dev/null \
+        | awk -F'[=,]' '/img2[[:space:]]*:/ {gsub(/[[:space:]]/,"",$2); print $2; exit}')
+if [ -n "${START:-}" ]; then
+    PROOFDEV=$(sudo losetup --find --show --offset $((START * 512)) install.img)
+    sudo mkdir -p /mnt/vigil-proof
+    sudo mount "$PROOFDEV" /mnt/vigil-proof
+    sudo mkdir -p /mnt/vigil-proof/etc/systemd/system/systemd-logind.service.d
+    sudo tee /mnt/vigil-proof/etc/systemd/system/systemd-logind.service.d/10-vigil-proof.conf >/dev/null <<'CONF'
+[Service]
+StandardOutput=journal+console
+StandardError=journal+console
+CONF
+    sudo tee /mnt/vigil-proof/etc/systemd/system/vigil-proof-diag.service >/dev/null <<'UNIT'
+[Unit]
+Description=write what failed to the serial console
+After=basic.target
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'exec >/dev/ttyS0 2>&1; echo === vigil proof diag; systemctl --failed --no-pager; systemctl status systemd-logind --no-pager -l; journalctl -b -u systemd-logind --no-pager | tail -40; journalctl -b -p warning --no-pager | tail -30; ls -l /etc/machine-id /run/systemd/seats; cat /etc/machine-id'
+UNIT
+    sudo tee /mnt/vigil-proof/etc/systemd/system/vigil-proof-diag.timer >/dev/null <<'TIMER'
+[Unit]
+Description=write what failed to the serial console, once the boot has had time
+[Timer]
+OnBootSec=75
+Unit=vigil-proof-diag.service
+[Install]
+WantedBy=timers.target
+TIMER
+    sudo systemctl --root=/mnt/vigil-proof enable vigil-proof-diag.timer >/dev/null 2>&1 \
+        || echo "::warning::could not enable the diagnostic timer"
+    sudo umount /mnt/vigil-proof
+    sudo losetup -d "$PROOFDEV" || true
+    echo "--- the boot will say on the serial console why it failed, if it does"
+else
+    echo "::warning::install.img has no root partition, so the boot gets no diagnostic units"
+fi
+
 OVMF=""
 for f in /usr/share/OVMF/OVMF_CODE*.fd /usr/share/ovmf/OVMF_CODE*.fd /usr/share/ovmf/OVMF.fd; do
     if [ -f "$f" ]; then OVMF="$f"; break; fi
@@ -105,8 +150,12 @@ fi
 if grep -aqE 'No bootable option|failed to load Boot0002' installed-serial.log; then
     echo "::error::the firmware found nothing to boot on the installed disk"; exit 1
 fi
-if ! grep -aqE 'lightdm|greeter|graphical' installed-serial.log; then
-    echo "::error::the installed system never reached a greeter or a graphical session"; exit 1
+if ! grep -aqE 'Started lightdm|Reached target graphical' installed-serial.log; then
+    # "lightdm" on its own is not a greeter: install test 39 passed this line
+    # with lightdm still starting, and install test 40 passed it with the word
+    # in "Failed to start systemd-logind" two lines above a text console.
+    echo "::error::the installed system never started a display manager or reached the graphical target"
+    exit 1
 fi
 # a picture of the console is not a picture of the greeter: the greeter is a
 # drawn screen and compresses to far more than a text console does.

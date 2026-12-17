@@ -73,6 +73,11 @@ RULES = [
     # the package list itself is read by the installer on the live medium, not
     # by anything on the installed machine
     ("packages-desktop.txt", "installer", True),
+    # and so is the list of jobs the installed machine has to be able to do:
+    # build/iso/check-installed-packages.py reads it during the install, and it
+    # is what turns "the list looks complete" into a machine that can draw a
+    # login screen
+    ("packages-required.txt", "installer", True),
 ]
 
 

@@ -513,6 +513,22 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                      "/mnt/var/tmp/vigil-debs/" + n] for n in vigil_debs(deb_dir)]
                  + [["chroot", "/mnt", "dpkg", "-i"] + DPKG_CONF_DIRECT
                     + ["/var/tmp/vigil-debs/" + n for n in vigil_debs(deb_dir)]]},
+        {"title": "Check the machine can do what the live image does",
+         "why": "Install tests 10 and 40 each ended with a machine that had our "
+                "configuration, our greeter, and nothing to draw them on, because "
+                "a package the live image carries was missing from the list the "
+                "installer reads. The list was fixed one package at a time and the "
+                "same shape came back three times: python3-gi, then the kernel and "
+                "grub, then the X server. This step names the jobs instead. It "
+                "reads the target's own dpkg database - no chroot, no dpkg - and "
+                "fails the install when a job has no package to do it, so a "
+                "machine that cannot reach a login screen is not reported as "
+                "installed. The jobs are in configs/desktop/packages-required.txt.",
+         "cmds": [["python3", os.path.join(tree_root, "build", "iso",
+                                           "check-installed-packages.py"),
+                   "--root", "/mnt",
+                   "--required", os.path.join(tree_root, "configs", "desktop",
+                                              "packages-required.txt")]]},
         {"title": "Give the machine an identity",
          "why": "systemd-logind refuses to start without /etc/machine-id, and "
                 "lightdm cannot open a seat without logind: install test 38 booted "

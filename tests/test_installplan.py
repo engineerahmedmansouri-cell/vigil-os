@@ -53,10 +53,12 @@ class MainPathRefusesBeforeWriting(unittest.TestCase):
                                   net=lambda: True, account=ACCOUNT, deb_dir=DEBS)
         self.assertTrue(result["ok"])
         # partition, filesystems, base, account, tree, packages, our packages,
-        # identity, bootloader
-        self.assertEqual(9, len(result["steps"]))
+        # the check that the machine can do what the live image does, identity,
+        # bootloader
+        self.assertEqual(10, len(result["steps"]))
         titles = [st["title"] for st in result["steps"]]
         self.assertIn("Put VIGIL's own packages on it", titles)
+        self.assertIn("Check the machine can do what the live image does", titles)
 
     def test_the_package_steps_cannot_stop_at_a_conffile_prompt(self):
         # install test 11 stopped with "end of file at conffile prompt" and exit
