@@ -88,8 +88,16 @@ grub2-common                    # the modules grub-install writes
 # script asks debconf to accept a non-free licence, and an unattended install
 # has no one to ask. Installing them would mean answering a licence question on
 # the owner's behalf, which is not the installer's to answer.
+# Two more are left out: firmware-b43-installer and firmware-b43legacy-installer
+# download a Broadcom blob from the internet inside their own post-installation
+# script and verify it through /dev/stdin. Install test 43 failed the whole
+# transaction on exactly that ("sha512sum: /dev/stdin: No such file or
+# directory", then "Downloaded firmware did not match known SHA512 checksum").
+# An install that has to reach a third party mid-transaction is not a
+# requirement to put on the machine; firmware-brcm80211 covers the modern
+# Broadcom parts.
 amd64-microcode, b43-fwcutter, firmware-ast, firmware-ath9k-htc,
-firmware-atheros, firmware-b43-installer, firmware-b43legacy-installer,
+firmware-atheros,
 firmware-bnx2, firmware-bnx2x, firmware-brcm80211, firmware-carl9170,
 firmware-cavium, firmware-cirrus, firmware-intel-graphics,
 firmware-intel-misc, firmware-intel-sound, firmware-iwlwifi,

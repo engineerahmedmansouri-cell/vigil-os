@@ -503,6 +503,19 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   # A file we write is a write, not a shell command. Keeping it
                   # out of `sh -c` is what lets us say there is no shell anywhere.
                   {"write": "/mnt/etc/hostname", "text": hostname + "\n"}]},
+        {"title": "Give the chroot the kernel's own filesystems",
+         "why": "openjdk's post-installation script runs java to build its class "
+                "data archive, and java refuses to start without /proc: 'the java "
+                "command requires a mounted proc fs (/proc)'. Two of the "
+                "firmware packages read their download through /dev/stdin, which "
+                "does not exist either. Both failures took the whole 1.3 GB "
+                "transaction down with them (install test 43), and grub-install "
+                "needs /proc and /sys for its own reason (install test 25), so "
+                "they are mounted here, once, and unmounted at the end.",
+         "cmds": [["mkdir", "-p", "/mnt/proc", "/mnt/sys"],
+                  ["mount", "--bind", "/dev", "/mnt/dev"],
+                  ["mount", "-t", "proc", "proc", "/mnt/proc"],
+                  ["mount", "-t", "sysfs", "sysfs", "/mnt/sys"]]},
         {"title": "Install the packages the ISO installs",
          "why": "Read from configs/desktop/packages-desktop.txt, the same file "
                 "the ISO build feeds to its hook. One list, two consumers: the "
@@ -566,17 +579,13 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
         {"title": "Write the bootloader",
          "why": "EFI only, into the partition we just made. No MBR install: the "
                 "firmware this is aimed at boots EFI.",
-         "cmds": [["mount", "--bind", "/dev", "/mnt/dev"],
-                  # grub-install reads /proc/devices to work out which drive it
-                  # is installing to, and a chroot with no /proc gives
-                  # "/proc/devices: fopen failed" and then "cannot find a GRUB
-                  # drive for /dev/loop0p1" (install test 25). --no-nvram keeps
-                  # it from trying to write firmware variables that a chroot
-                  # cannot reach either.
-                  ["mkdir", "-p", "/mnt/proc", "/mnt/sys"],
-                  ["mount", "-t", "proc", "proc", "/mnt/proc"],
-                  ["mount", "-t", "sysfs", "sysfs", "/mnt/sys"],
-                  ["chroot", "/mnt", "grub-install", "--target=x86_64-efi",
+         # /dev, /proc and /sys were mounted before the packages went on and are
+         # still mounted here: grub-install reads /proc/devices to work out which
+         # drive it is installing to, and a chroot with no /proc gives
+         # "/proc/devices: fopen failed" and then "cannot find a GRUB drive for
+         # /dev/loop0p1" (install test 25). --no-nvram keeps it from trying to
+         # write firmware variables a chroot cannot reach either.
+         "cmds": [["chroot", "/mnt", "grub-install", "--target=x86_64-efi",
                    "--efi-directory=/boot/efi", "--bootloader-id=VIGIL",
                    "--no-nvram"],
                   # grub-install inside a chroot cannot write the firmware's
@@ -631,7 +640,8 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   ["cp", "/mnt/boot/efi/EFI/BOOT/grub.cfg",
                    "/mnt/boot/efi/EFI/VIGIL/grub.cfg"],
                   ["umount", "-R", "/mnt/sys"],
-                  ["umount", "-R", "/mnt/proc"]]},
+                  ["umount", "-R", "/mnt/proc"],
+                  ["umount", "-R", "/mnt/dev"]]},
     ]
     # The account is made before the tree goes on, so the first thing the new
     # system has is a way in.
