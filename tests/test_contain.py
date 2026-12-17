@@ -81,3 +81,32 @@ class Describe(unittest.TestCase):
         self.assertEqual(contain.human_size(None), "unknown")
         self.assertEqual(contain.human_size("x"), "unknown")
         self.assertEqual(contain.human_size(0), "unknown")
+
+
+class TheGuardFindsTheCgroupItMeasures(unittest.TestCase):
+    """A sampler that cannot find the cgroup reports an unknown peak.
+
+    Boot test 33 killed a hog at exactly the 25% ceiling - the kernel's own OOM
+    report names the cgroup it died in - and the guard still recorded
+    peak_bytes null, because the fallback path it searched had one slice level
+    where the real tree had two. The lookup searches for the unit's own
+    directory name now, which cannot be off by a level, and this test pins that
+    so a future tidy-up does not put a wildcard back in the path.
+    """
+
+    def setUp(self):
+        self.path = os.path.join(ROOT, "configs", "desktop", "usr", "local",
+                                 "bin", "vigil-guard")
+        with open(self.path) as fh:
+            self.script = fh.read()
+
+    def test_it_searches_the_tree_for_the_unit_name(self):
+        self.assertIn('find /sys/fs/cgroup', self.script)
+        self.assertIn('-name "$unit.scope"', self.script)
+
+    def test_it_does_not_guess_the_slice_nesting(self):
+        self.assertNotIn('*/vigil-tools.slice/', self.script)
+
+    def test_a_missing_peak_says_why(self):
+        self.assertIn("no memory samples were taken", self.script)
+        self.assertIn("the lookup asked systemd and got", self.script)

@@ -76,10 +76,19 @@ if command -v systemd-run >/dev/null 2>&1; then
         # sample is the peak the record carries.
         uid=$(id -u)
         samples=0
+        # Where the scope's cgroup is: ask the manager first, then search the
+        # tree for the unit's own directory name. The search does not have to
+        # know the nesting, which is the point - boot test 33's cgroup was
+        #   .../user@1000.service/vigil.slice/vigil-tools.slice/vigil-tool-vigil_hog-1312.scope
+        # two slice levels under user@1000 where the old glob expected one, so
+        # it matched nothing, the sampler took no samples, and the record said
+        # peak_bytes null for a hog the kernel had just killed at exactly the
+        # ceiling. The search cannot miss that way.
         while :; do
             cg=$(systemctl --user show "$unit" -p ControlGroup --value 2>/dev/null)
             if [ -z "$cg" ]; then
-                cg=$(ls -d /sys/fs/cgroup/user.slice/user-"$uid".slice/*/vigil-tools.slice/"$unit".scope 2>/dev/null | head -1 | sed 's#^/sys/fs/cgroup##')
+                cg=$(find /sys/fs/cgroup -maxdepth 8 -type d -name "$unit.scope" 2>/dev/null | head -1)
+                cg=${cg#/sys/fs/cgroup}
             fi
             if [ -n "$cg" ]; then
                 if [ -r "/sys/fs/cgroup$cg/memory.peak" ]; then
@@ -121,6 +130,13 @@ if command -v systemd-run >/dev/null 2>&1; then
     case "$samples" in ''|*[!0-9]*) samples=0 ;; esac
     if [ "$samples" -eq 0 ]; then
         printf 'VIGIL: no memory samples were taken from %s, so the peak is unknown\n' "$unit"
+        # a lookup that failed has to say what it asked and what it found, or the
+        # next person is left guessing why a number is missing
+        said=$(systemctl --user show "$unit" -p ControlGroup --value 2>&1 | head -1)
+        [ -n "$said" ] || said="nothing"
+        found=$(find /sys/fs/cgroup -maxdepth 8 -type d -name "$unit.scope" 2>/dev/null | wc -l)
+        printf 'VIGIL: the lookup asked systemd and got "%s", and found %s directories named %s.scope under /sys/fs/cgroup\n' \
+            "$said" "$found" "$unit"
     else
         printf 'VIGIL: %s memory samples taken while %s ran\n' "$samples" "$cmd"
     fi
