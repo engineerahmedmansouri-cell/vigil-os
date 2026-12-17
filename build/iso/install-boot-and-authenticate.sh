@@ -226,9 +226,13 @@ GREETER=$(START=$(sudo sfdisk -d install.img 2>/dev/null \
                   # nothing happened at all - no refusal, no session - and the
                   # only place that says which of those it was is this file.
                   echo "--- the greeter's own log:"
-                  sudo tail -20 /mnt/vigil-greeter/var/log/lightdm/x-0-greeter.log 2>/dev/null || echo "  (no greeter log)"
+                  sudo tail -25 /mnt/vigil-greeter/var/log/vigil/greeter.log 2>/dev/null || echo "  (no greeter log)"
+                  echo "--- lightdm's greeter log:"
+                  sudo tail -15 /mnt/vigil-greeter/var/log/lightdm/x-0-greeter.log 2>/dev/null || echo "  (none)"
                   echo "--- the seat log:"
-                  sudo grep -aoE 'Error|CRITICAL|WARNING|Failed|Authentication|session' /mnt/vigil-greeter/var/log/lightdm/seat0-greeter.log 2>/dev/null | tail -10 || true
+                  sudo tail -15 /mnt/vigil-greeter/var/log/lightdm/seat0-greeter.log 2>/dev/null || echo "  (none)"
+                  echo "--- what / is owned by on the installed disk:"
+                  sudo stat -c '%U:%G %a %n' /mnt/vigil-greeter 2>/dev/null || true
                   sudo umount /mnt/vigil-greeter
               fi
               sudo losetup -d "$DEV" || true

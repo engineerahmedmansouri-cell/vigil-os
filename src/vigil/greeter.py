@@ -24,6 +24,7 @@ import math
 import os
 import sys
 import time
+import time
 
 import cairo
 import gi
@@ -38,6 +39,23 @@ except (ValueError, ImportError):            # pragma: no cover - optional
 from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 from . import facts, motion, ui  # noqa: E402
+
+# The gate writes what it did to a file the installer's proof can read after the
+# machine is switched off. It prints to stdout too, but a greeter's stdout goes
+# wherever LightDM decided to put it, and install test 49 typed a password into
+# the card and left no trace of what the card did with it. Never the password
+# itself: only what was attempted and what came back.
+LOG_PATH = os.environ.get("VIGIL_GREETER_LOG", "/var/log/vigil/greeter.log")
+
+
+def note(message):
+    try:
+        os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
+        with open(LOG_PATH, "a") as fh:
+            fh.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S"), message))
+    except OSError:
+        pass
+    print(message)
 
 try:
     gi.require_version("LightDM", "1")
@@ -663,8 +681,17 @@ class Gate(Gtk.Window):
             return
         self.phase = "auth"
         self.err.hide()
+        note("submit: %d characters, phase %s, lightdm %s"
+             % (len(secret), self.phase, "connected" if self.greeter is not None else "absent"))
         if self.greeter is not None:
             self.greeter.respond(secret)
+            # A gate that waits forever for an answer it is not going to get is
+            # a gate nobody can log in through, and it looks exactly like a
+            # correct password doing nothing: install test 49 typed a wrong
+            # password, then the right one, and the second attempt was ignored
+            # because the first was still waiting. Ten seconds, then say so and
+            # let the person try again.
+            GLib.timeout_add_seconds(10, self._auth_timeout)
         else:
             GLib.timeout_add(motion.STANDARD_MS, self._demo_result, secret)
 
@@ -676,6 +703,7 @@ class Gate(Gtk.Window):
         return False
 
     def _fail(self, message):
+        note("refused: %s" % message)
         self.phase = "ready"
         self.fail_message = message
         self.err.set_text(message)
@@ -716,9 +744,10 @@ class Gate(Gtk.Window):
         if self.greeter is not None:
             try:
                 self.greeter.start_session_sync(None)
+                note("start_session_sync returned")
                 return
             except Exception as exc:             # noqa: BLE001
-                print("start_session failed: %s" % exc)
+                note("start_session failed: %s" % exc)
         print("gate open · demo mode · the session would start here")
         Gtk.main_quit()
 
@@ -732,17 +761,27 @@ class Gate(Gtk.Window):
             self.greeter.connect_sync()
             self.greeter.connect("authentication-complete", self._on_auth_complete)
             self.username = self.greeter.get_authentication_user() or self.username
+            note("lightdm connected, authenticating as %r" % (self.username,))
             self.greeter.authenticate(self.username)
             return True
         except Exception as exc:                 # noqa: BLE001
-            print("lightdm unavailable: %s" % exc)
+            note("lightdm unavailable: %s" % exc)
             self.greeter = None
             return False
+
+    def _auth_timeout(self):
+        if self.phase == "auth":
+            note("no answer from the login service after 10s")
+            self._fail("no answer from the login service")
+        return False
 
     def _on_auth_complete(self, _greeter):
         if self.greeter is None:
             return
-        if self.greeter.get_is_authenticated():
+        ok = self.greeter.get_is_authenticated()
+        note("authentication-complete: authenticated=%s failure=%r"
+             % (ok, self.greeter.get_authentication_failure()))
+        if ok:
             self._open()
         else:
             msg = (self.greeter.get_authentication_failure() or "wrong password")
