@@ -164,7 +164,11 @@ echo "--- auth-before: $(size auth-before) bytes"
 typed_wrong='not-the-password'
 typed_right='vigil-test-only'
 send_text() {
-    printf '%s' "$1" | fold -w1 | while read -r c; do
+    # the newline is load-bearing: read returns non-zero on a last line with no
+    # terminator, so `while read` silently drops the final character - and every
+    # install test from 49 to 56 typed a password one character short and then
+    # read the gate's correct refusal as a login failure
+    printf '%s\n' "$1" | fold -w1 | while read -r c; do
         case "$c" in
             -) k=minus ;; .) k=dot ;; ' ') k=spc ;; *) k=$c ;;
         esac
