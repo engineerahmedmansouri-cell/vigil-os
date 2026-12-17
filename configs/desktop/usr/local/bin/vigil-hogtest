@@ -92,7 +92,11 @@ say "=== hogtest $(date -Is)"
 say "--- trigger: $trigger${flagdisk:+ ($flagdisk)}"
 say "--- ram: $(awk '/MemTotal/{printf "%.0f MB", $2/1024}' /proc/meminfo)"
 say "--- swap: $(awk '/SwapTotal/{printf "%.0f MB", $2/1024}' /proc/meminfo)"
-say "--- guard limits: high=${VIGIL_MEM_HIGH:-60%} max=${VIGIL_MEM_MAX:-75%}"
+# the limits this test will actually hand the guard, named once, so the line
+# printed and the line passed cannot drift apart
+HOG_HIGH=25%
+HOG_MAX=25%
+say "--- guard limits for this test: high=$HOG_HIGH max=$HOG_MAX (a real tool gets 60%/75%; this test is about the kill)"
 
 # wait for the session, then start the hog through the one launch path
 i=0
@@ -116,7 +120,9 @@ say "--- runtime dir: ${XDG_RUNTIME_DIR:-unset}"
 # ten minutes each, never reaching the ceiling, so nothing was stopped and the
 # test measured nothing. The product's own guard keeps a gap because throttling
 # a real tool before killing it is kinder; this test is about the kill.
-( printf '\n' | VIGIL_MEM_HIGH=25% VIGIL_MEM_MAX=25% /usr/local/bin/vigil-guard vigil-hog >/tmp/vigil-hog.out 2>&1; echo "guard exit=$?" >>/tmp/vigil-hog.out ) &
+( printf '\n' | VIGIL_MEM_HIGH="$HOG_HIGH" VIGIL_MEM_MAX="$HOG_MAX" \
+      /usr/local/bin/vigil-guard vigil-hog >/tmp/vigil-hog.out 2>&1
+  echo "guard exit=$?" >>/tmp/vigil-hog.out ) &
 
 # The kill lands quickly on real hardware. Under software emulation the hog has
 # to fault in three gigabytes of pages first, and boot test 22 waited 300 s and

@@ -96,6 +96,15 @@ if command -v systemd-run >/dev/null 2>&1; then
                 elif [ -r "/sys/fs/cgroup$cg/memory.current" ]; then
                     cat "/sys/fs/cgroup$cg/memory.current" >>"$peak_file" 2>/dev/null && samples=$((samples + 1))
                 fi
+                # The kernel's own count of kills inside this cgroup. It is the
+                # one piece of evidence that says "stopped at the ceiling"
+                # rather than "died of a signal": boot test 33 killed the hog
+                # here, and the record still read signal-15 because the scope's
+                # shell is what systemd reports on.
+                if [ -r "/sys/fs/cgroup$cg/memory.events" ]; then
+                    awk '$1 == "oom_kill" { print $2 }' "/sys/fs/cgroup$cg/memory.events" 2>/dev/null \
+                        >>"$peak_file.oom"
+                fi
             fi
             printf '%s' "$samples" >"$peak_file.count" 2>/dev/null
             sleep 0.5 2>/dev/null || sleep 1
@@ -126,6 +135,8 @@ if command -v systemd-run >/dev/null 2>&1; then
     sampled=$(sort -n "$peak_file" 2>/dev/null | tail -1)
     case "$sampled" in ''|*[!0-9]*) sampled=0 ;; esac
     [ "$sampled" -gt "$peak" ] && peak="$sampled"
+    oom_kills=$(sort -n "$peak_file.oom" 2>/dev/null | tail -1)
+    case "$oom_kills" in ''|*[!0-9]*) oom_kills=0 ;; esac
     samples=$(cat "$peak_file.count" 2>/dev/null || echo 0)
     case "$samples" in ''|*[!0-9]*) samples=0 ;; esac
     if [ "$samples" -eq 0 ]; then
@@ -140,7 +151,7 @@ if command -v systemd-run >/dev/null 2>&1; then
     else
         printf 'VIGIL: %s memory samples taken while %s ran\n' "$samples" "$cmd"
     fi
-    rm -f "$peak_file" "$peak_file.count" 2>/dev/null || true
+    rm -f "$peak_file" "$peak_file.count" "$peak_file.oom" 2>/dev/null || true
     # a peak nobody could read is null, not zero: the bar says "unknown" and the
     # record does not claim the tool used no memory at all
     case "$peak" in ''|0) peak_json=null ;; *) peak_json="$peak" ;; esac
@@ -169,6 +180,11 @@ if command -v systemd-run >/dev/null 2>&1; then
             signal-*|oom-kill|timeout) ;;
             *) result="signal-$((status - 128))" ;;
         esac
+    fi
+    # and when the cgroup's own counter says the kernel killed something in it,
+    # that is what happened, whatever the exit status looked like
+    if [ "$oom_kills" -gt 0 ]; then
+        result="oom-kill"
     fi
     case "$result" in
         oom-kill|timeout)

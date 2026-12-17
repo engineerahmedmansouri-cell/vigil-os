@@ -110,3 +110,9 @@ class TheGuardFindsTheCgroupItMeasures(unittest.TestCase):
     def test_a_missing_peak_says_why(self):
         self.assertIn("no memory samples were taken", self.script)
         self.assertIn("the lookup asked systemd and got", self.script)
+
+    def test_the_kernels_own_kill_count_decides_the_reason(self):
+        # boot test 33: the cgroup's memory.events said oom_kill, and the record
+        # still said signal-15 because that is what the scope's shell reported
+        self.assertIn('memory.events', self.script)
+        self.assertIn('result="oom-kill"', self.script)
