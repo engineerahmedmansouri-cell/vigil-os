@@ -110,6 +110,14 @@ class Guard(unittest.TestCase):
                             "an unproven cause must not be reported as an OOM kill")
 
     def test_a_normal_exit_leaves_no_record(self):
+        # both stubs have to agree that nothing happened: the old version of
+        # this case left systemd-run exiting 137 and only changed systemctl, so
+        # it was asserting that the guard ignores the exit status - which is
+        # exactly the bug that left four boot tests reporting "stopped: no"
+        # about a tool the kernel had killed.
+        with open(os.path.join(self.bin, "systemd-run"), "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\necho \"$@\" > \"$STUB_LOG\"\nexit 0\n")
+        os.chmod(os.path.join(self.bin, "systemd-run"), 0o755)
         with open(os.path.join(self.bin, "systemctl"), "w", encoding="utf-8") as fh:
             fh.write("#!/bin/sh\necho success\n")
         os.chmod(os.path.join(self.bin, "systemctl"), 0o755)
