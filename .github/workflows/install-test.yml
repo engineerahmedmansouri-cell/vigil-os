@@ -327,6 +327,15 @@ jobs:
           if ! ls ./*.png >/dev/null 2>&1; then
             echo "::error::the boot case produced no screenshots, so it proves nothing"; exit 1
           fi
+          # install test 15 was green with four screenshots that were all the
+          # firmware's own menus: "BdsDxe: No bootable option or device was
+          # found". A picture of the boot menu is not a boot.
+          if grep -aqE 'No bootable option|failed to load Boot0002' installed-serial.log; then
+            echo "::error::the firmware found nothing to boot on the installed disk"; exit 1
+          fi
+          if ! grep -aqE 'lightdm|greeter|graphical' installed-serial.log; then
+            echo "::error::the installed system never reached a greeter or a graphical session"; exit 1
+          fi
 
       - name: Say what was found
         if: always()

@@ -519,6 +519,16 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
          "cmds": [["mount", "--bind", "/dev", "/mnt/dev"],
                   ["chroot", "/mnt", "grub-install", "--target=x86_64-efi",
                    "--efi-directory=/boot/efi", "--bootloader-id=VIGIL"],
+                  # grub-install inside a chroot cannot write the firmware's
+                  # boot variables: efivarfs is not there, and it says so and
+                  # carries on. The machine then has EFI/VIGIL/grubx64.efi and
+                  # no boot entry, which is what install test 15 booted into:
+                  # "BdsDxe: No bootable option or device was found". The
+                  # removable-media path is what a firmware falls back to with
+                  # no entry and no NVRAM, so the same binary goes there too.
+                  ["mkdir", "-p", "/mnt/boot/efi/EFI/BOOT"],
+                  ["cp", "/mnt/boot/efi/EFI/VIGIL/grubx64.efi",
+                   "/mnt/boot/efi/EFI/BOOT/BOOTX64.EFI"],
                   ["chroot", "/mnt", "update-grub"]]},
     ]
     # The account is made before the tree goes on, so the first thing the new
