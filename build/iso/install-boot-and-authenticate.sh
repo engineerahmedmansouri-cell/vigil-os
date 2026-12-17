@@ -154,24 +154,34 @@ sleep 20
 shoot auth-before
 echo "--- auth-before: $(size auth-before) bytes"
 
+# One key at a time through the QEMU monitor. The pause between keys is not
+# politeness: install test 55's gate received 15 characters for a 16-character
+# password and 14 for a 15-character one, so a keystroke was being lost in
+# transit - the guest's keyboard controller is software-emulated here and drops
+# scancodes that arrive too close together. A password the harness truncated is
+# indistinguishable from a password the gate refused, so the delay is longer and
+# the counts are checked afterwards.
+typed_wrong='not-the-password'
+typed_right='vigil-test-only'
 send_text() {
     printf '%s' "$1" | fold -w1 | while read -r c; do
         case "$c" in
             -) k=minus ;; .) k=dot ;; ' ') k=spc ;; *) k=$c ;;
         esac
-        mon "sendkey $k"; sleep 0.15
+        mon "sendkey $k"; sleep 0.35
     done
+    sleep 1
     mon "sendkey ret"
 }
 
-echo "--- typing a wrong password"
-send_text 'not-the-password'
+echo "--- typing a wrong password (${#typed_wrong} characters)"
+send_text "$typed_wrong"
 sleep 20
 shoot auth-wrong
 echo "--- auth-wrong: $(size auth-wrong) bytes"
 
-echo "--- typing the password the installer set"
-send_text 'vigil-test-only'
+echo "--- typing the password the installer set (${#typed_right} characters)"
+send_text "$typed_right"
 sleep 45
 shoot auth-right
 echo "--- auth-right: $(size auth-right) bytes"
@@ -283,6 +293,19 @@ case "$GREETER" in
 esac
 if ! printf '%s' "$GREETER" | grep -q 'vigil-greeter'; then
     echo "::warning::nothing in the installed system's own lightdm log names vigil-greeter; the picture is the only evidence of which greeter drew"
+fi
+# what the card says it received, against what the harness sent: a truncated
+# password and a refused one look identical in a picture
+got=$(printf '%s\n' "$GREETER" | grep -oE 'submit: [0-9]+ characters' \
+      | grep -oE '[0-9]+' | tr '\n' ' ')
+# the last submit is the right password: that is the one whose length has to
+# match, because a truncated wrong password arriving at the right length would
+# make a loose check pass for the wrong reason
+last=$(printf '%s' "$got" | awk '{ print $NF }')
+echo "--- the card received: ${got:-nothing} characters per submit (harness typed ${#typed_wrong} then ${#typed_right})"
+if [ "${last:-none}" != "${#typed_right}" ]; then
+    echo "::error::the card did not receive the right password in full: the harness typed ${#typed_right} characters and the last submit it logged was ${last:-none} (all submits: ${got:-none}). QEMU's sendkey drops keystrokes under software emulation, so this is the harness losing the password, not the gate refusing it."
+    fail=1
 fi
 if printf '%s' "$GREETER" | grep -q 'GREETER-LOG-FOUND: none'; then
     echo "::error::the gate left no log of what it did. A card that refuses a password and a card that opens a session look the same in a picture, so the log is what makes the difference readable: the greeter writes it as the lightdm user, and there is no directory it can write to."
