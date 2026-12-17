@@ -16,6 +16,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import time
 
 import gi
@@ -24,6 +25,16 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk  # noqa: E402
 
 from . import ui  # noqa: E402
+
+def warn(what, error):
+    """Say what could not be done, on the stream the session already keeps.
+
+    A launcher that cannot read its own catalogue used to show an empty panel
+    and say nothing anywhere, which is indistinguishable from a machine with no
+    tools on it. stderr goes to the session's log, so one line here is enough.
+    """
+    print("vigil-launcher: %s: %s" % (what, error), file=sys.stderr)
+
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "tools.json")
 ICONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "tool-icons.json")
@@ -115,7 +126,8 @@ def _arithmetic(text):
             return None
     try:
         value = eval(compile(tree, "<field>", "eval"), {"__builtins__": {}}, {})
-    except Exception:                            # noqa: BLE001
+    except (ArithmeticError, ValueError) as exc:  # ZeroDivisionError is an ArithmeticError
+        warn("could not work out %r" % (text,), exc)
         return None
     if isinstance(value, float):
         return ("%.6f" % value).rstrip("0").rstrip(".")
@@ -133,7 +145,11 @@ def _theme_icon(cmd):
         if info is None and name.endswith("-ng"):
             info = theme.lookup_icon(name[:-3], 24, 0)
         return info.get_filename() if info is not None else None
-    except Exception:
+    except (AttributeError, TypeError) as exc:
+        # no icon theme at all is normal on a bare X server, not an error worth a
+        # line for every row; anything else here is worth knowing about
+        if Gtk.IconTheme.get_default() is not None:
+            warn("could not look up an icon for %r" % (name,), exc)
         return None
 
 
@@ -160,7 +176,8 @@ class Launcher(Gtk.Popover):
         try:
             with open(DATA, encoding="utf-8") as fh:
                 doc = json.load(fh)
-        except Exception:
+        except (OSError, ValueError) as exc:
+            warn("could not read the catalogue at %s" % DATA, exc)
             return []
         tools = doc.get("tools", [])
         # section notes: one plain sentence per section, for the rail
@@ -170,7 +187,8 @@ class Launcher(Gtk.Popover):
         try:
             with open(ICONS, encoding="utf-8") as fh:
                 man = json.load(fh).get("tools", {})
-        except Exception:
+        except (OSError, ValueError) as exc:
+            warn("could not read the icon manifest at %s" % ICONS, exc)
             man = {}
         for t in tools:
             rel = (man.get(t["name"]) or {}).get("icon")
@@ -180,7 +198,8 @@ class Launcher(Gtk.Popover):
         try:
             with open(DOCS, encoding="utf-8") as fh:
                 docs = json.load(fh).get("tools", {})
-        except Exception:
+        except (OSError, ValueError) as exc:
+            warn("could not read the documentation at %s" % DOCS, exc)
             docs = {}
         for t in tools:
             d = docs.get(t["name"]) or {}
@@ -495,25 +514,24 @@ class Launcher(Gtk.Popover):
                 clip = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
                 clip.set_text(extra["value"], -1)
                 self._note("%s - copied to the clipboard" % extra["label"])
-            except Exception:                    # noqa: BLE001
+            except (AttributeError, TypeError) as exc:
+                warn("could not copy %r" % (extra["label"],), exc)
                 self._note(extra["label"])
             return
         target = extra["target"]
         if extra["kind"] == "file":
-            import subprocess
             try:
                 subprocess.Popen(["xdg-open", target],
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self._note("opening %s" % target)
-            except Exception as exc:             # noqa: BLE001
+            except (OSError, ValueError) as exc:
                 self._note("could not open it: %s" % exc)
             return
-        import subprocess
         try:
             subprocess.Popen(["vigil-panel"] if target == "vigil-panel" else target.split(),
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self._note("running %s" % target)
-        except Exception as exc:                 # noqa: BLE001
+        except (OSError, ValueError) as exc:
             self._note("could not start it: %s" % exc)
 
     # -- running ----------------------------------------------------------
