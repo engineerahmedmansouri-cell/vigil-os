@@ -230,7 +230,12 @@ jobs:
           # the install leaves its loop device attached to this image, and a
           # second loop with an offset is refused: "overlapping loop device
           # exists" (install test 28). Detach first, then mount at the offset.
-          for l in $(sudo losetup -j install.img | cut -d: -f1); do sudo losetup -d "$l" || true; done
+          for l in $(sudo losetup -j "$W/install.img" | cut -d: -f1); do sudo losetup -d "$l" || true; done
+          # and if the image is still claimed by a loop the -j query did not
+          # match, drop them all: this runner is a throwaway and a stale loop
+          # must not be the reason a proof cannot run.
+          sudo losetup -D || true
+          sudo losetup -j "$W/install.img" || true
           sudo mkdir -p /mnt/installed
           sudo mount -o loop,ro,offset=$((START * 512)) install.img /mnt/installed
           fail=0
