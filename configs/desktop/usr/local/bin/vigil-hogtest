@@ -102,7 +102,15 @@ while [ "$i" -lt 90 ]; do
 done
 
 say "--- starting the hog through vigil-guard"
-( printf '\n' | VIGIL_MEM_HIGH=40% VIGIL_MEM_MAX=45% /usr/local/bin/vigil-guard vigil-hog >/tmp/vigil-hog.out 2>&1 ) &
+# boot test 21 said "stopped: no" and the guard's output file was empty, which
+# cannot be told apart from a guard that never started. So: say what the launch
+# had to work with, and always leave the command's own exit status in the file.
+say "--- guard: $(ls -l /usr/local/bin/vigil-guard 2>&1 | tr -s ' ')"
+say "--- hog: $(ls -l /usr/local/bin/vigil-hog 2>&1 | tr -s ' ')"
+say "--- systemd-run: $(command -v systemd-run 2>&1)"
+say "--- user manager: $(systemctl --user is-system-running 2>&1 | head -1)"
+say "--- runtime dir: ${XDG_RUNTIME_DIR:-unset}"
+( printf '\n' | VIGIL_MEM_HIGH=40% VIGIL_MEM_MAX=45% /usr/local/bin/vigil-guard vigil-hog >/tmp/vigil-hog.out 2>&1; echo "guard exit=$?" >>/tmp/vigil-hog.out ) &
 
 # the kill should land well inside five minutes, even on an emulated machine
 i=0

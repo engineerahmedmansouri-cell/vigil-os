@@ -244,6 +244,10 @@ jobs:
           set -euo pipefail
           W="$RUNNER_TEMP/install-test"; cd "$W"
           ls -lh install.img
+          # install.img is made by root inside the trixie container, so this
+          # step - which runs as the runner user - could not open it: "Could not
+          # open 'install.img': Permission denied" (install test 14).
+          sudo chown "$(id -u):$(id -g)" install.img
           # install test 12 reported this step green with no screenshots at
           # all: qemu exited at once because the firmware path was hardcoded
           # and this runner has OVMF_CODE_4M.fd, not OVMF_CODE.fd. A green
