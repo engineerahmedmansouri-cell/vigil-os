@@ -220,6 +220,15 @@ GREETER=$(START=$(sudo sfdisk -d install.img 2>/dev/null \
                   sudo grep -ao 'greeter-session=[A-Za-z0-9._-]*' /mnt/vigil-greeter/etc/lightdm/lightdm.conf.d/*.conf 2>/dev/null | tail -1
                   sudo grep -aoE 'Greeter.*(vigil-greeter|lightdm-gtk-greeter)|Starting greeter: [A-Za-z0-9._-]*' \
                       /mnt/vigil-greeter/var/log/lightdm/lightdm.log 2>/dev/null | tail -3
+                  # the greeter's own output: it prints when LightDM is
+                  # unavailable, when start_session fails, and when it refuses a
+                  # password. Install test 49 typed a password into the card and
+                  # nothing happened at all - no refusal, no session - and the
+                  # only place that says which of those it was is this file.
+                  echo "--- the greeter's own log:"
+                  sudo tail -20 /mnt/vigil-greeter/var/log/lightdm/x-0-greeter.log 2>/dev/null || echo "  (no greeter log)"
+                  echo "--- the seat log:"
+                  sudo grep -aoE 'Error|CRITICAL|WARNING|Failed|Authentication|session' /mnt/vigil-greeter/var/log/lightdm/seat0-greeter.log 2>/dev/null | tail -10 || true
                   sudo umount /mnt/vigil-greeter
               fi
               sudo losetup -d "$DEV" || true

@@ -110,7 +110,13 @@ say "--- hog: $(ls -l /usr/local/bin/vigil-hog 2>&1 | tr -s ' ')"
 say "--- systemd-run: $(command -v systemd-run 2>&1)"
 say "--- user manager: $(systemctl --user is-system-running 2>&1 | head -1)"
 say "--- runtime dir: ${XDG_RUNTIME_DIR:-unset}"
-( printf '\n' | VIGIL_MEM_HIGH=40% VIGIL_MEM_MAX=45% /usr/local/bin/vigil-guard vigil-hog >/tmp/vigil-hog.out 2>&1; echo "guard exit=$?" >>/tmp/vigil-hog.out ) &
+# The ceiling has to sit well below what the hog can allocate before throttling
+# makes it crawl. Boot test 30 sat at 873 MB for ten minutes with MemoryHigh at
+# 40% and MemoryMax at 45% of 1974 MB: the hog crossed the throttle line, the
+# kernel reclaimed faster than it could allocate, and it never reached the
+# ceiling, so nothing was stopped and the test proved nothing. 20/25 leaves the
+# hog room to blow past it.
+( printf '\n' | VIGIL_MEM_HIGH=20% VIGIL_MEM_MAX=25% /usr/local/bin/vigil-guard vigil-hog >/tmp/vigil-hog.out 2>&1; echo "guard exit=$?" >>/tmp/vigil-hog.out ) &
 
 # The kill lands quickly on real hardware. Under software emulation the hog has
 # to fault in three gigabytes of pages first, and boot test 22 waited 300 s and
