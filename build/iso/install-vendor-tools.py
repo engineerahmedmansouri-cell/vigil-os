@@ -108,6 +108,25 @@ def main(argv=None):
     except (OSError, ValueError):
         record = {}
 
+    # apt-listbugs is on the installed machine because the update discipline
+    # wants it. It runs as an apt hook and asks the Debian BTS about every
+    # package, and for a tool that is not in Debian there is no bug page to ask
+    # about: the hook fails and takes the whole transaction with it
+    # ("E: Failure running script /usr/bin/apt-listbugs apt", install test 53,
+    # which is the only reason burpsuite was missing). An install must not
+    # depend on the BTS being reachable, so the hook is moved aside for these
+    # installs and put back afterwards, whatever happens.
+    hook = os.path.join(args.root, "etc", "apt", "apt.conf.d", "10apt-listbugs")
+    parked = hook + ".not-while-installing-vendored-tools"
+    moved = False
+    if os.path.exists(hook):
+        try:
+            os.rename(hook, parked)
+            moved = True
+            print("note: apt-listbugs hook moved aside for these installs")
+        except OSError as exc:
+            print("warning: could not move the apt-listbugs hook aside: %s" % exc)
+
     failed = []
     for entry in packages:
         name = entry.get("package") or os.path.basename(entry.get("path", "?"))
@@ -167,6 +186,13 @@ def main(argv=None):
         if done.stderr:
             print(done.stderr.strip()[-600:])
         failed.append(name)
+
+    if moved:
+        try:
+            os.rename(parked, hook)
+            print("note: apt-listbugs hook put back")
+        except OSError as exc:
+            print("warning: could not put the apt-listbugs hook back: %s" % exc)
 
     record_path = os.path.join(args.root, RECORD)
     try:
