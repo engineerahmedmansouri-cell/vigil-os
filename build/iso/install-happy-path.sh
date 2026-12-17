@@ -54,3 +54,18 @@ sudo bash -euxo pipefail -c '
     losetup -d "$LOOP" || true
     exit "$rc"
 ' _ "$KIT" "$W"
+
+# the proof, on the host, after the installer has run: the trace says where it
+# got to, the status file says how it ended, and the log has to say it finished.
+# install test 21 passed the step with no log and no installer output at all.
+if [ -f "$W/host-trace" ]; then echo "install trace:"; cat "$W/host-trace"; fi
+if [ ! -f "$W/install-ran" ]; then
+    echo "::error::the installer never ran"
+    exit 1
+fi
+echo "installer exit: $(cat "$W/install-ran")"
+if ! grep -q 'driver: finished' "$W/install.log"; then
+    echo "::error::the installer did not finish; its log says:"
+    tail -20 "$W/install.log" 2>/dev/null || echo "  (no log)"
+    exit 1
+fi

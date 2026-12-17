@@ -192,20 +192,10 @@ jobs:
         run: |
           set -euo pipefail
           W="$RUNNER_TEMP/install-test"
+          # the proof that the installer ran, and that it finished, is in the
+          # script: a step that cannot show both is not a passing step, and
+          # this file stays a list of steps rather than a program.
           bash "$GITHUB_WORKSPACE/build/iso/install-happy-path.sh" "$GITHUB_WORKSPACE" "$W"
-          # the container's own word that the installer ran, and its status.
-          # install test 21 passed this step with no install.log and no driver
-          # output at all.
-          if [ -f "$W/host-trace" ]; then echo "install trace:"; cat "$W/host-trace"; fi
-          if [ ! -f "$W/install-ran" ]; then
-            echo "::error::the container never reached the installer"; exit 1
-          fi
-          echo "installer exit: $(cat "$W/install-ran")"
-          if ! grep -q 'driver: finished' "$W/install.log"; then
-            echo "::error::the installer did not finish; its log says:"
-            tail -20 "$W/install.log" 2>/dev/null || echo "  (no log)"
-            exit 1
-          fi
 
       - name: The three checks that make the login proof mean something
         # An installed system whose administrator cannot become root looks
