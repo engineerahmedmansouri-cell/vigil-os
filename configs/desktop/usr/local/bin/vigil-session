@@ -49,4 +49,36 @@ SESSION_LOG="$LOG_DIR/session.log"
 # only on a boot that asks for it: the flag disk or vigil.hogtest=1
 /usr/local/bin/vigil-hogtest >/dev/null 2>&1 &
 
+# The bar and the dock are ours, and they are started from here for the same
+# reason the wallpaper is: this script cannot be skipped, and an autostart entry
+# is a request the session's autostart mechanism has already declined twice. One
+# second of grace so the window manager has a screen before the first window is
+# mapped.
+# The build decides where bins go (this tree says /usr/local/bin, the deb says
+# /usr/bin), so the launcher is resolved rather than assumed: a bar that failed to
+# start because of a directory would look exactly like a bar nobody wired.
+find_bin() {
+    if p=$(command -v "$1" 2>/dev/null); then printf '%s' "$p"; return 0; fi
+    for d in /usr/bin /usr/local/bin; do
+        if [ -x "$d/$1" ]; then printf '%s' "$d/$1"; return 0; fi
+    done
+    return 1
+}
+for prog in vigil-bar vigil-dock; do
+    if path=$(find_bin "$prog"); then
+        ( sleep 1; exec "$path" ) >>"$LOG_DIR/bar.log" 2>&1 &
+        echo "started: $path" >>"$SESSION_LOG"
+    else
+        echo "NOT started: $prog (no launcher in /usr/bin or /usr/local/bin)" >>"$SESSION_LOG"
+    fi
+done
+
+# The bar replaces the stock XFCE panel rather than sitting on top of it. The
+# override lives in the user's own autostart directory, so the packaged panel
+# config is untouched and deleting this one file brings the panel back.
+mkdir -p "$HOME/.config/autostart"
+printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=xfce4-panel' 'Hidden=true' \
+    >"$HOME/.config/autostart/xfce4-panel.desktop"
+echo "stock xfce4-panel suppressed for this user" >>"$SESSION_LOG"
+
 exec xfce4-session

@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""The dock, as the session starts it.
+
+Same rule as the bar: installed paths only, and the position follows the screen
+the session has rather than a number chosen on a 1080p capture box.
+"""
+import os
+import sys
+
+here = os.path.dirname(os.path.abspath(__file__))
+for candidate in (os.path.join(here, ".."), "/usr/lib/vigil"):
+    candidate = os.path.abspath(candidate)
+    if os.path.isdir(os.path.join(candidate, "vigil")):
+        sys.path.insert(0, candidate)
+        break
+
+from vigil.dock import main  # noqa: E402
+
+SHARE = os.environ.get("VIGIL_SHARE", "/usr/share/vigil")
+ENTRIES = os.path.join(SHARE, "dock")
+ICONS = os.path.join(SHARE, "brand", "dock")
+
+
+def screen_height():
+    try:
+        import gi
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk
+        s = Gdk.Screen.get_default()
+        if s:
+            return s.get_height()
+    except Exception:                            # noqa: BLE001
+        pass
+    return 1080
+
+
+if __name__ == "__main__":
+    # 40% down the left edge: below the bar, clear of a window's title bar.
+    y = int(screen_height() * 0.40)
+    sys.exit(main(["--entries", ENTRIES, "--icons", ICONS, "--at", "12,%d" % y]))

@@ -47,7 +47,7 @@ install -m 755 "$KIT/src/bin/vigil-firstrun" "$R/usr/bin/vigil-firstrun"
 # the four entry points the desktop patch adds. Two of them were referenced
 # before they existed: the dock's vigil.desktop and Super+s both run
 # vigil-panel, and no such binary was ever installed.
-for b in vigil-panel vigil-greeter vigil-installer vigil-network; do
+for b in vigil-panel vigil-greeter vigil-installer vigil-network vigil-bar vigil-dock; do
     install -m 755 "$KIT/src/bin/$b" "$R/usr/bin/$b"
 done
 find "$R" -name '__pycache__' -prune -exec rm -rf {} + 2>/dev/null || true
