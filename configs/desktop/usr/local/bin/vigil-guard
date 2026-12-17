@@ -79,7 +79,16 @@ if command -v systemd-run >/dev/null 2>&1; then
     probe_script="$peak_file.run"
     cat >"$probe_script" <<'WRAPPER'
 #!/bin/sh
-# inside the scope's cgroup: run the tool, then read the cgroup's own numbers
+# Inside the scope's cgroup: run the tool, then read the cgroup's own numbers.
+#
+# The trap is the point. systemd-oomd stops a unit by sending SIGTERM to every
+# process in it, so this shell was dying alongside the tool it was watching and
+# the numbers were never written - boot test 36's guard said so in as many
+# words: "the scope wrote no probe". Ignoring the signal costs nothing (the tool
+# still gets it, and the scope ends when this shell exits) and it is the
+# difference between a record that says "signal-15" and one that says the
+# kernel killed the tool at the ceiling.
+trap '' TERM INT
 probe="$1"; shift
 "$@"
 status=$?

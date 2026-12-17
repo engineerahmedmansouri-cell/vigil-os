@@ -81,4 +81,22 @@ printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=xfce4-panel' 'Hidden=tr
     >"$HOME/.config/autostart/xfce4-panel.desktop"
 echo "stock xfce4-panel suppressed for this user" >>"$SESSION_LOG"
 
+# ...and then check, because that file is a request. Install test 59's installed
+# desktop had a second panel along the bottom with the packaged xfce4-panel
+# layout in it, so the request was not honoured there. This watches for the
+# panel instead of assuming, stops it if it appears, and writes which of the two
+# happened, so a desktop with two panels can never again be a thing I read off a
+# picture and guess about.
+( i=0; while [ "$i" -lt 30 ]; do
+      if pgrep -x xfce4-panel >/dev/null 2>&1; then
+          echo "stock xfce4-panel was running (the override was not enough); stopping it" \
+              >>"$SESSION_LOG"
+          pgrep -a xfce4-panel >>"$SESSION_LOG" 2>/dev/null || true
+          pkill -x xfce4-panel 2>/dev/null || true
+      fi
+      i=$((i + 1)); sleep 1
+  done
+  echo "panel check finished: $(pgrep -c xfce4-panel 2>/dev/null || echo 0) xfce4-panel processes" \
+      >>"$SESSION_LOG" ) &
+
 exec xfce4-session

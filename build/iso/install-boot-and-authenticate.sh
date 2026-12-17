@@ -284,6 +284,9 @@ GREETER=$(START=$(sudo sfdisk -d install.img 2>/dev/null \
                   sudo tail -20 /mnt/vigil-greeter/home/vigil/.cache/vigil/session.log 2>/dev/null \
                       || echo "  (no session log)"
                   sudo tail -10 /mnt/vigil-greeter/home/vigil/.cache/vigil/bar.log 2>/dev/null || true
+                  echo "--- the wallpaper's own log (did the desktop take it):"
+                  sudo tail -12 /mnt/vigil-greeter/home/vigil/.cache/vigil/wallpaper.log 2>/dev/null \
+                      || echo "  (no wallpaper log)"
                   echo "--- the desktop layout the session reads:"
                   sudo ls /mnt/vigil-greeter/etc/xdg/xfce4/xfconf/xfce-perchannel-xml 2>/dev/null \
                       || echo "  (no /etc/xdg/xfce4/xfconf/xfce-perchannel-xml)"

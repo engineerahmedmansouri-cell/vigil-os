@@ -74,6 +74,33 @@ done
 echo "--- set on $n"
 # xfdesktop does not always pick up a property written by another process
 xfdesktop --reload >/dev/null 2>&1 && echo "--- xfdesktop reloaded" || echo "--- xfdesktop reload failed"
+
+# And then look: install test 59's installed desktop came up with Debian's teal
+# wallpaper while every property this script writes said VIGIL, so a write that
+# nobody verifies is a claim, not a setting. Read back what xfdesktop will draw
+# and set it again if it is not ours, twice, a few seconds apart - the race is
+# with xfdesktop's own startup, which is allowed to be slower than this script.
+i=0
+while [ "$i" -lt 3 ]; do
+    mine=0; other=0
+    for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E '/backdrop/.*/last-image$'); do
+        cur=$(xfconf-query -c xfce4-desktop -p "$p" 2>/dev/null)
+        case "$cur" in
+            "$WALL") mine=$((mine + 1)) ;;
+            "") : ;;
+            *) other=$((other + 1)) ;;
+        esac
+    done
+    echo "--- read back: $mine ours, $other other, pass $((i + 1))"
+    if [ "$other" -eq 0 ] && [ "$mine" -gt 0 ]; then
+        break
+    fi
+    for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E '/backdrop/.*/last-image$'); do
+        xfconf-query -c xfce4-desktop -p "$p" -s "$WALL" 2>/dev/null || true
+    done
+    xfdesktop --reload >/dev/null 2>&1 || true
+    i=$((i + 1)); sleep 3
+done
 echo "=== end"
 } >> "$LOG" 2>&1
 
