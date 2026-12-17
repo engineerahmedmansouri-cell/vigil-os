@@ -440,10 +440,18 @@ def preflight(disk, tree_root=".", tools=None, net=None, kw_deb_dir=DEB_DIR):
 
 
 def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
-              account=None, deb_dir=DEB_DIR):
+              account=None, deb_dir=DEB_DIR, vendor_dir=None):
     """Install over a whole disk. This is the destructive one."""
     p1 = part_name(disk, 1)
     p2 = part_name(disk, 2)
+    # where the tools Debian does not package are looked for, in order. The ISO
+    # keeps every verified .deb in /opt/vigil/vendor, so a machine installed
+    # from the medium needs no network at all for them; /var/tmp/vigil-vendor
+    # is where the live build leaves them. A caller that has its own copy of
+    # them (a test that has no medium) names it and it is looked in first.
+    vendor_dirs = ["/opt/vigil/vendor", "/var/tmp/vigil-vendor"]
+    if vendor_dir:
+        vendor_dirs.insert(0, vendor_dir)
     steps = [
         {"title": "Partition the disk",
          "why": "One EFI partition and one Linux partition, GPT. The whole disk "
@@ -502,6 +510,23 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
          "cmds": [["chroot", "/mnt", "apt-get", "update"],
                   ["chroot", "/mnt", "apt-get", "install", "-y"]
                   + DPKG_CONF + read_packages(tree_root)]},
+        {"title": "Put the tools Debian does not package on it",
+         "why": "The live image carries eleven tools no Debian archive has - the "
+                "reversing and web tools the catalogue promises - and it takes "
+                "them as bytes, not from a repository: build/iso/vendor/manifest.json "
+                "pins each .deb by sha256. An installed machine without them is a "
+                "security distribution with holes in its menu, and nothing fails "
+                "to say so: the panel just offers a tool that is not there. So the "
+                "installer installs the same bytes, verified against the same "
+                "manifest, from the medium first and from the manifest's own url "
+                "only if the medium does not carry them. A tool that can be had "
+                "neither way fails the install rather than being left out quietly.",
+         "cmds": [["python3", os.path.join(tree_root, "build", "iso",
+                                           "install-vendor-tools.py"),
+                   "--manifest", os.path.join(tree_root, "build", "iso", "vendor",
+                                              "manifest.json"),
+                   "--root", "/mnt"]
+                  + sum([["--search-dir", d] for d in vendor_dirs], [])]},
         {"title": "Put VIGIL's own packages on it",
          "why": "The three packages that make this a VIGIL are not in Debian: they "
                 "are the signed .debs on the medium the machine was installed "

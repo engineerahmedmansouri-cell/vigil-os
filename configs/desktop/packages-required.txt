@@ -42,3 +42,14 @@ toolkit: python3-gi, gir1.2-gtk-3.0, python3-cairo, gir1.2-lightdm-1
 
 # the two services the shipped configuration turns on
 services: nftables, unattended-upgrades
+
+# the tools the catalogue launches that no Debian archive has. They travel as
+# pinned .debs in build/iso/vendor/manifest.json, which the installer verifies
+# and installs from the medium - so the job check names them like any other
+# job. A machine missing one of these has a menu entry that opens nothing,
+# which is the same defect as a greeter with no display server, only quieter.
+reversing: ghidra, jadx
+web testing: burpsuite, zaproxy, feroxbuster, nuclei, subfinder
+network: responder, amap
+passwords: pipal
+disk encryption: veracrypt

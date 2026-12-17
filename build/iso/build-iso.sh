@@ -728,12 +728,19 @@ for entry in manifest.get("packages", []):
         print("VIGIL: vendored %s: refused, %s" % (name, why))
         continue
     rc = subprocess.call(["apt-get", "install", "-y", "--no-install-recommends", dest])
-    # the .deb has done its job: keeping 1.2 GB of them in the chroot is how a
-    # build runs out of disk while the ISO is still being written
-    try:
-        os.remove(dest)
-    except OSError:
-        pass
+    # The verified .deb stays on the medium. It used to be deleted here to save
+    # 1.2 GB of chroot, and that is why an installed machine could not have
+    # these tools: the installer had no copy to install from and no network at
+    # install time. They live in /opt/vigil/vendor, next to the manifest that
+    # pins them, so the machine that installs from this stick verifies them
+    # against the same hashes and needs nothing from the network. The image is
+    # 1.2 GB bigger for it, which is the price of the toolset being real.
+    if rc == 0:
+        try:
+            os.makedirs("/opt/vigil/vendor", exist_ok=True)
+            os.replace(dest, os.path.join("/opt/vigil/vendor", os.path.basename(dest)))
+        except OSError as exc:
+            print("VIGIL: vendored %s: installed, but could not keep the .deb: %s" % (name, exc))
     if rc == 0:
         record[name] = {"state": "allowed", "reason": "vendored from the pinned .deb"}
         print("VIGIL: vendored %s: installed" % name)

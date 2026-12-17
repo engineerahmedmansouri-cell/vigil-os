@@ -52,12 +52,13 @@ class MainPathRefusesBeforeWriting(unittest.TestCase):
         result = installplan.plan("main", path, tools=lambda t: "/usr/bin/" + t,
                                   net=lambda: True, account=ACCOUNT, deb_dir=DEBS)
         self.assertTrue(result["ok"])
-        # partition, filesystems, base, account, tree, packages, our packages,
-        # the check that the machine can do what the live image does, identity,
-        # bootloader
-        self.assertEqual(10, len(result["steps"]))
+        # partition, filesystems, base, account, tree, packages, the tools
+        # Debian does not package, our packages, the check that the machine can
+        # do what the live image does, identity, bootloader
+        self.assertEqual(11, len(result["steps"]))
         titles = [st["title"] for st in result["steps"]]
         self.assertIn("Put VIGIL's own packages on it", titles)
+        self.assertIn("Put the tools Debian does not package on it", titles)
         self.assertIn("Check the machine can do what the live image does", titles)
 
     def test_the_package_steps_cannot_stop_at_a_conffile_prompt(self):
