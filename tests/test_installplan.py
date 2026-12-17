@@ -53,8 +53,8 @@ class MainPathRefusesBeforeWriting(unittest.TestCase):
                                   net=lambda: True, account=ACCOUNT, deb_dir=DEBS)
         self.assertTrue(result["ok"])
         # partition, filesystems, base, account, tree, packages, our packages,
-        # bootloader
-        self.assertEqual(8, len(result["steps"]))
+        # identity, bootloader
+        self.assertEqual(9, len(result["steps"]))
         titles = [st["title"] for st in result["steps"]]
         self.assertIn("Put VIGIL's own packages on it", titles)
 

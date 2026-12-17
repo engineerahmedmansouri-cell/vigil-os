@@ -513,6 +513,15 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                      "/mnt/var/tmp/vigil-debs/" + n] for n in vigil_debs(deb_dir)]
                  + [["chroot", "/mnt", "dpkg", "-i"] + DPKG_CONF_DIRECT
                     + ["/var/tmp/vigil-debs/" + n for n in vigil_debs(deb_dir)]]},
+        {"title": "Give the machine an identity",
+         "why": "systemd-logind refuses to start without /etc/machine-id, and "
+                "lightdm cannot open a seat without logind: install test 38 booted "
+                "the installed system, logged 'Failed to start "
+                "systemd-logind.service' over and over, and never reached the "
+                "greeter. debootstrap leaves the file empty or absent, and an "
+                "empty file is only populated by a boot that gets that far.",
+         "cmds": [["chroot", "/mnt", "systemd-machine-id-setup"],
+                  ["chroot", "/mnt", "systemctl", "enable", "systemd-logind.service"]]},
         {"title": "Write the bootloader",
          "why": "EFI only, into the partition we just made. No MBR install: the "
                 "firmware this is aimed at boots EFI.",
