@@ -548,7 +548,11 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   {"write": "/mnt/boot/efi/EFI/BOOT/grub.cfg",
                    "text": "insmod part_gpt\ninsmod ext2\ninsmod search_label\n"
                            "search --no-floppy --label VIGIL-ROOT --set=root\n"
-                           "configfile ($root)/boot/grub/grub.cfg\n"},
+                           "if [ -s ($root)/boot/grub/grub.cfg ]; then\n"
+                           "  configfile ($root)/boot/grub/grub.cfg\n"
+                           "elif [ -s ($root)/boot/grub/grub.cfg.new ]; then\n"
+                           "  configfile ($root)/boot/grub/grub.cfg.new\n"
+                           "fi\n"},
                   # an installed machine boots with kernel messages on the
                   # serial console as well as the screen, so a boot can be read
                   # from outside the machine the way the live image's can.
@@ -564,14 +568,14 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   # and has to have content after it, and the sudo checks assert
                   # that with -s.
                   ["mkdir", "-p", "/mnt/boot/grub"],
-                  ["touch", "/mnt/boot/grub/grub.cfg"],
+                  # update-grub's rename of grub.cfg.new into grub.cfg is not
+                  # consistent on this runner: run 34 left no grub.cfg at all,
+                  # run 35 renamed it, run 36 left .new with the configuration
+                  # and an empty grub.cfg, run 37 renamed it again. Rather than
+                  # race a program that will not say what it did, the stub below
+                  # loads whichever file is there, and the sudo checks accept
+                  # either - non-empty is the only thing that matters.
                   ["chroot", "/mnt", "update-grub"],
-                  # run 36: grub.cfg was left at 0 bytes and grub.cfg.new held
-                  # the 4503-byte configuration, with update-grub exiting 0 - its
-                  # own rename did not happen. The content is copied into place
-                  # here, which is what the rename was for.
-                  ["cp", "-f", "/mnt/boot/grub/grub.cfg.new",
-                   "/mnt/boot/grub/grub.cfg"],
                   # the same stub beside the real binary: whichever path the
                   # firmware takes, GRUB finds a configuration.
                   ["cp", "/mnt/boot/efi/EFI/BOOT/grub.cfg",
