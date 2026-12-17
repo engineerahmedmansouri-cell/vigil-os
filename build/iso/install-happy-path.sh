@@ -19,10 +19,16 @@ KIT="${1:?the kit directory}"
 W="${2:?the work directory}"
 mkdir -p "$W"
 
+# the trace starts here, outside sudo, so a sudo that never gets going is not
+# an empty file with no explanation (install test 26)
+T="$W/host-trace"
+echo "start $(date -Is) uid=$(id -u)" > "$T"
+echo "running: sudo bash install-happy-path inner" >> "$T"
+
 sudo bash -euxo pipefail -c '
     KIT="$1"; W="$2"
     T="$W/host-trace"
-    echo "start $(date -Is)" > "$T"
+    echo "inside sudo $(date -Is)" >> "$T"
 
     # the plan refuses without the VIGIL packages, because an installed machine
     # with our configuration and none of our programs has no panel, no greeter
@@ -54,6 +60,7 @@ sudo bash -euxo pipefail -c '
     losetup -d "$LOOP" || true
     exit "$rc"
 ' _ "$KIT" "$W"
+echo "sudo exit=$?" >> "$T"
 
 # the proof, on the host, after the installer has run: the trace says where it
 # got to, the status file says how it ended, and the log has to say it finished.
