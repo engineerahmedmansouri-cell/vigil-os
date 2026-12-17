@@ -268,7 +268,13 @@ jobs:
           if sudo test -s /mnt/installed/boot/grub/grub.cfg; then
             echo "ok: the installed system has a grub configuration"
           else
-            echo "::error::there is no /boot/grub/grub.cfg in the installed system, so nothing can boot it"; fail=1
+            echo "::error::there is no /boot/grub/grub.cfg in the installed system, so nothing can boot it"
+            # what is there instead: the installer's own log says update-grub
+            # generated a configuration, so this says where it did not go.
+            sudo ls -la /mnt/installed/boot 2>&1 | head -20
+            sudo ls -la /mnt/installed/boot/grub 2>&1 | head -20
+            sudo find /mnt/installed -maxdepth 3 -name 'grub.cfg' 2>/dev/null | head -5
+            fail=1
           fi
           if sudo grep -qE '^vigil:' /mnt/installed/etc/passwd; then
             echo "ok: the account exists"
