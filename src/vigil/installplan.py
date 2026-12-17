@@ -556,14 +556,16 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                    "text": 'GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200n8"\n'
                            'GRUB_TIMEOUT=5\nGRUB_DEFAULT=0\n'
                            'GRUB_DISTRIBUTOR="VIGIL OS"\n'},
+                  # install test 34: update-grub left grub.cfg.new behind and no
+                  # grub.cfg - the file it wrote was never renamed into place, so
+                  # the disk had a configuration nothing would read. Run 35 then
+                  # showed the opposite: the rename had happened and the .new was
+                  # gone. Whichever it does, the target exists before it starts
+                  # and has to have content after it, and the sudo checks assert
+                  # that with -s.
+                  ["mkdir", "-p", "/mnt/boot/grub"],
+                  ["touch", "/mnt/boot/grub/grub.cfg"],
                   ["chroot", "/mnt", "update-grub"],
-                  # install test 34: update-grub left /boot/grub/grub.cfg.new
-                  # and no grub.cfg - the file it wrote was never renamed into
-                  # place, so the disk had a configuration nothing would read.
-                  # The rename is done explicitly, and if the file is not there
-                  # the step fails rather than producing a disk that cannot boot.
-                  ["mv", "/mnt/boot/grub/grub.cfg.new",
-                   "/mnt/boot/grub/grub.cfg"],
                   # the same stub beside the real binary: whichever path the
                   # firmware takes, GRUB finds a configuration.
                   ["cp", "/mnt/boot/efi/EFI/BOOT/grub.cfg",
