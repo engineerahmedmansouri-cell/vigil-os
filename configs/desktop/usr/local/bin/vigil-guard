@@ -68,11 +68,19 @@ if command -v systemd-run >/dev/null 2>&1; then
     peak_file=$(mktemp 2>/dev/null) || peak_file="/tmp/vigil-peak-$$"
     : >"$peak_file" 2>/dev/null || true
     (
-        uid=$(id -u)
+        # Ask systemd where the scope's cgroup is rather than guessing the path:
+        # the manager's own layout differs between a session scope and a
+        # user@.service, and a glob that misses looks exactly like a tool that
+        # used no memory. memory.peak is the kernel's own high-water mark for
+        # the cgroup; memory.current is sampled as the fallback, and the largest
+        # sample is the peak the record carries.
         while :; do
-            for f in /sys/fs/cgroup/user.slice/user-"$uid".slice/*/vigil-tools.slice/"$unit".scope/memory.peak; do
-                [ -r "$f" ] && cat "$f" >>"$peak_file" 2>/dev/null
-            done
+            cg=$(systemctl --user show "$unit" -p ControlGroup --value 2>/dev/null)
+            if [ -n "$cg" ] && [ -r "/sys/fs/cgroup$cg/memory.peak" ]; then
+                cat "/sys/fs/cgroup$cg/memory.peak" >>"$peak_file" 2>/dev/null
+            elif [ -n "$cg" ] && [ -r "/sys/fs/cgroup$cg/memory.current" ]; then
+                cat "/sys/fs/cgroup$cg/memory.current" >>"$peak_file" 2>/dev/null
+            fi
             sleep 0.2 2>/dev/null || sleep 1
         done
     ) &

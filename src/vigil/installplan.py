@@ -485,6 +485,12 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
          "why": "Debian trixie, the suite docs/BASE.md pins, with the archive "
                 "and security components only.",
          "cmds": [["mount", p2, "/mnt"],
+                  # /mnt was made by the runner's user, so the new filesystem's
+                  # root directory inherited that ownership and the machine
+                  # booted with / owned by uid 1001: systemd-tmpfiles logged
+                  # "Detected unsafe path transition / (owned by 1001) -> /var"
+                  # for every path it canonicalised.
+                  ["chown", "0:0", "/mnt"],
                   ["mkdir", "-p", "/mnt/boot/efi"],
                   ["mount", p1, "/mnt/boot/efi"],
                   ["debootstrap", "--arch=amd64", "trixie", "/mnt",
@@ -654,7 +660,17 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                    "/mnt/boot/efi/EFI/VIGIL/grub.cfg"],
                   ["umount", "-R", "/mnt/sys"],
                   ["umount", "-R", "/mnt/proc"],
-                  ["umount", "-R", "/mnt/dev"]]},
+                  ["umount", "-R", "/mnt/dev"],
+                  # The target itself, and not optional: install test 46 booted
+                  # a filesystem that had never been unmounted, and the kernel
+                  # found it corrupt - "EXT4-fs error (device vda2):
+                  # ext4_validate_inode_bitmap: Corrupt inode bitmap" - while
+                  # ldconfig was writing to it during boot. Everything the
+                  # install had written was still in flight when the loop was
+                  # dropped.
+                  ["sync"],
+                  ["umount", "/mnt/boot/efi"],
+                  ["umount", "/mnt"]]},
     ]
     # The account is made before the tree goes on, so the first thing the new
     # system has is a way in.

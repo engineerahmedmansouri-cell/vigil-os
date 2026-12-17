@@ -88,24 +88,31 @@ size() { stat -c %s "$1.png" 2>/dev/null || echo 0; }
 # machine at 90 s with lightdm still 40 s into starting. So this waits for the
 # boot to reach a graphical target rather than guessing a sleep, and says how
 # long it waited.
-echo "--- waiting for the installed system to reach a greeter"
-deadline=$(( $(date +%s) + 12*60 ))
+echo "--- waiting for the installed system to draw a login screen"
+deadline=$(( $(date +%s) + 20*60 ))
 seen=0
 while [ "$(date +%s)" -lt "$deadline" ]; do
     if ! kill -0 $QPID 2>/dev/null; then echo "qemu exited on its own"; break; fi
-    if grep -qaE 'Reached target graphical|lightdm.service - Light Display Manager.*Started|Started lightdm' installed-serial.log 2>/dev/null; then
+    # The screen, not a log line. Install test 46 booted to our gate and this
+    # loop called it a failure: lightdm never logs "Started lightdm" on this
+    # machine, so the signal the loop wanted never came, and the card drew 50 s
+    # after the deadline. A drawn screen is a picture of more than 10000 bytes
+    # (a text console is under 2000), and that is the thing the test is about.
+    shoot probe
+    if [ "$(size probe)" -ge 10000 ]; then
         seen=1
-        echo "--- the graphical target is up after $(( 12*60 - (deadline - $(date +%s)) ))s"
+        echo "--- a drawn login screen after $(( 20*60 - (deadline - $(date +%s)) ))s ($(size probe) bytes)"
         break
     fi
-    sleep 5
+    sleep 10
 done
+rm -f probe.ppm probe.png
 if [ "$seen" -eq 0 ]; then
-    echo "::warning::the graphical target never appeared; photographing whatever is on screen"
+    echo "::warning::nothing was ever drawn on the screen; photographing whatever is there"
 fi
 
-# let the greeter draw itself, then take the picture the whole test is for
-sleep 45
+# the card animates in; give it the moment it asks for before typing into it
+sleep 20
 shoot auth-before
 echo "--- auth-before: $(size auth-before) bytes"
 
@@ -150,13 +157,22 @@ fi
 if grep -aqE 'No bootable option|failed to load Boot0002' installed-serial.log; then
     echo "::error::the firmware found nothing to boot on the installed disk"; exit 1
 fi
-if ! grep -aqE 'Started lightdm|Reached target graphical' installed-serial.log; then
-    # "lightdm" on its own is not a greeter: install test 39 passed this line
-    # with lightdm still starting, and install test 40 passed it with the word
-    # in "Failed to start systemd-logind" two lines above a text console.
-    echo "::error::the installed system never started a display manager or reached the graphical target"
+# "lightdm" on its own is not a greeter: install test 39 passed this line with
+# lightdm still starting, and install test 40 passed it with the word inside
+# "Failed to start systemd-logind". What is asserted here is the thing itself: a
+# drawn screen, a greeter lightdm names, and a session for the account after the
+# password the installer set. Install test 46 had all of it except the last line,
+# because the typing raced the card.
+if [ "$seen" -eq 0 ]; then
+    echo "::error::nothing was ever drawn on the installed machine's screen, so there was no login screen to prove"
     exit 1
 fi
+if ! grep -aqE 'New session .* of user vigil|of user vigil' installed-serial.log; then
+    echo "::error::the right password never started a session: logind logged no session for the account the installer made"
+    grep -aE 'of user ' installed-serial.log | tail -5 || true
+    exit 1
+fi
+echo "the right password started a session for the account the installer made"
 # A read-only root is the defect that cost five runs. The kernel mounts the root
 # filesystem read-only and systemd remounts it read-write from /etc/fstab; with
 # no fstab entry nothing does, so every unit that writes under /var fails,
