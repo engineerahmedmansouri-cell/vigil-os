@@ -193,6 +193,10 @@ class Gate(Gtk.Window):
         self.demo = HAVE_LIGHTDM is False if demo is None else demo
         self.greeter = None
         self.username = user or facts.greeting_name()[1]
+        # LightDM's conversation state: a prompt has to be waiting before a
+        # password can be handed over, and the refusal text arrives as a message.
+        self.prompt_waiting = False
+        self.last_message = ""
         self.display_name = name or facts.greeting_name()[0]
         self.t0 = time.monotonic()
         self.phase = "intro"
@@ -671,6 +675,17 @@ class Gate(Gtk.Window):
         if action in ("shutdown", "restart", "logout"):
             Gtk.main_quit()
 
+    def _on_prompt(self, _greeter, _text, prompt_type):
+        """LightDM is asking for something. A secret prompt is the password."""
+        self.prompt_waiting = True
+        return 0 if prompt_type == LightDM.PromptType.SECRET else ""
+
+    def _on_message(self, _greeter, text, _message_type):
+        """What LightDM wants the person to be told - a refusal lives here."""
+        self.last_message = text or ""
+        if self.phase == "auth" and text:
+            note("lightdm message: %s" % text)
+
     def _on_key(self, _w, event):
         if event.keyval == Gdk.KEY_Escape:
             self._show_power(self.power_btn)
@@ -693,6 +708,12 @@ class Gate(Gtk.Window):
         note("submit: %d characters, phase %s, lightdm %s"
              % (len(secret), self.phase, "connected" if self.greeter is not None else "absent"))
         if self.greeter is not None:
+            if not self.prompt_waiting:
+                note("submit with no prompt waiting; asking the login service to try again")
+                self.phase = "ready"
+                self._fail("the login service is not ready")
+                return
+            self.prompt_waiting = False
             self.greeter.respond(secret)
             # A gate that waits forever for an answer it is not going to get is
             # a gate nobody can log in through, and it looks exactly like a
@@ -769,6 +790,14 @@ class Gate(Gtk.Window):
             self.greeter.connect_to_daemon_sync()
             self.greeter.connect_sync()
             self.greeter.connect("authentication-complete", self._on_auth_complete)
+            # The failure text comes from the prompt conversation, not from a
+            # getter: LightDM's Greeter has no get_authentication_failure in this
+            # version, and calling it raised AttributeError inside the
+            # authentication-complete handler - so the gate could never open a
+            # session and could never show a refusal, whatever the password was
+            # (install test 52).
+            self.greeter.connect("show-prompt", self._on_prompt)
+            self.greeter.connect("show-message", self._on_message)
             self.username = self.greeter.get_authentication_user() or self.username
             note("lightdm connected, authenticating as %r" % (self.username,))
             self.greeter.authenticate(self.username)
@@ -788,13 +817,12 @@ class Gate(Gtk.Window):
         if self.greeter is None:
             return
         ok = self.greeter.get_is_authenticated()
-        note("authentication-complete: authenticated=%s failure=%r"
-             % (ok, self.greeter.get_authentication_failure()))
+        note("authentication-complete: authenticated=%s message=%r"
+             % (ok, self.last_message))
         if ok:
             self._open()
         else:
-            msg = (self.greeter.get_authentication_failure() or "wrong password")
-            self._fail(msg)
+            self._fail(self.last_message or "wrong password")
 
 
 def main(argv=None):

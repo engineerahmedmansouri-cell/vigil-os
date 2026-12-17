@@ -226,7 +226,9 @@ GREETER=$(START=$(sudo sfdisk -d install.img 2>/dev/null \
                   # nothing happened at all - no refusal, no session - and the
                   # only place that says which of those it was is this file.
                   echo "--- the greeter's own log:"
-                  sudo tail -25 /mnt/vigil-greeter/var/log/lightdm/vigil-greeter.log 2>/dev/null || echo "  (no greeter log)"
+                  sudo tail -25 /mnt/vigil-greeter/var/log/lightdm/vigil-greeter.log 2>/dev/null \
+                      || sudo tail -25 /mnt/vigil-greeter/tmp/vigil-greeter.log 2>/dev/null \
+                      || echo "  (no greeter log)"
                   echo "--- lightdm's greeter log:"
                   sudo tail -15 /mnt/vigil-greeter/var/log/lightdm/x-0-greeter.log 2>/dev/null || echo "  (none)"
                   echo "--- the seat log:"

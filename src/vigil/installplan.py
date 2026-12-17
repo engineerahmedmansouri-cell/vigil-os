@@ -667,6 +667,11 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   ["umount", "-R", "/mnt/sys"],
                   ["umount", "-R", "/mnt/proc"],
                   ["umount", "-R", "/mnt/dev"],
+                  # and the tree copy set it back: `cp -a configs/desktop/. /mnt/`
+                  # applies the source directory's ownership to the destination,
+                  # so the new filesystem's root came back owned by the runner's
+                  # user (stat on the installed disk says runner:runner 755).
+                  ["chown", "0:0", "/mnt"],
                   # The target itself, and not optional: install test 46 booted
                   # a filesystem that had never been unmounted, and the kernel
                   # found it corrupt - "EXT4-fs error (device vda2):
