@@ -91,13 +91,10 @@ if command -v systemd-run >/dev/null 2>&1; then
     # Result for that scope was neither oom-kill nor a signal - so the record the
     # panel reads was never written. A non-zero status writes the line, whatever
     # systemd says; Result only adds detail when it agrees something happened.
-    if [ "${status:-0}" -ne 0 ] && [ -z "$result" ]; then
-        result="exit-$status"
-    fi
-    if [ "${status:-0}" -ne 0 ] && [ -n "$result" ]; then
+    if [ "${status:-0}" -ge 128 ]; then
         case "$result" in
-            oom-kill|timeout|signal-*|exit-*|killed|failed) ;;
-            *) result="exit-$status" ;;
+            signal-*|oom-kill|timeout) ;;
+            *) result="signal-$((status - 128))" ;;
         esac
     fi
     case "$result" in
