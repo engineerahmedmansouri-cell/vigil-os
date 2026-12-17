@@ -249,8 +249,14 @@ jobs:
           # and this runner has OVMF_CODE_4M.fd, not OVMF_CODE.fd. A green
           # step that produced no evidence is the failure this project keeps
           # having to fix, so the firmware is found and its absence is fatal.
-          OVMF=$(ls /usr/share/OVMF/OVMF_CODE*.fd /usr/share/ovmf/OVMF_CODE*.fd \
-                    /usr/share/ovmf/OVMF.fd 2>/dev/null | head -1)
+          # a for loop, not ls | head: with pipefail, ls exits 2 when one of
+          # the three globs does not match, the assignment takes that status,
+          # and set -e ended the step before qemu started at all (install test 13).
+          OVMF=""
+          for f in /usr/share/OVMF/OVMF_CODE*.fd /usr/share/ovmf/OVMF_CODE*.fd \
+                   /usr/share/ovmf/OVMF.fd; do
+            if [ -f "$f" ]; then OVMF="$f"; break; fi
+          done
           if [ -z "$OVMF" ]; then echo "::error::no OVMF firmware on this runner"; exit 1; fi
           echo "firmware: $OVMF"
           qemu-system-x86_64 \
