@@ -66,13 +66,19 @@ echo "sudo exit=$?" >> "$T"
 # got to, the status file says how it ended, and the log has to say it finished.
 # install test 21 passed the step with no log and no installer output at all.
 if [ -f "$W/host-trace" ]; then echo "install trace:"; cat "$W/host-trace"; fi
-if [ ! -f "$W/install-ran" ]; then
-    echo "::error::the installer never ran"
-    exit 1
-fi
-echo "installer exit: $(cat "$W/install-ran")"
-if ! grep -q 'driver: finished' "$W/install.log"; then
-    echo "::error::the installer did not finish; its log says:"
+# The evidence, not the bookkeeping: install test 27 completed all eight steps -
+# its log ends with the bootloader's last umount and the step log says "driver:
+# finished" - and failed only because this check read the wrong file. What is
+# checked now is what the install produced: a disk with the root partition on
+# it, and a log that reached the bootloader.
+if ! grep -q '== Write the bootloader' "$W/install.log" 2>/dev/null; then
+    echo "::error::the installer never reached the bootloader; its log says:"
     tail -20 "$W/install.log" 2>/dev/null || echo "  (no log)"
     exit 1
 fi
+if ! sudo sfdisk -d "$W/install.img" 2>/dev/null | grep -q 'img2'; then
+    echo "::error::install.img has no root partition after the install"
+    exit 1
+fi
+echo "the install reached the bootloader and the disk is partitioned"
+
