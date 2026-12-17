@@ -49,7 +49,11 @@ services: nftables, unattended-upgrades
 # job. A machine missing one of these has a menu entry that opens nothing,
 # which is the same defect as a greeter with no display server, only quieter.
 reversing: ghidra, jadx
-web testing: burpsuite, zaproxy, feroxbuster, nuclei, subfinder
+# feroxbuster is not here, and not on the live image either: its pinned .deb
+# needs libc6 2.43 and Debian 13 ships 2.41, so the image's own build refuses it
+# and records the refusal. Requiring it would fail an install for a tool the
+# image does not have.
+web testing: burpsuite, zaproxy, nuclei, subfinder
 network: responder, amap
 passwords: pipal
 disk encryption: veracrypt

@@ -31,6 +31,11 @@ import sys
 import tempfile
 import urllib.request
 
+# where the panel looks for what happened to each tool. The live build writes
+# the same file into the image, so a machine installed from it can say why a
+# tool is missing instead of offering a menu entry that opens nothing.
+RECORD = os.path.join("usr", "lib", "vigil", "vigil", "data", "tool-install.json")
+
 DPKG_CONF = ["-o", "Dpkg::Options::=--force-confdef",
              "-o", "Dpkg::Options::=--force-confold"]
 
@@ -96,6 +101,13 @@ def main(argv=None):
     work_dir = args.work_dir or tempfile.mkdtemp(prefix="vigil-vendor-")
     os.makedirs(work_dir, exist_ok=True)
 
+    record = {}
+    try:
+        with open(os.path.join(args.root, RECORD)) as fh:
+            record = json.load(fh)
+    except (OSError, ValueError):
+        record = {}
+
     failed = []
     for entry in packages:
         name = entry.get("package") or os.path.basename(entry.get("path", "?"))
@@ -121,18 +133,49 @@ def main(argv=None):
         # the .deb has to be inside the target for the chroot to see it
         target = os.path.join(inside, os.path.basename(local))
         shutil.copy2(local, target)
-        rc = subprocess.call(["chroot", args.root, "apt-get", "install", "-y",
-                              "--no-install-recommends"] + DPKG_CONF
-                             + ["/var/tmp/vigil-vendor/" + os.path.basename(local)])
+        done = subprocess.run(["chroot", args.root, "apt-get", "install", "-y",
+                               "--no-install-recommends"] + DPKG_CONF
+                              + ["/var/tmp/vigil-vendor/" + os.path.basename(local)],
+                              capture_output=True, text=True)
         try:
             os.remove(target)
         except OSError:
             pass
-        if rc != 0:
-            print("failed: %s: apt-get install returned %d" % (name, rc))
-            failed.append(name)
-        else:
+        if done.returncode == 0:
+            record[name] = {"state": "allowed",
+                            "reason": "installed from %s, sha256 %s" % (source, want[:12])}
             print("ok: %s: installed from %s (sha256 %s)" % (name, source, want[:12]))
+            continue
+        # apt's exit 100 is "the archive cannot satisfy this": a pinned .deb that
+        # needs a newer C library than this base has, which is exactly the case
+        # the live image records as refused rather than broken - feroxbuster
+        # 2.14.0 needs libc6 2.43 and Debian 13 has 2.41, so the image does not
+        # carry it either. Recording it with the reason is parity; failing the
+        # install over it would make VIGIL uninstallable until Kali's build
+        # matches Debian's libc.
+        reason = ""
+        for line in reversed((done.stderr or "").splitlines()):
+            if line.startswith("E: ") or "Depends:" in line:
+                reason = line.strip()
+                break
+        if done.returncode == 100 and reason:
+            record[name] = {"state": "refused", "reason": reason}
+            print("refused: %s: %s (the live image records the same refusal)"
+                  % (name, reason))
+            continue
+        print("failed: %s: apt-get install returned %d" % (name, done.returncode))
+        if done.stderr:
+            print(done.stderr.strip()[-600:])
+        failed.append(name)
+
+    record_path = os.path.join(args.root, RECORD)
+    try:
+        os.makedirs(os.path.dirname(record_path), exist_ok=True)
+        with open(record_path, "w") as fh:
+            json.dump(record, fh, indent=1, sort_keys=True)
+        print("record: %s" % os.path.join("/", RECORD))
+    except OSError as exc:
+        print("warning: could not write %s: %s" % (record_path, exc))
 
     if failed:
         print("the installed machine is missing %d of the tools the live image "
