@@ -204,17 +204,19 @@ jobs:
         run: |
           set -euo pipefail
           W="$RUNNER_TEMP/install-test"; cd "$W"
-          LOOP=$(sudo losetup --find --show --partscan install.img)
-          # the same missing node as inside the installer, on the host this
-          # time: install tests 17 and 18 mounted nothing because /dev/loop1p2
-          # did not exist after losetup --partscan. --partscan sets the flag,
-          # it does not guarantee a scan has happened, so the kernel is asked
-          # to read the table and only then are the nodes made. Same helper,
-          # same rule.
-          sudo partx -u "$LOOP" 2>/dev/null || sudo blockdev --rereadpt "$LOOP" 2>/dev/null || true
-          sudo python3 "$GITHUB_WORKSPACE/build/iso/ensure-parts.py" "${LOOP}p1" "${LOOP}p2"
+          # install tests 17, 18 and 19 all stopped here: losetup --partscan
+          # returned a device, and the kernel published no partition for it -
+          # not a missing node, no scan at all, even after partx -u and
+          # blockdev --rereadpt. The check does not need a loop device: the
+          # partition table says where the root starts, and mount can take the
+          # offset directly. Nothing here depends on udev or on partscan.
+          START=$(sudo sfdisk -d install.img | awk -F'[=,]' '/img2[[:space:]]*:/ {gsub(/[[:space:]]/,"",$2); print $2; exit}')
+          if [ -z "$START" ]; then
+            echo "::error::install.img has no second partition in its table, so there is no installed root to check"; exit 1
+          fi
+          echo "installed root starts at sector $START"
           sudo mkdir -p /mnt/installed
-          sudo mount "${LOOP}p2" /mnt/installed
+          sudo mount -o loop,ro,offset=$((START * 512)) install.img /mnt/installed
           fail=0
           if sudo test -x /mnt/installed/usr/bin/sudo; then
             echo "ok: /usr/bin/sudo exists and is executable"
@@ -242,7 +244,6 @@ jobs:
             echo "::error::the account the installer reported creating is not in /etc/passwd"; fail=1
           fi
           sudo umount /mnt/installed
-          sudo losetup -d "$LOOP"
           exit "$fail"
 
       - name: Boot the installed disk, no ISO, no network
