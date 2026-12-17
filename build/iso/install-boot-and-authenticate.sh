@@ -270,6 +270,23 @@ GREETER=$(START=$(sudo sfdisk -d install.img 2>/dev/null \
                   sudo tail -15 /mnt/vigil-greeter/var/log/lightdm/seat0-greeter.log 2>/dev/null || echo "  (none)"
                   echo "--- what / is owned by on the installed disk:"
                   sudo stat -c '%U:%G %a %n' /mnt/vigil-greeter 2>/dev/null || true
+                  # Did the account the installer made actually get a session?
+                  # The console is not a reliable witness: systemd rate-limits
+                  # what it prints, and install test 57 opened a session without
+                  # logind's "of user vigil" line ever reaching the serial. The
+                  # account's own home is the same fact, written by the session
+                  # itself and still there after the power-off.
+                  echo "--- the account's own home, as the session left it:"
+                  if sudo test -d /mnt/vigil-greeter/home/vigil/.config; then
+                      sudo ls -la /mnt/vigil-greeter/home/vigil/.config 2>/dev/null | head -12
+                  fi
+                  if sudo test -d /mnt/vigil-greeter/home/vigil/.config/xfce4 \
+                     || sudo test -d /mnt/vigil-greeter/home/vigil/.cache/sessions \
+                     || sudo test -d /mnt/vigil-greeter/home/vigil/.config/xfce4-session; then
+                      echo "HOME-SESSION-FILES: yes"
+                  else
+                      echo "HOME-SESSION-FILES: no"
+                  fi
                   sudo umount /mnt/vigil-greeter
               fi
               sudo losetup -d "$DEV" || true
@@ -315,9 +332,17 @@ if printf '%s' "$GREETER" | grep -q 'GREETER-LOG-FOUND: none'; then
     echo "::error::the gate left no log of what it did. A card that refuses a password and a card that opens a session look the same in a picture, so the log is what makes the difference readable: the greeter writes it as the lightdm user, and there is no directory it can write to."
     fail=1
 fi
-if ! grep -aqE 'of user vigil' installed-serial.log; then
-    echo "::error::the right password never started a session: logind logged no session for the account the installer made"
+if grep -aqE 'of user vigil' installed-serial.log; then
+    echo "--- logind named the session: $(grep -aE 'of user vigil' installed-serial.log | tail -1 | cut -c1-120)"
+elif printf '%s' "$GREETER" | grep -q 'HOME-SESSION-FILES: yes'; then
+    echo "::warning::logind's session line never reached the console (systemd rate-limits console output). The account's own home carries the session's files, so the session did start; the console is the weaker witness here."
+else
+    echo "::error::the right password never started a session: logind logged no session for the account the installer made, and the account's home has no session files in it"
     grep -aE 'of user ' installed-serial.log | tail -5 || true
+    fail=1
+fi
+if ! printf '%s' "$GREETER" | grep -q "asking lightdm to start session 'vigil'"; then
+    echo "::error::the gate never asked lightdm for the VIGIL session. Install test 57 authenticated, opened, and started Debian's stock XFCE because start_session_sync(None) means 'whatever lightdm defaults to'."
     fail=1
 fi
 if [ "$fail" -ne 0 ]; then

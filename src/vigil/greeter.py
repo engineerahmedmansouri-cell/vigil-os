@@ -735,16 +735,26 @@ class Gate(Gtk.Window):
             label = self._layout_label()
         self.layout_btn.set_label(label)
 
-    def _session_label(self):
-        name = "VIGIL"
+    def _session_key(self):
+        """The session LightDM should start: ours, by the name of its entry.
+
+        start_session_sync(None) means "the default", and the default on an
+        installed machine is whatever LightDM picked - stock XFCE. Install test
+        57 authenticated correctly, the gate opened, and Debian's desktop
+        appeared: the gate worked and the session was somebody else's. So the
+        entry is named here, and named in the lightdm drop-in as well, because a
+        greeter that dies mid-call must not be the only thing holding it.
+        """
         try:
-            for entry in os.listdir("/usr/share/xsessions"):
-                if entry.startswith("vigil"):
-                    name = "VIGIL · XFCE"
-                    break
+            for entry in sorted(os.listdir("/usr/share/xsessions")):
+                if entry.startswith("vigil") and entry.endswith(".desktop"):
+                    return entry[: -len(".desktop")]
         except OSError:
             pass
-        return name.lower()
+        return None
+
+    def _session_label(self):
+        return "VIGIL · XFCE" if self._session_key() else "VIGIL"
 
     def _show_power(self, btn):
         pop = Gtk.Popover.new(btn)
@@ -891,8 +901,14 @@ class Gate(Gtk.Window):
 
     def _after_open(self):
         if self.greeter is not None:
+            # said before the call, not after: LightDM stops this greeter's X
+            # server as the session starts, so the process is gone by the time
+            # start_session_sync returns and a line written afterwards is a line
+            # nobody ever reads
+            key = self._session_key()
+            note("asking lightdm to start session %r for %r" % (key, self.login_user))
             try:
-                self.greeter.start_session_sync(None)
+                self.greeter.start_session_sync(key)
                 note("start_session_sync returned")
                 return
             except Exception as exc:             # noqa: BLE001
