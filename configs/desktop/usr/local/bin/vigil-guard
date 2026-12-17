@@ -152,9 +152,17 @@ WRAPPER
         -p CollectMode=inactive-or-failed \
         -- /bin/sh "$probe_script" "$scope_probe" "$cmd" 2>&1 >/dev/null)
     status=$?
-    if [ -n "$run_err" ]; then
+    # systemd-run writes to stderr when the scope's process is killed, so stderr
+    # alone does not mean the launch failed: boot test 37 printed "the scope did
+    # not start ... nothing was contained" about a hog the kernel had just
+    # killed inside its cgroup. Only a scope that left no probe behind is a
+    # launch that never happened.
+    if [ -n "$run_err" ] && [ ! -s "$scope_probe" ]; then
         printf 'VIGIL: the scope for %s did not start. systemd-run said: %s\n' "$cmd" "$run_err"
         printf 'VIGIL: %s was NOT launched, so nothing was contained.\n' "$cmd"
+    elif [ -n "$run_err" ]; then
+        printf 'VIGIL: systemd-run said: %s (the scope did run; its probe reported status %s)\n' \
+            "$run_err" "$(sed -n 's/^status=//p' "$scope_probe" 2>/dev/null)"
     fi
 
     kill "$sampler" 2>/dev/null || true
