@@ -1,0 +1,8 @@
+Package: vigil-toolctl
+Version: 0.1
+Architecture: all
+Maintainer: VIGIL OS <root@vigil.local>
+Depends: python3
+Section: misc
+Priority: optional
+Description: vigil command and the tool catalogue

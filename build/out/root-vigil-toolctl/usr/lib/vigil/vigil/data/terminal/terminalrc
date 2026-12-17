@@ -1,0 +1,20 @@
+[Configuration]
+FontName=DejaVu Sans Mono 11
+FontUseSystem=FALSE
+MiscAlwaysShowTabs=FALSE
+MiscBell=FALSE
+MiscMenubarDefault=FALSE
+MiscToolbarDefault=FALSE
+MiscConfirmClose=FALSE
+MiscCursorBlinks=TRUE
+MiscCursorShape=TERMINAL_CURSOR_SHAPE_BLOCK
+MiscSlimTabs=FALSE
+ColorForeground=#D7DCE3
+ColorBackground=#07080A
+ColorCursor=#FF6A00
+ColorCursorUseDefault=FALSE
+ColorBold=#F2F4F8
+ColorBoldUseDefault=FALSE
+ColorPalette=#0B0D11;#E06C75;#3DDC84;#FFC53D;#6EA8FE;#C792EA;#56B6C2;#D7DCE3;#5A626F;#FF7E1F;#3DDC84;#FFC53D;#6EA8FE;#C792EA;#56B6C2;#F2F4F8
+ScrollingBar=TERMINAL_SCROLLBAR_NONE
+TitleMode=TERMINAL_TITLE_HIDE

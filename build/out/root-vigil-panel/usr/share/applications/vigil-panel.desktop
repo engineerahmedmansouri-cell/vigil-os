@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=VIGIL Security
+Comment=The six measured security checks
+Exec=vigil-panel
+Icon=/usr/share/vigil/brand/mark-128.png
+Terminal=false
+Categories=System;Security;
