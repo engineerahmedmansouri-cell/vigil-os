@@ -24,7 +24,7 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gtk, Gdk, GLib  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from vigil import ui  # noqa: E402
+from vigil import diag, ui  # noqa: E402
 
 CSS = """
 .root { background-color: #0A0E14; background-image: none; }
@@ -48,6 +48,11 @@ button.back { background: none; background-image: none; box-shadow: none;
 
 
 def _read(path, default=""):
+    """The file's contents, or the default.
+
+    Quiet on purpose: most of these paths are questions - is there a default
+    route, is this interface up - and "no file" is the answer, not a failure.
+    """
     try:
         with open(path) as fh:
             return fh.read().strip()
@@ -130,7 +135,10 @@ def interfaces():
     """One record per interface, everything measured, nothing assumed."""
     try:
         names = sorted(os.listdir("/sys/class/net"))
-    except OSError:
+    except OSError as exc:
+        # no /sys/class/net means no network facts at all; the panel says UNKNOWN
+        # either way, and this line says why
+        diag.warn("vigil-network", "could not list the network interfaces", exc)
         return []
     addrs = addresses()
     route = default_route()

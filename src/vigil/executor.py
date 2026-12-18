@@ -25,6 +25,8 @@ import shutil
 import subprocess
 import time
 
+from . import diag
+
 LOG_DIR = "/var/log/vigil"
 
 SECRET_MARK = "********"
@@ -68,7 +70,11 @@ def log_path(when=None):
                 fh.write("")
             os.unlink(probe)
             return os.path.join(base, "install-%s.log" % stamp)
-        except OSError:
+        except OSError as exc:
+            # the fallback chain is deliberate; which link failed is not obvious
+            # from the result, and the last one is /tmp, which a person will not
+            # think to look in
+            diag.warn("vigil-installer", "cannot keep the log in %s" % base, exc)
             continue
     return "/tmp/install-%s.log" % stamp
 
@@ -104,8 +110,11 @@ class Run(object):
         try:
             with open(self.log, "a") as fh:
                 fh.write(line.rstrip("\n") + "\n")
-        except OSError:
-            pass
+        except OSError as exc:
+            # the log is rule 3 of this module: everything the run prints is kept
+            # so the person can read it afterwards. If it cannot be written, that
+            # has to be said once rather than discovered at the end.
+            diag.warn("vigil-installer", "could not write to the log at %s" % self.log, exc)
 
     def _header(self, text):
         self._write("")
@@ -184,8 +193,14 @@ class Run(object):
                 try:
                     proc.stdin.write(secret_stdin)
                     proc.stdin.close()
-                except OSError:
-                    pass
+                except OSError as exc:
+                    # the password never reached the program that asked for it,
+                    # and what follows would fail with a message about something
+                    # else entirely. The value itself is never printed.
+                    diag.warn("vigil-installer", "could not hand the secret to %s"
+                              % shlex.join(cmd), exc)
+                    self._write("!! could not hand the secret to %s: %s"
+                                % (shlex.join(cmd), exc))
             for line in proc.stdout:
                 self._write("   " + line.rstrip("\n"))
             code = proc.wait()
