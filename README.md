@@ -65,6 +65,10 @@ Each one is captioned with how it was produced. None of them is a mockup.
 
 ---
 
+## Security
+
+The audit, the numbers, what was fixed and what was not: [SECURITY.md](SECURITY.md).
+
 ## What works, and what does not
 
 Honest list, kept current. If something here says it works, there is a test run
