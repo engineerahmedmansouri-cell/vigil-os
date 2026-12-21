@@ -556,6 +556,16 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
          "cmds": [["chroot", "/mnt", "apt-get", "update"],
                   ["chroot", "/mnt", "apt-get", "install", "-y"]
                   + DPKG_CONF + read_packages(tree_root)]},
+        {"title": "Install the catalogue's tools, where Debian has them",
+         "why": "The catalogue names 96 tools and Debian 13 carries a good part of "
+                "them. configs/desktop/packages-tools.txt is that list, separate "
+                "from packages-desktop.txt on purpose: the first is what the "
+                "machine cannot do without and fails the build when a name is "
+                "wrong, this one is best effort. What the archive does not have is "
+                "written into the image with its reason, so a tool that is not "
+                "here can say why instead of the menu quietly offering nothing.",
+         "cmds": [["python3", os.path.join(tree_root, "build", "iso", "install-tools.py"),
+                   "--root", "/mnt"]]},
         {"title": "Put the tools Debian does not package on it",
          "why": "The live image carries eleven tools no Debian archive has - the "
                 "reversing and web tools the catalogue promises - and it takes "

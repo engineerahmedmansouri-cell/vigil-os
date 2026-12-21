@@ -56,7 +56,7 @@ class MainPathRefusesBeforeWriting(unittest.TestCase):
         # kernel filesystems, packages, the tools Debian does not package, our
         # packages, the check that the machine can do what the live image does,
         # identity, bootloader
-        self.assertEqual(13, len(result["steps"]))
+        self.assertEqual(14, len(result["steps"]))
         titles = [st["title"] for st in result["steps"]]
         self.assertIn("Put VIGIL's own packages on it", titles)
         self.assertIn("Put the tools Debian does not package on it", titles)

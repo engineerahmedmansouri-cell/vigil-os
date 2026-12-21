@@ -383,6 +383,11 @@ cp "$KEYRING"   "$INCLUDES/etc/apt/keyrings/vigil-archive.gpg"
 # of step until the key is available. One file, named in the build log.
 mkdir -p "$INCLUDES/opt/vigil/py"
 cp "$KIT"/src/vigil/*.py "$INCLUDES/opt/vigil/py/"
+# the tool installer reads configs/desktop/packages-tools.txt and asks the archive
+# what it actually has; it runs in the chroot hook below, so it travels with the
+# image rather than being assumed to exist there
+mkdir -p "$INCLUDES/opt/vigil/iso"
+cp "$KIT"/build/iso/install-tools.py "$INCLUDES/opt/vigil/iso/"
 
 # Files both profiles need, not only the desktop one: the firewall policy, the
 # two live-config components that give the session a password and take NOPASSWD
@@ -562,6 +567,14 @@ if [ -f /opt/vigil/py/data/tools.json ]; then
   cp /opt/vigil/py/data/launch-probes.json /usr/lib/vigil/vigil/data/launch-probes.json 2>/dev/null || true
   echo "VIGIL: catalogue taken from the kit, same list the launch check walks"
 fi
+# The catalogue's tools, where Debian has them. Best effort by design: the names
+# the archive does not have are recorded in the image with their reason, so the
+# menu can say why a catalogued tool is not there instead of showing nothing.
+if [ ! -f /opt/vigil/iso/install-tools.py ]; then
+    echo "VIGIL: the catalogue's tool installer is not in the image; the menu would offer tools this machine never had"
+    exit 1
+fi
+python3 /opt/vigil/iso/install-tools.py --root /
 # desktop defaults (configs/desktop): theme, panel readout, update review
 if [ "$PROFILE" != "minimal" ]; then
 run apt-get install -y --no-install-recommends greybird-gtk-theme xfce4-systemload-plugin \

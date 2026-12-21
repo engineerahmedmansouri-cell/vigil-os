@@ -287,6 +287,29 @@ GREETER=$(START=$(sudo sfdisk -d install.img 2>/dev/null \
                   echo "--- the wallpaper's own log (did the desktop take it):"
                   sudo tail -12 /mnt/vigil-greeter/home/vigil/.cache/vigil/wallpaper.log 2>/dev/null \
                       || echo "  (no wallpaper log)"
+                  # How much of the catalogue this machine can actually run. The
+                  # number the menu shows is measured at the moment it opens; this
+                  # is the same question asked of the disk, so the README can state
+                  # it without guessing.
+                  echo "--- catalogue tools present on the installed disk:"
+                  python3 - "$GITHUB_WORKSPACE/src/vigil/data/tools.json" \
+                      /mnt/vigil-greeter <<'PYC' || echo "  (could not count)"
+import json, os, sys
+cat = json.load(open(sys.argv[1]))
+root = sys.argv[2]
+dirs = ("usr/bin", "usr/sbin", "bin", "sbin", "usr/local/bin", "usr/local/sbin",
+        "usr/games", "usr/share/executables")
+present, missing = [], []
+for tool in cat["tools"]:
+    cmd = (tool.get("command") or tool["name"]).split()[0]
+    if any(os.path.exists(os.path.join(root, d, cmd)) for d in dirs):
+        present.append(tool["name"])
+    else:
+        missing.append(tool["name"])
+print("TOOLS-PRESENT: %d of %d" % (len(present), len(cat["tools"])))
+if missing:
+    print("  not on this disk: %s" % ", ".join(sorted(missing)[:12]))
+PYC
                   echo "--- the desktop layout the session reads:"
                   sudo ls /mnt/vigil-greeter/etc/xdg/xfce4/xfconf/xfce-perchannel-xml 2>/dev/null \
                       || echo "  (no /etc/xdg/xfce4/xfconf/xfce-perchannel-xml)"

@@ -82,6 +82,9 @@ RULES = [
     # is what turns "the list looks complete" into a machine that can draw a
     # login screen
     ("packages-required.txt", "installer", True),
+    # the catalogue's tools as packages: read by build/iso/install-tools.py in the
+    # build and by the same script on the installed target
+    ("packages-tools.txt", "installer", True),
 ]
 
 
