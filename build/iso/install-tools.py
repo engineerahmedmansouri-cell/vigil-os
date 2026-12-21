@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Install the catalogue's tools, where the archive has them, and record the rest.
+
+The catalogue names 96 tools. Debian 13 carries many of them and none of the
+Kali-only ones, and an image that silently dropped the difference would be
+promising a toolkit it does not have - the same shape as a security panel that
+prints a green tick it did not measure.
+
+So this runs in two places with one rule: read configs/desktop/packages-tools.txt,
+ask the archive which names it actually has, install those, and write every name
+it could not install into /usr/lib/vigil/vigil/data/tools-unavailable.json with
+the reason. The launcher already checks each tool's binary at the moment the menu
+opens, so the menu is the measurement; this file is what the menu can say when a
+tool is missing, and what the README can state without guessing.
+
+Usage:
+    install-tools.py --root /mnt      # an installed target, through chroot
+    install-tools.py --root /         # the image being built
+Exit codes: 0 everything available was installed, 1 nothing could be installed at
+all, 2 bad usage. A partial install is success: this is the best-effort list.
+"""
+import json
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(os.path.dirname(HERE))
+
+# The list lives in two layouts: the repository (build/iso/../../configs/...) and
+# the image (/opt/vigil/iso next to /opt/vigil/desktop). Both are searched, in
+# that order, because a script that silently finds no list would install nothing
+# and say the archive had nothing.
+LIST_CANDIDATES = (
+    os.path.join(ROOT_DIR, "configs", "desktop", "packages-tools.txt"),
+    os.path.join(os.path.dirname(HERE), "desktop", "packages-tools.txt"),
+    "/opt/vigil/desktop/packages-tools.txt",
+)
+RECORD = os.path.join("usr", "lib", "vigil", "vigil", "data", "tools-unavailable.json")
+
+
+def read_list(path):
+    """(package, tool) pairs, in file order, comments ignored."""
+    pairs = []
+    with open(path) as fh:
+        for line in fh:
+            line = line.split("#", 1)
+            name = line[0].strip()
+            if not name:
+                continue
+            tool = line[1].strip() if len(line) > 1 else name
+            pairs.append((name, tool or name))
+    return pairs
+
+
+def run(argv, root):
+    """A command inside the target, or on this machine when the root is /."""
+    if root in ("/", ""):
+        return subprocess.run(argv, capture_output=True, text=True)
+    return subprocess.run(["chroot", root] + argv, capture_output=True, text=True)
+
+
+def candidate_version(package, root):
+    """The version apt would install, or None when the archive has no such name."""
+    out = run(["apt-cache", "policy", package], root).stdout or ""
+    for line in out.splitlines():
+        line = line.strip()
+        if line.startswith("Candidate:"):
+            value = line.split(":", 1)[1].strip()
+            return None if value in ("", "(none)") else value
+    return None
+
+
+def main(argv):
+    root = "/"
+    if "--root" in argv:
+        try:
+            root = argv[argv.index("--root") + 1]
+        except IndexError:
+            print("install-tools: --root needs a path", file=sys.stderr)
+            return 2
+    if "--list" in argv:
+        source = argv[argv.index("--list") + 1]
+    else:
+        source = next((p for p in LIST_CANDIDATES if os.path.exists(p)), None)
+    if not source:
+        print("install-tools: no packages-tools.txt found (looked in %s)"
+              % ", ".join(LIST_CANDIDATES), file=sys.stderr)
+        return 2
+    pairs = read_list(source)
+    if not pairs:
+        print("install-tools: %s lists nothing" % source, file=sys.stderr)
+        return 2
+
+    available, missing = [], []
+    for package, tool in pairs:
+        version = candidate_version(package, root)
+        if version:
+            available.append(package)
+        else:
+            missing.append((package, tool))
+
+    installed = []
+    if available:
+        result = run(["apt-get", "install", "-y", "--no-install-recommends"] + available, root)
+        if result.returncode != 0:
+            # one bad name must not take the whole list with it: retry one at a
+            # time, and record the ones that still refuse
+            print("install-tools: the batch install failed; trying each name alone",
+                  file=sys.stderr)
+            for package in available:
+                one = run(["apt-get", "install", "-y", "--no-install-recommends", package], root)
+                if one.returncode == 0:
+                    installed.append(package)
+                else:
+                    missing.append((package, package))
+        else:
+            installed = list(available)
+
+    record = {
+        "note": ("The catalogue's tools this machine could not install, and why. "
+                 "Written by build/iso/install-tools.py; the launcher measures "
+                 "which binaries exist every time the menu opens."),
+        "installed": sorted(installed),
+        "unavailable": [{"package": p, "tool": t,
+                         "reason": "the archive has no package by that name"}
+                        for p, t in sorted(missing)],
+    }
+    target = os.path.join(root.rstrip("/"), RECORD) if root != "/" else "/" + RECORD
+    try:
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "w") as fh:
+            json.dump(record, fh, indent=1, sort_keys=True)
+            fh.write("\n")
+    except OSError as exc:
+        print("install-tools: could not write %s: %s" % (target, exc), file=sys.stderr)
+
+    print("VIGIL: catalogue tools installed from the archive: %d" % len(installed))
+    if missing:
+        print("VIGIL: catalogue tools the archive does not have: %d (%s)"
+              % (len(missing), ", ".join(t for _p, t in sorted(missing)[:8])))
+    return 0 if installed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

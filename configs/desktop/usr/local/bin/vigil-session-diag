@@ -3,7 +3,9 @@
 # afterwards. A screenshot cannot show a property type or an exit code, and
 # guessing at either has already cost this build a cycle.
 
-LOG=/tmp/vigil-diag.log
+LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/vigil"
+( umask 077; mkdir -p "$LOG_DIR" )
+LOG="$LOG_DIR/diag.log"
 {
     echo "=== vigil session diagnostics $(date -Is)"
     echo "--- cmdline: $(cat /proc/cmdline 2>/dev/null)"

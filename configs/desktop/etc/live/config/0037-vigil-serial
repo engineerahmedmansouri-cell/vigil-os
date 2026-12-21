@@ -1,0 +1,39 @@
+#!/bin/sh
+# VIGIL: let the live user write to the serial console.
+#
+# /dev/ttyS0 is root:dialout 0660 and the live user is not in dialout, so every
+# line the session wrote to the serial port was dropped without an error. The
+# boot test reads that port, and the containment test's only verdict is printed
+# there, so a run that measured nothing looked exactly like a run that never
+# started - boot test 19 failed with "the hog test never started" while the hog
+# test was in fact running and unable to speak.
+#
+# Live only: an installed system has no serial console to report to, and the
+# desktop user has no reason to hold a serial device.
+#
+# This never aborts a boot. A boot that stops is worse than a line that did not
+# get printed.
+
+. /usr/lib/live/config.sh 2>/dev/null || true
+
+USER_NAME="${LIVE_USERNAME:-user}"
+DEV=/dev/ttyS0
+
+[ -e "$DEV" ] || exit 0
+grep -q "^${USER_NAME}:" /etc/passwd || exit 0
+
+GROUP=$(stat -c %G "$DEV" 2>/dev/null || echo dialout)
+[ -n "$GROUP" ] || GROUP=dialout
+
+if id -nG "$USER_NAME" 2>/dev/null | tr ' ' '\n' | grep -qx "$GROUP"; then
+    echo "vigil: ${USER_NAME} is already in ${GROUP}; the serial console is writable"
+    exit 0
+fi
+
+if adduser --quiet "$USER_NAME" "$GROUP" 2>/dev/null \
+   || usermod -aG "$GROUP" "$USER_NAME" 2>/dev/null; then
+    echo "vigil: ${USER_NAME} added to ${GROUP}, so the serial console can be written"
+else
+    echo "vigil: could not add ${USER_NAME} to ${GROUP}; the serial console stays root-only" >&2
+fi
+exit 0

@@ -46,7 +46,10 @@ def installed(tool):
 
 def install(tool, dry_run=False):
     pkg = tool["package"]
-    cmd = ["apt-get", "install", "-y", pkg]
+    # The `--` is not decoration: without it apt reads a package name that
+    # starts with `-` as one of its own options. pkg.py has the same rule; this
+    # path is the one that used to be missing it.
+    cmd = ["apt-get", "install", "-y", "--", pkg]
     if dry_run:
         return "would run: " + " ".join(cmd)
     if shutil.which("apt-get") is None:

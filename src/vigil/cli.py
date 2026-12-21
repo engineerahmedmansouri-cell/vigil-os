@@ -188,9 +188,11 @@ def run_cmd(args):
     if not toolctl.installed(t):
         print("%s is not installed. install it with: vigil tools install %s" % (t["name"], t["name"]))
         return 1
-    cmd = t["command"].split() + args[1:]
+    # the same containment the launcher uses: no tool starts outside the guard
+    guard = "/usr/local/bin/vigil-guard"
+    cmd = [guard if os.path.exists(guard) else "vigil-guard", t["command"].split()[0]]
     try:
-        return subprocess.call(cmd)
+        return subprocess.call(cmd + args[1:])
     except FileNotFoundError:
         print("%s is not installed" % t["name"])
         return 1

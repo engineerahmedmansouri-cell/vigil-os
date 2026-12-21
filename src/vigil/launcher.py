@@ -21,9 +21,9 @@ import time
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk  # noqa: E402
+from gi.repository import Gtk, Gdk  # noqa: E402
 
-from . import ui  # noqa: E402
+from . import diag, ui  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "tools.json")
 ICONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "tool-icons.json")
@@ -98,6 +98,31 @@ button.toolbtn:hover .cmd { color: #FF6A00; }
 """
 
 
+def _arithmetic(text):
+    """Return the value of a plain arithmetic expression, or None.
+
+    Only numbers and the four operators, so the field can never run anything.
+    """
+    import ast
+    allowed = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant,
+               ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Mod, ast.Pow, ast.USub, ast.UAdd)
+    try:
+        tree = ast.parse(text, mode="eval")
+    except SyntaxError:
+        return None
+    for node in ast.walk(tree):
+        if not isinstance(node, allowed):
+            return None
+    try:
+        value = eval(compile(tree, "<field>", "eval"), {"__builtins__": {}}, {})
+    except (ArithmeticError, ValueError) as exc:  # ZeroDivisionError is an ArithmeticError
+        diag.warn("vigil-launcher", "could not work out %r" % (text,), exc)
+        return None
+    if isinstance(value, float):
+        return ("%.6f" % value).rstrip("0").rstrip(".")
+    return value if isinstance(value, int) else None
+
+
 def _theme_icon(cmd):
     """The installed package's own icon for this command, if the theme has one."""
     name = (cmd or "").split()[0]
@@ -109,7 +134,11 @@ def _theme_icon(cmd):
         if info is None and name.endswith("-ng"):
             info = theme.lookup_icon(name[:-3], 24, 0)
         return info.get_filename() if info is not None else None
-    except Exception:
+    except (AttributeError, TypeError) as exc:
+        # no icon theme at all is normal on a bare X server, not an error worth a
+        # line for every row; anything else here is worth knowing about
+        if Gtk.IconTheme.get_default() is not None:
+            diag.warn("vigil-launcher", "could not look up an icon for %r" % (name,), exc)
         return None
 
 
@@ -136,7 +165,8 @@ class Launcher(Gtk.Popover):
         try:
             with open(DATA, encoding="utf-8") as fh:
                 doc = json.load(fh)
-        except Exception:
+        except (OSError, ValueError) as exc:
+            diag.warn("vigil-launcher", "could not read the catalogue at %s" % DATA, exc)
             return []
         tools = doc.get("tools", [])
         # section notes: one plain sentence per section, for the rail
@@ -146,7 +176,8 @@ class Launcher(Gtk.Popover):
         try:
             with open(ICONS, encoding="utf-8") as fh:
                 man = json.load(fh).get("tools", {})
-        except Exception:
+        except (OSError, ValueError) as exc:
+            diag.warn("vigil-launcher", "could not read the icon manifest at %s" % ICONS, exc)
             man = {}
         for t in tools:
             rel = (man.get(t["name"]) or {}).get("icon")
@@ -156,7 +187,8 @@ class Launcher(Gtk.Popover):
         try:
             with open(DOCS, encoding="utf-8") as fh:
                 docs = json.load(fh).get("tools", {})
-        except Exception:
+        except (OSError, ValueError) as exc:
+            diag.warn("vigil-launcher", "could not read the documentation at %s" % DOCS, exc)
             docs = {}
         for t in tools:
             d = docs.get(t["name"]) or {}
@@ -214,6 +246,7 @@ class Launcher(Gtk.Popover):
         self.search = Gtk.SearchEntry()
         self.search.set_placeholder_text("Search a tool, a command, or what it does")
         self.search.connect("search-changed", self._on_search)
+        self.search.connect("key-press-event", self._on_entry_key)
         wrap = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         wrap.set_margin_start(18)
         wrap.set_margin_end(18)
@@ -332,8 +365,42 @@ class Launcher(Gtk.Popover):
         self._fill()
 
     def _on_search(self, entry):
-        self.query = entry.get_text().strip().lower()
+        self.query = entry.get_text().strip()
         self._fill()
+
+    def _on_entry_key(self, _entry, event):
+        """Enter runs the first thing on the list, arrows move between rows."""
+        if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            first = self._first_target()
+            if first is not None:
+                first.clicked()
+            return True
+        if event.keyval in (Gdk.KEY_Down, Gdk.KEY_Up):
+            self._step_focus(1 if event.keyval == Gdk.KEY_Down else -1)
+            return True
+        return False
+
+    def _targets(self):
+        out = []
+        for child in self.list.get_children():
+            if isinstance(child, Gtk.Button):
+                out.append(child)
+        return out
+
+    def _first_target(self):
+        t = self._targets()
+        return t[0] if t else None
+
+    def _step_focus(self, step):
+        t = self._targets()
+        if not t:
+            return
+        try:
+            i = t.index(self.get_focus())
+        except ValueError:
+            i = -1
+        nxt = max(0, min(len(t) - 1, i + step))
+        t[nxt].grab_focus()
 
     def _on_show(self, *_):
         self._check()
@@ -348,8 +415,20 @@ class Launcher(Gtk.Popover):
         for child in self.list.get_children():
             self.list.remove(child)
 
-        q = self.query
+        q = self.query.lower()
         shown = 0
+
+        # Before the catalogue: the three things a single field owes you that a
+        # list of tools cannot - a sum, a file, and our own verbs. KRunner is
+        # the reference for a field that answers instead of only filtering.
+        for extra in self._extras(self.query):
+            self.list.pack_start(self._action_row(extra), False, False, 0)
+            shown += 1
+
+        # Two characters match almost everything in a 96-entry catalogue, so the
+        # field does not filter until there are three of them.
+        if len(q) < 3:
+            q = ""
         for t in self.tools:
             if self.section != "All" and t["category"] != self.section:
                 continue
@@ -366,6 +445,83 @@ class Launcher(Gtk.Popover):
             empty.set_xalign(0)
             self.list.pack_start(empty, False, False, 0)
         self.list.show_all()
+
+    def _extras(self, raw):
+        """What else the field can answer: a sum, a path, one of our verbs."""
+        q = (raw or "").strip()
+        out = []
+        if not q:
+            return out
+
+        val = _arithmetic(q)
+        if val is not None:
+            out.append({"kind": "sum", "label": "%s = %s" % (q, val),
+                        "desc": "the field answers arithmetic; Enter copies the result",
+                        "value": str(val)})
+
+        low = q.lower()
+        for verb, target, desc in (
+                ("checks", "vigil-panel", "the six checks, measured now"),
+                ("vigil checks", "vigil-panel", "the six checks, measured now"),
+                ("panel", "vigil-panel", "the security panel"),
+                ("status", "vigil status", "the same six checks in text")):
+            if low == verb:
+                out.append({"kind": "verb", "label": verb, "desc": desc,
+                            "target": target})
+
+        if q.startswith("/") or q.startswith("~"):
+            import glob
+            hits = sorted(glob.glob(os.path.expanduser(q) + "*"))[:6]
+            for hit in hits:
+                out.append({"kind": "file", "label": os.path.basename(hit),
+                            "desc": hit, "target": hit})
+        return out
+
+    def _action_row(self, extra):
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        row.get_style_context().add_class("tool")
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        lab = Gtk.Label(label=extra["label"])
+        lab.get_style_context().add_class("cmd")
+        lab.set_xalign(0)
+        desc = Gtk.Label(label=extra["desc"])
+        desc.get_style_context().add_class("desc")
+        desc.set_xalign(0)
+        left.pack_start(lab, False, False, 0)
+        left.pack_start(desc, False, False, 0)
+        row.pack_start(left, True, True, 0)
+        btn = Gtk.Button()
+        btn.get_style_context().add_class("toolbtn")
+        btn.add(row)
+        btn.set_relief(Gtk.ReliefStyle.NONE)
+        btn.connect("clicked", lambda _b, e=extra: self._run_extra(e))
+        return btn
+
+    def _run_extra(self, extra):
+        if extra["kind"] == "sum":
+            try:
+                clip = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+                clip.set_text(extra["value"], -1)
+                self._note("%s - copied to the clipboard" % extra["label"])
+            except (AttributeError, TypeError) as exc:
+                diag.warn("vigil-launcher", "could not copy %r" % (extra["label"],), exc)
+                self._note(extra["label"])
+            return
+        target = extra["target"]
+        if extra["kind"] == "file":
+            try:
+                subprocess.Popen(["xdg-open", target],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self._note("opening %s" % target)
+            except (OSError, ValueError) as exc:
+                self._note("could not open it: %s" % exc)
+            return
+        try:
+            subprocess.Popen(["vigil-panel"] if target == "vigil-panel" else target.split(),
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._note("running %s" % target)
+        except (OSError, ValueError) as exc:
+            self._note("could not start it: %s" % exc)
 
     # -- running ----------------------------------------------------------
     def _note(self, text):

@@ -86,3 +86,38 @@ so. This is the specification's own rule and it is not negotiable.
   installed. Not started; blocked on D-001 confirmation.
 - Phase 3: tools arrive through our repository with tiers assigned; the launcher
   shows them ready because they are installed, not because they are listed.
+
+---
+
+## 7. Containment — the hog test
+
+The claim under test: **VIGIL keeps working when you open too many heavy tools,
+it stops the one that caused the problem, and it tells you why.** It is measured
+on a 2 GB machine, because that is where it can fail.
+
+| Step | What happens | Pass condition |
+|---|---|---|
+| 1 | `vigil-hogtest` sees the flag disk (or `vigil.hogtest=1`) and prints `--- trigger: disk` | the line exists in `serial.log`; otherwise the verdict step fails the run |
+| 2 | a 3 GB hog starts through `/usr/local/bin/vigil-guard` with a 45% ceiling | the hog is gone within 300 s |
+| 3 | the guard writes a record | `$XDG_RUNTIME_DIR/vigil-kills.jsonl` has a line whose `tool` is `vigil-hog` |
+| 4 | the session is still usable | `xfce4-terminal --disable-server` opens and writes `/tmp/vigil-terminal-alive` |
+| 5 | the test says so | `HOGTEST PASS` on the serial line, and `=== end hogtest` before QEMU is stopped |
+
+What this test does **not** prove: that the ceiling behaves the same on real
+hardware, on 16 GB, or under a real workload. It proves the mechanism fires once,
+on one machine, under emulation.
+
+Status: **written, never run.** Nothing in the containment set has been built
+into an image.
+
+Unit-level tests that do run, on any machine:
+
+```bash
+python3 -m unittest discover -s tests      # 42 tests, no root, no systemd
+```
+
+`tests/test_guard.py` runs the real guard with `systemd-run` and `systemctl`
+stubbed: it proves the guard asks for the ceilings and the `CollectMode` that
+keeps a failed unit readable, records an `oom-kill`, records a signal death
+without calling it an OOM kill, and refuses a command that is not a plain binary
+name. It does not prove the kernel kills.

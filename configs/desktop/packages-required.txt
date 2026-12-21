@@ -1,0 +1,59 @@
+# What the installed machine must carry, by the job each package does.
+#
+# Why this file exists: install tests 10 and 40 each ended with a machine that
+# had our configuration, our greeter and no way to draw them, because a package
+# the live image carries was missing from the list the installer reads. The
+# list was fixed one package at a time and the same shape came back three
+# times. A list can be incomplete; this file names the jobs instead, and
+# build/iso/check-installed-packages.py refuses an install where a job has no
+# package to do it.
+#
+# The names come from the live image's own dpkg set (iso-20261217-0512,
+# live/filesystem.packages) for every category the image has, plus the
+# bootloader, which a live medium does not install.
+#
+# format: <job>: <package>[, <package>...]
+# a job passes when every package on its line is installed.
+
+# the X server itself: without it lightdm starts, finds no display and the
+# machine has no session at all
+display: xserver-xorg, xserver-xorg-core, x11-xserver-utils, xinit
+
+# the driver and the input devices. xserver-xorg-video-all is the metapackage
+# the image does not carry (it has -intel only) and the installed machine does,
+# because the installed machine has to work on hardware we cannot see
+driver: xserver-xorg-video-all, xserver-xorg-input-all, xserver-xorg-input-libinput
+
+# the session and the desktop the session draws
+session: xfce4-session, xfce4-panel, xfwm4, xfdesktop4, thunar, xfconf
+
+# the login screen: the display manager, a greeter to fall back to, and our own
+# three packages, which carry the gate itself
+greeter: lightdm, lightdm-gtk-greeter, vigil-brand, vigil-panel, vigil-toolctl
+
+# what boots the machine
+kernel: linux-image-amd64
+bootloader: grub-efi-amd64-bin, grub2-common, grub-common
+
+# what the panel and the greeter are written in. python3-gi was the first of
+# the three defects: the panel's own dependency line, and the install stopped
+# on it
+toolkit: python3-gi, gir1.2-gtk-3.0, python3-cairo, python3-gi-cairo, gir1.2-lightdm-1
+
+# the two services the shipped configuration turns on
+services: nftables, unattended-upgrades
+
+# the tools the catalogue launches that no Debian archive has. They travel as
+# pinned .debs in build/iso/vendor/manifest.json, which the installer verifies
+# and installs from the medium - so the job check names them like any other
+# job. A machine missing one of these has a menu entry that opens nothing,
+# which is the same defect as a greeter with no display server, only quieter.
+reversing: ghidra, jadx
+# feroxbuster is not here, and not on the live image either: its pinned .deb
+# needs libc6 2.43 and Debian 13 ships 2.41, so the image's own build refuses it
+# and records the refusal. Requiring it would fail an install for a tool the
+# image does not have.
+web testing: burpsuite, zaproxy, nuclei, subfinder
+network: responder, amap
+passwords: pipal
+disk encryption: veracrypt

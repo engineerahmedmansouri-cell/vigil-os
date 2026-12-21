@@ -70,6 +70,40 @@ jobs:
           done
           df -BG --output=avail /
 
+      - name: The harness's own prerequisites, before a disk is made
+        # The first run of this job died at step 8 of 9 with "debootstrap is not
+        # on this system", after a disk had already been partitioned. A missing
+        # tool in the harness is not a finding about the installer, so it is
+        # installed and then asserted here, before any disk exists: the install
+        # is 30 seconds, the assertion is the proof that it worked.
+        shell: bash
+        run: |
+          set -uo pipefail
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq --no-install-recommends \
+               debootstrap gdisk dosfstools e2fsprogs util-linux socat ovmf \
+               qemu-system-x86 qemu-utils imagemagick >/dev/null || true
+          missing=0
+          for t in debootstrap sgdisk mkfs.vfat mkfs.ext4 parted losetup sfdisk \
+                   sha256sum truncate python3 docker qemu-system-x86_64 socat; do
+            if command -v "$t" >/dev/null 2>&1; then
+              echo "present: $t"
+            else
+              echo "::error::the harness needs $t and this runner does not have it"
+              missing=1
+            fi
+          done
+          # OVMF is only needed by the boot case, and its filename differs
+          # between distributions (OVMF_CODE.fd, OVMF_CODE_4M.fd), so the check
+          # is a search and it only applies when the boot case will run.
+          if [ "${{ github.event.inputs.cases || 'failure-only' }}" = "all" ]; then
+            if ! ls /usr/share/OVMF/OVMF_CODE*.fd /usr/share/ovmf/OVMF.fd >/dev/null 2>&1; then
+              echo "::error::the boot case needs OVMF firmware and this runner has none"; missing=1
+            fi
+          fi
+          [ "$missing" -eq 0 ] || exit 1
+          echo "the harness has everything it needs"
+
       - name: Build the base images
         shell: bash
         run: |
@@ -105,12 +139,27 @@ jobs:
             sudo losetup -fP "$img.img"
             LOOP=$(losetup -j "$img.img" | cut -d: -f1)
             echo "== case $img on $LOOP"
+            # the busy case is a disk the running system is using: one of its
+            # partitions is mounted, read-only and with the journal not
+            # replayed, so the image's bytes stay comparable afterwards
+            BUSY=""
+            if [ "$img" = "busy" ]; then
+              sudo mkdir -p /mnt/vigil-busy
+              if sudo mount -o ro,noload "${LOOP}p1" /mnt/vigil-busy; then
+                BUSY=/mnt/vigil-busy
+                echo "harness: ${LOOP}p1 mounted at $BUSY, so the disk is in use"
+              else
+                echo "::error::$img: could not mount the disk, so this case proves nothing"
+                fail=1
+              fi
+            fi
             set +e
             sudo python3 "$GITHUB_WORKSPACE/build/iso/install-drive.py" \
                  --disk "$LOOP" --tree "$GITHUB_WORKSPACE" \
                  --confirm "$(basename "$LOOP")" --log "$W/$img-installer.log"
             rc=$?
             set -e
+            if [ -n "$BUSY" ]; then sudo umount "$BUSY" || true; fi
             sudo losetup -d "$LOOP" || true
             sudo bash "$H" snap "$img.img" "$img-after"
             echo "installer exit: $rc"
@@ -118,73 +167,147 @@ jobs:
               echo "::error::$img: the installer reported success on a disk it should have refused"
               fail=1
             fi
+            untouched=1
             if ! sudo bash "$H" diff "$img-before" "$img-after"; then
               echo "::error::$img: the disk changed even though the install did not succeed"
+              untouched=0
               fail=1
             fi
-            echo "== $img: disk untouched, installer refused"
+            # this line is the finding, so it is only printed when it is true:
+            # build 49's harness printed "disk untouched" directly under the
+            # error that said the disk had changed
+            if [ "$untouched" -eq 1 ] && [ "$rc" -ne 0 ]; then
+              echo "== $img: refused, and the disk is byte-identical"
+            fi
           done
           exit "$fail"
 
       - name: The happy path, in the trixie container the image is built in
         if: ${{ github.event.inputs.cases == 'all' }}
         shell: bash
+        # the script lives in the repository, not in this file: it was inline,
+        # it had a comment with an apostrophe in it, the apostrophe ended the
+        # container's quoted string, and the runner executed the rest of the
+        # container's script itself. A script in a file cannot be quoted twice.
         run: |
           set -euo pipefail
-          W="$RUNNER_TEMP/install-test"; cd "$W"
-          docker pull debian:trixie >/dev/null
-          # the same container shape the ISO build uses: privileged, because a
-          # loop device, mount and chroot are what installing actually is
-          docker run --rm --privileged -v "$GITHUB_WORKSPACE:/kit" -v "$W:/work" \
-            -w /work debian:trixie bash -euxo pipefail -c '
-              apt-get update
-              apt-get install -y --no-install-recommends \
-                  debootstrap gdisk dosfstools e2fsprogs util-linux python3 \
-                  grub-efi-amd64-bin grub-common linux-image-amd64
-              truncate -s 12G install.img
-              LOOP=$(losetup --find --show --partscan install.img)
-              echo "loop: $LOOP"
-              python3 /kit/build/iso/install-drive.py \
-                  --disk "$LOOP" --tree /kit --confirm "$(basename "$LOOP")" \
-                  --log /work/install.log || echo "installer exited $?"
-              losetup -d "$LOOP" || true
-            '
+          W="$RUNNER_TEMP/install-test"
+          # the proof that the installer ran, and that it finished, is in the
+          # script: a step that cannot show both is not a passing step, and
+          # this file stays a list of steps rather than a program.
+          bash "$GITHUB_WORKSPACE/build/iso/install-happy-path.sh" "$GITHUB_WORKSPACE" "$W"
 
-      - name: Boot the installed disk, no ISO, no network
+      - name: The three checks that make the login proof mean something
+        # An installed system whose administrator cannot become root looks
+        # exactly like one that can, until someone needs root. These three read
+        # the installed root before it is booted: the binary is there, sudoers
+        # reads the group, and the account the installer made is in it.
         if: ${{ github.event.inputs.cases == 'all' }}
         shell: bash
         run: |
           set -euo pipefail
           W="$RUNNER_TEMP/install-test"; cd "$W"
-          ls -lh install.img
-          qemu-system-x86_64 \
-            -machine q35 -accel tcg -smp 2 -m 2048 \
-            -drive file=install.img,format=raw,if=virtio \
-            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE.fd \
-            -display none -vnc 127.0.0.1:0 \
-            -serial file:installed-serial.log \
-            -monitor unix:monitor.sock,server,nowait \
-            -no-reboot -net none &
-          QPID=$!
-          mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true; }
-          shoot() { mon "screendump $1.ppm"; [ -f "$1.ppm" ] && convert "$1.ppm" "$1.png" 2>/dev/null || true; }
-          n=0
-          deadline=$(( $(date +%s) + 45*60 ))
-          while [ "$(date +%s)" -lt "$deadline" ]; do
-            if ! kill -0 $QPID 2>/dev/null; then echo "qemu exited on its own"; break; fi
-            n=$((n+1)); shoot "installed-$(printf '%03d' $n)"
-            if [ -f "installed-$(printf '%03d' $n).png" ] && \
-               [ "$(stat -c %s "installed-$(printf '%03d' $n).png")" -gt 4000 ]; then
-              echo "frame $n has content"; break
-            fi
-            if grep -qiE 'emergency|not found|error:' installed-serial.log 2>/dev/null; then
-              echo "the installed system said something worth reading"; break
-            fi
-            sleep 20
-          done
-          sleep 30; shoot installed-final
-          echo "--- serial tail:"; tail -40 installed-serial.log || true
-          kill $QPID 2>/dev/null || true; sleep 3; kill -9 $QPID 2>/dev/null || true
+          # install tests 17, 18 and 19 all stopped here: losetup --partscan
+          # returned a device, and the kernel published no partition for it -
+          # not a missing node, no scan at all, even after partx -u and
+          # blockdev --rereadpt. The check does not need a loop device: the
+          # partition table says where the root starts, and mount can take the
+          # offset directly. Nothing here depends on udev or on partscan.
+          ls -l install.img
+          sudo sfdisk -d install.img > parts.txt 2>&1 || true
+          head -3 parts.txt
+          START=$(awk -F'[=,]' '/img2[[:space:]]*:/ {gsub(/[[:space:]]/,"",$2); print $2; exit}' parts.txt)
+          if [ -z "$START" ]; then
+            # install test 20 reached here with "does not contain a recognized
+            # partition table" while the install step had reported success, so
+            # this prints what the file actually is before it fails.
+            echo "::error::install.img has no second partition in its table, so there is no installed root to check"
+            sudo file install.img || true
+            sudo od -An -tx1 -N16 -j512 install.img || true
+            exit 1
+          fi
+          echo "installed root starts at sector $START"
+          # the install leaves its loop device attached to this image, and a
+          # second loop with an offset is refused: "overlapping loop device
+          # exists" (install test 28). Detach first, then mount at the offset.
+          for l in $(sudo losetup -j "$W/install.img" | cut -d: -f1); do sudo losetup -d "$l" || true; done
+          # and if the image is still claimed by a loop the -j query did not
+          # match, drop them all: this runner is a throwaway and a stale loop
+          # must not be the reason a proof cannot run.
+          sudo losetup -D || true
+          sudo losetup -j "$W/install.img" || true
+          sudo mkdir -p /mnt/installed
+          # mount -o loop,offset= refuses with "overlapping loop device exists"
+          # even after every loop on this runner is dropped (install tests 29
+          # and 30), so the device is made explicitly at the offset and mounted
+          # read-only. One loop, one range, no helper deciding.
+          ROOTDEV=$(sudo losetup --find --show --offset $((START * 512)) install.img)
+          echo "root device: $ROOTDEV"
+          sudo mount -o ro "$ROOTDEV" /mnt/installed
+          fail=0
+          if sudo test -x /mnt/installed/usr/bin/sudo; then
+            echo "ok: /usr/bin/sudo exists and is executable"
+          else
+            echo "::error::the installed system has no /usr/bin/sudo, so the account cannot become root"; fail=1
+          fi
+          if sudo grep -qE '^%sudo' /mnt/installed/etc/sudoers; then
+            echo "ok: /etc/sudoers gives the sudo group its rights"
+          else
+            echo "::error::/etc/sudoers does not name the sudo group"; fail=1
+          fi
+          # the group line is sudo:x:27:vigil - the separator before the name is
+          # a colon, and the old pattern wanted a comma or a space there, so this
+          # check failed on a correct install and said the account was missing
+          # from a group it was in.
+          if sudo awk -F: '$1=="sudo"{n=split($4,a,","); for(i=1;i<=n;i++) if(a[i]=="vigil") f=1} END{exit !f}' \
+                  /mnt/installed/etc/group; then
+            echo "ok: the created account is in the sudo group"
+          else
+            echo "::error::the created account is not in the sudo group"; fail=1
+          fi
+          if sudo test -s /mnt/installed/boot/grub/grub.cfg \
+             || sudo test -s /mnt/installed/boot/grub/grub.cfg.new; then
+            echo "ok: the installed system has a grub configuration"
+          else
+            echo "::error::there is no /boot/grub/grub.cfg in the installed system, so nothing can boot it"
+            # what is there instead: the installer's own log says update-grub
+            # generated a configuration, so this says where it did not go.
+            sudo ls -la /mnt/installed/boot 2>&1 | head -20
+            sudo ls -la /mnt/installed/boot/grub 2>&1 | head -20
+            sudo find /mnt/installed -maxdepth 3 -name 'grub.cfg' 2>/dev/null | head -5
+            fail=1
+          fi
+          # The kernel mounts the root filesystem read-only and systemd remounts
+          # it read-write from this file. Install tests 38 to 45 booted a machine
+          # with no /etc/fstab at all: the root stayed read-only, systemd-logind
+          # failed with "Failed to set up special execution directory in
+          # /var/lib: Read-only file system", and lightdm never got a seat. This
+          # is the check that would have said so before the machine was booted.
+          if sudo grep -qE '^UUID=[0-9a-fA-F-]+[[:space:]]+/[[:space:]]' /mnt/installed/etc/fstab 2>/dev/null; then
+            echo "ok: /etc/fstab names the root filesystem by UUID, so it can be remounted read-write"
+          else
+            echo "::error::the installed system has no /etc/fstab entry for /, so it boots with a read-only root and no login screen can appear"
+            sudo cat /mnt/installed/etc/fstab 2>&1 | head -5 || true
+            fail=1
+          fi
+          if sudo grep -qE '^vigil:' /mnt/installed/etc/passwd; then
+            echo "ok: the account exists"
+          else
+            echo "::error::the account the installer reported creating is not in /etc/passwd"; fail=1
+          fi
+          sudo umount /mnt/installed
+          sudo losetup -d "$ROOTDEV" || true
+          exit "$fail"
+
+      - name: Boot the installed disk, no ISO, no network
+        if: ${{ github.event.inputs.cases == 'all' }}
+        shell: bash
+        # the boot, the photographs and the two password attempts live in
+        # build/iso/install-boot-and-authenticate.sh: it is a program, and the repo's rule is
+        # that a program does not live in a workflow.
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/build/iso/install-boot-and-authenticate.sh" "$RUNNER_TEMP/install-test"
 
       - name: Say what was found
         if: always()
@@ -197,6 +320,8 @@ jobs:
           echo "== disk hashes:"; for f in *.sha256; do echo "-- $f $(cat "$f")"; done
           echo "== screenshots:"; ls -lh *.png 2>/dev/null || echo "  none"
           echo "== installed serial tail:"; tail -30 installed-serial.log 2>/dev/null || true
+          echo "== the gate and the session:"
+          grep -aiE 'vigil-greeter|lightdm|demo auth|authentication|session' installed-serial.log 2>/dev/null | tail -20 || true
 
       - name: Keep the evidence
         if: always()

@@ -1,0 +1,30 @@
+[Unit]
+# Compressed swap in RAM, set up by us rather than by a generator.
+#
+# Why not systemd-zram-generator: its generator runs in the initramfs, and when
+# the zram module is not there yet it fails and still leaves dev-zram0.device
+# being expected. The boot then waits 90 seconds for a device that will never
+# appear, and the graphical session is ordered behind it. That is what happened
+# on image iso-20261216-1511: "modprobe zram failed" in the serial log, a 90
+# second stall on dev-zram0.device, and a text console instead of a desktop.
+#
+# This service cannot block a boot: it is wanted by multi-user, it is not
+# required by anything, and every failure is swallowed and reported.
+Description=VIGIL: compressed swap in RAM
+After=multi-user.target
+Wants=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# a machine without the module, or without permission, keeps working: no swap
+# in RAM is slower, not broken
+ExecStart=-/sbin/modprobe zram
+ExecStart=/usr/local/bin/vigil-zram-setup
+# the code is in a file on purpose: systemd expands $size and $((...)) in
+# ExecStart before the shell runs, so the inline version ran, exited 0 and
+# set no swap. See the script's own header.
+ExecStart=-/bin/sh -c 'logger -t vigil-zram "zram0 ready: $(swapon --show=NAME,SIZE --noheadings 2>/dev/null | tr "\n" " ")"'
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,35 @@
+name: tests
+
+# The unit suite, on every push and every pull request.
+#
+# It exists because a public repository is judged by what its front page promises:
+# the README says the suite runs on every push, and this is what makes that true.
+# Several of these tests read the shell scripts and the lightdm drop-in as text -
+# they are the ones that pin what four failing boot and install tests taught - so
+# they run here rather than only on a machine with a display.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The GTK bindings the desktop modules import
+        # the runner's system python3 is the one with gi; network.py and ui.py
+        # import it at module level, so the suite cannot start without these
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-gi python3-gi-cairo python3-cairo \
+              gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0
+
+      - name: Run the suite
+        run: python3 -m unittest discover -s tests -v

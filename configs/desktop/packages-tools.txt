@@ -1,0 +1,117 @@
+# The catalogue's tools, as packages, where Debian has them.
+#
+# packages-desktop.txt is the list the image cannot do without: a name missing
+# from it fails the build, because the machine would be missing a job it
+# promises. This file is the other kind. It names every tool the catalogue
+# shows that is not already installed for another reason, and the build and the
+# installer both take what Debian 13 actually has and record the rest, by name
+# and by reason, in /usr/lib/vigil/vigil/data/tools-unavailable.json. A tool
+# that is not on this machine shows as NOT INSTALLED in the menu and says why -
+# which is the only honest way to ship a catalogue larger than the archive.
+#
+# format: <package>    # <tool>
+
+# Recon
+amass    # amass
+bind9-dnsutils    # dig
+dnsrecon    # dnsrecon
+recon-ng    # recon-ng
+sherlock    # sherlock
+spiderfoot    # spiderfoot
+theharvester    # theharvester
+whois    # whois
+
+# Web
+curl    # curl
+ffuf    # ffuf
+gobuster    # gobuster
+nikto    # nikto
+sqlmap    # sqlmap
+sslscan    # sslscan
+wafw00f    # wafw00f
+whatweb    # whatweb
+wpscan    # wpscan
+
+# Network
+arp-scan    # arp-scan
+bettercap    # bettercap
+ettercap-text-only    # ettercap
+hping3    # hping3
+macchanger    # macchanger
+masscan    # masscan
+netcat-traditional    # nc
+netdiscover    # netdiscover
+netexec    # netexec
+nmap    # nmap
+openssh-client    # ssh
+smbclient    # smbclient
+socat    # socat
+tcpdump    # tcpdump
+tcpflow    # tcpflow
+wireshark    # wireshark
+
+# Wireless
+aircrack-ng    # aircrack-ng
+hcxdumptool    # hcxdumptool
+kismet    # kismet
+wifite    # wifite
+
+# Access
+beef-xss    # beef-xss
+exploitdb    # exploitdb
+hashcat    # hashcat
+hydra    # hydra
+john    # john
+metasploit-framework    # metasploit-framework
+metasploit-framework    # msfvenom
+python3-impacket    # impacket
+python3-pwntools    # pwntools
+seclists    # seclists
+
+# Forensics
+autopsy    # autopsy
+binwalk    # binwalk
+bulk-extractor    # bulk-extractor
+dcfldd    # dcfldd
+foremost    # foremost
+guymager    # guymager
+libimage-exiftool-perl    # exiftool
+sleuthkit    # fls
+testdisk    # photorec
+testdisk    # testdisk
+volatility3    # volatility3
+
+# Reversing
+apktool    # apktool
+binutils    # objdump
+binutils    # readelf
+binutils    # strings
+checksec    # checksec
+gdb    # gdb
+ltrace    # ltrace
+radare2    # radare2
+strace    # strace
+
+# Protection
+age    # age
+cryptsetup    # cryptsetup
+gnupg    # gpg
+hashid    # hashid
+keepassxc    # keepassxc
+mat2    # mat2
+onionshare    # onionshare
+openssl    # openssl
+tor    # tor
+torsocks    # torsocks
+
+# Report
+cherrytree    # cherrytree
+flameshot    # flameshot
+
+# Defence
+aide    # aide
+chkrootkit    # chkrootkit
+clamav    # clamav
+lynis    # lynis
+rkhunter    # rkhunter
+yara    # yara

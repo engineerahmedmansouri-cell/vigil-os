@@ -21,7 +21,14 @@
 : "${XDG_CURRENT_DESKTOP:=XFCE}"
 export XDG_CONFIG_DIRS XDG_DATA_DIRS XDG_CURRENT_DESKTOP
 
-SESSION_LOG=/tmp/vigil-session.log
+# Session logs belong to the user who is logged in, not to /tmp. A fixed name in
+# /tmp is readable by every user on the machine, and what is in these files is
+# the user name, HOME and the desktop's own properties. One directory under the
+# user's cache, mode 0700, created before anything writes to it.
+LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/vigil"
+( umask 077; mkdir -p "$LOG_DIR" )
+SESSION_LOG="$LOG_DIR/session.log"
+
 {
     echo "=== vigil-session $(date -Is)"
     echo "--- XDG_CONFIG_DIRS=${XDG_CONFIG_DIRS:-unset}"
@@ -32,9 +39,65 @@ SESSION_LOG=/tmp/vigil-session.log
 
 # after xfdesktop exists, not before: a backdrop set on a session with no
 # desktop process is a property nobody reads
+# Nothing here goes to /dev/null: a step that fails leaves a line in the log,
+# because a session that silently did not do something looks exactly like a
+# session that had nothing to do.
 ( i=0; while [ "$i" -lt 60 ]; do pgrep -x xfdesktop >/dev/null 2>&1 && break; i=$((i+1)); sleep 1; done
-  /usr/local/bin/vigil-wallpaper ) >/dev/null 2>&1 &
-( sleep 25; /usr/local/bin/vigil-session-diag >/dev/null 2>&1 ) &
-/usr/local/bin/vigil-firstrun-run >/dev/null 2>&1 &
+  /usr/local/bin/vigil-wallpaper ) >>"$LOG_DIR/wallpaper.log" 2>&1 &
+( sleep 25; /usr/local/bin/vigil-session-diag ) >>"$LOG_DIR/diag.log" 2>&1 &
+/usr/local/bin/vigil-firstrun-run >>"$LOG_DIR/firstrun.log" 2>&1 &
+# only on a boot that asks for it: the flag disk or vigil.hogtest=1
+/usr/local/bin/vigil-hogtest >/dev/null 2>&1 &
+
+# The bar and the dock are ours, and they are started from here for the same
+# reason the wallpaper is: this script cannot be skipped, and an autostart entry
+# is a request the session's autostart mechanism has already declined twice. One
+# second of grace so the window manager has a screen before the first window is
+# mapped.
+# The build decides where bins go (this tree says /usr/local/bin, the deb says
+# /usr/bin), so the launcher is resolved rather than assumed: a bar that failed to
+# start because of a directory would look exactly like a bar nobody wired.
+find_bin() {
+    if p=$(command -v "$1" 2>/dev/null); then printf '%s' "$p"; return 0; fi
+    for d in /usr/bin /usr/local/bin; do
+        if [ -x "$d/$1" ]; then printf '%s' "$d/$1"; return 0; fi
+    done
+    return 1
+}
+for prog in vigil-bar vigil-dock; do
+    if path=$(find_bin "$prog"); then
+        ( sleep 1; exec "$path" ) >>"$LOG_DIR/bar.log" 2>&1 &
+        echo "started: $path" >>"$SESSION_LOG"
+    else
+        echo "NOT started: $prog (no launcher in /usr/bin or /usr/local/bin)" >>"$SESSION_LOG"
+    fi
+done
+
+# The bar replaces the stock XFCE panel rather than sitting on top of it. The
+# override lives in the user's own autostart directory, so the packaged panel
+# config is untouched and deleting this one file brings the panel back.
+mkdir -p "$HOME/.config/autostart"
+printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=xfce4-panel' 'Hidden=true' \
+    >"$HOME/.config/autostart/xfce4-panel.desktop"
+echo "stock xfce4-panel suppressed for this user" >>"$SESSION_LOG"
+
+# ...and then empty its layout for this user, because that file is a request.
+# Install test 59's installed desktop had a second, stock-looking strip along the
+# bottom beside our dock, and install test 60 showed what fighting it costs: the
+# session manager restarts a panel that is killed, nine times in thirty seconds.
+# A panel with no panels defined has nothing to draw, however often it restarts.
+# The shipped layout is untouched; this is the user's own channel, the same
+# trade-off as the autostart override above.
+if command -v xfconf-query >/dev/null 2>&1; then
+    if xfconf-query -c xfce4-panel -p /panels -r -R 2>/dev/null; then
+        echo "emptied the stock panel layout for this user" >>"$SESSION_LOG"
+    else
+        echo "could not empty the stock panel layout; it may draw beside our dock" \
+            >>"$SESSION_LOG"
+    fi
+fi
+( sleep 8
+  echo "panel check: $(pgrep -c xfce4-panel 2>/dev/null || echo 0) xfce4-panel processes, layout emptied" \
+      >>"$SESSION_LOG" ) &
 
 exec xfce4-session

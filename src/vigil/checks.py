@@ -59,23 +59,51 @@ def check_disk_encryption():
                    "the running system's storage is not encrypted")
 
 
+# The live ruleset needs CAP_NET_ADMIN to read, which an ordinary session does
+# not have. The image writes a copy of it at boot (vigil-firewall-snapshot), and
+# the check reads that copy: the rules themselves, not "a service is running",
+# which would be a claim nobody measured. /run is a tmpfs, so a snapshot can
+# only be from this boot.
+SNAPSHOT = "/run/vigil/firewall.ruleset"
+SNAPSHOT_AT = "/run/vigil/firewall.snapshot-at"
+
+
+def _firewall_snapshot():
+    try:
+        with open(SNAPSHOT, encoding="utf-8", errors="replace") as fh:
+            rules = fh.read()
+    except OSError:
+        return None, None
+    try:
+        with open(SNAPSHOT_AT, encoding="utf-8") as fh:
+            when = fh.read().strip()
+    except OSError:
+        when = "unknown time"
+    return rules, when
+
+
 def check_firewall():
     cid, title = "firewall", "Firewall"
     if not _have("nft"):
         return _result(cid, title, UNKNOWN, "nftables tooling is not installed",
                        "no nft binary, so the ruleset cannot be read")
     rc, out, err = _run(["nft", "list", "ruleset"])
+    taken = ""
     if rc != 0:
         low = err.lower()
-        if "permission" in low or "operation not permitted" in low:
+        if "permission" not in low and "operation not permitted" not in low:
+            return _result(cid, title, UNKNOWN, "nft failed", err[:200] or "no output")
+        out, when = _firewall_snapshot()
+        if out is None:
             return _result(cid, title, UNKNOWN, "ruleset needs root to read",
-                           "nft list ruleset requires CAP_NET_ADMIN")
-        return _result(cid, title, UNKNOWN, "nft failed", err[:200] or "no output")
+                           "nft list ruleset requires CAP_NET_ADMIN, and no snapshot "
+                           "from this boot is readable at %s" % SNAPSHOT)
+        taken = " (snapshot taken %s)" % when
     rules = [l for l in out.splitlines() if l.strip() and not l.strip().startswith("#")]
     if not rules:
-        return _result(cid, title, WARN, "nftables is present but the ruleset is empty",
+        return _result(cid, title, WARN, "nftables is present but the ruleset is empty" + taken,
                        "an empty ruleset filters nothing")
-    return _result(cid, title, OK, "%d rule lines loaded" % len(rules), "")
+    return _result(cid, title, OK, "%d rule lines loaded%s" % (len(rules), taken), "")
 
 
 def check_tor():

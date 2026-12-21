@@ -27,6 +27,10 @@ window, .root { background-color: #080A0E; }
 .brand-os { font-weight: 600; font-size: 11px; letter-spacing: 2.4px; color: #FF6A00; }
 .sect { font-size: 11px; letter-spacing: 1.4px; color: #6E7683; }
 .host { font-family: "JetBrains Mono", monospace; font-size: 11px; color: #6E7683; }
+.vigil-head { background-color: #0C0F14; color: #EDF1F6; border-bottom: 1px solid #1B222C; }
+.vigil-head .title { color: #EDF1F6; font-family: "JetBrains Mono", monospace; font-size: 10px; letter-spacing: 1.6px; }
+.vigil-head button { color: #6E7683; }
+.vigil-head button:hover { color: #FF6A00; }
 .card { background-color: #12161E; border: 1px solid #2A3240; border-radius: 12px; }
 .summary { padding: 18px 20px; }
 .sum-state { font-size: 21px; font-weight: 800; letter-spacing: .2px; }
@@ -74,6 +78,15 @@ class Panel(Gtk.Window):
     def __init__(self):
         super().__init__(title="VIGIL OS — Security")
         self.set_default_size(1040, 764)
+        # Our own title bar, in our own colours. A stock grey decoration bar on a
+        # black desktop is the one thing that makes a screen read as unfinished,
+        # and it is also the one part of the window the system does not control
+        # unless the window draws it.
+        hb = Gtk.HeaderBar()
+        hb.set_show_close_button(True)
+        hb.set_title("VIGIL OS  ·  Security")
+        hb.get_style_context().add_class("vigil-head")
+        self.set_titlebar(hb)
         self.set_border_width(0)
         self.results = []
         self._build()

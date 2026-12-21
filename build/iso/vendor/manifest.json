@@ -1,0 +1,115 @@
+{
+ "note": "Vendored tool packages, pinned by sha256. The build downloads each one, checks the hash, simulates the install against trixie alone, and refuses anything that would move a base package. A foreign repository is never added: these are bytes we take, verify and install ourselves. The four reversing and web tools are large on purpose: ghidra, jadx, zaproxy and burpsuite are what the catalogue promises for those sections, and image size is a download cost, not a RAM cost. Wheels are pure-python releases pinned by hash; their dependencies come from Debian where Debian has them, which is all five for volatility3.",
+ "base_url": "https://http.kali.org/kali",
+ "packages": [
+  {
+   "package": "amap",
+   "version": "5.4-4kali6",
+   "arch": "amd64",
+   "path": "pool/main/a/amap/amap_5.4-4kali6_amd64.deb",
+   "sha256": "da8f62601bad0dcd7925190c3b9970aaac7a085c5238ca8f6252ad79b1c2aa0a",
+   "size": 71440
+  },
+  {
+   "package": "pipal",
+   "version": "3.4.0-0kali1",
+   "arch": "all",
+   "path": "pool/main/p/pipal/pipal_3.4.0-0kali1_all.deb",
+   "sha256": "ae9cc62b3b3f8d8c738cc74b490e861db07041f6a3ba0a6864fd6c17bb8e611d",
+   "size": 47824
+  },
+  {
+   "package": "responder",
+   "version": "3.2.2.0-0kali2",
+   "arch": "all",
+   "path": "pool/main/r/responder/responder_3.2.2.0-0kali2_all.deb",
+   "sha256": "e2b2c908d6c947e02a23a45d06d48ff2aae5d8fda0f1d6dde96fa6559665f84b",
+   "size": 610836
+  },
+  {
+   "package": "feroxbuster",
+   "version": "2.14.0-0kali1",
+   "arch": "amd64",
+   "path": "pool/main/f/feroxbuster/feroxbuster_2.14.0-0kali1_amd64.deb",
+   "sha256": "8b3db6471cfe3dd26f74879afe64789810e6556c472d9ae447f5cd2c18a10f58",
+   "size": 3304888
+  },
+  {
+   "package": "subfinder",
+   "version": "2.17.0-0kali1",
+   "arch": "amd64",
+   "path": "pool/main/s/subfinder/subfinder_2.17.0-0kali1_amd64.deb",
+   "sha256": "97ef69ab93eb3c99d1b2d6bcd63d0f7cd16f935b099e4978a2be152948f5d080",
+   "size": 7618248
+  },
+  {
+   "package": "nuclei",
+   "version": "3.11.1-0kali1",
+   "arch": "amd64",
+   "path": "pool/main/n/nuclei/nuclei_3.11.1-0kali1_amd64.deb",
+   "sha256": "c2fb22cfd59fab16c0c97f253053ff1a98cd32346dff7cf0247280abcf0dcb0e",
+   "size": 31430232
+  },
+  {
+   "package": "ghidra",
+   "version": "12.2+ds-0kali2",
+   "arch": "amd64",
+   "path": "pool/main/g/ghidra/ghidra_12.2+ds-0kali2_amd64.deb",
+   "sha256": "9c674c1a572ef397e60d262d970da32aed2e26b901315b881a5ddbb4412e2728",
+   "size": 511537692
+  },
+  {
+   "package": "jadx",
+   "version": "1.5.7-0kali1",
+   "arch": "all",
+   "path": "pool/main/j/jadx/jadx_1.5.7-0kali1_all.deb",
+   "sha256": "1660f266581e7bb753f7d77b98d685cb3ae12b9261f321cdf43c540249ff1ffa",
+   "size": 74206832
+  },
+  {
+   "package": "burpsuite",
+   "version": "2026.11.2-0kali1",
+   "arch": "amd64",
+   "path": "pool/main/b/burpsuite/burpsuite_2026.11.2-0kali1_amd64.deb",
+   "sha256": "a09d59b7fbebcffe35be6967a059812e6425d7e6a28bf0e21602111a0f49f7f3",
+   "size": 362622368
+  },
+  {
+   "package": "zaproxy",
+   "version": "2.17.1-0kali1",
+   "arch": "all",
+   "path": "pool/main/z/zaproxy/zaproxy_2.17.1-0kali1_all.deb",
+   "sha256": "a707182a1a7778e9a18f7b222ee2cdb96d6e2d478b4c1e4c2bd7a1985fd39dd9",
+   "size": 228216292
+  },
+  {
+   "package": "veracrypt",
+   "version": "1.26.31-1~deb13-1",
+   "arch": "amd64",
+   "url": "https://github.com/veracrypt/VeraCrypt/releases/download/VeraCrypt_1.26.31/veracrypt-1.26.31-Debian-13-amd64.deb",
+   "sha256": "ebd9e3c969ea2c9e3536ba00aeeb1ba1fb9c7564bb7901b176535e9ecc38657d",
+   "size": 14397632,
+   "licence": "Multi-licensed Apache 2.0 and TrueCrypt License 3.0, read from the package's own License.txt. Redistribution unmodified is permitted; the trademark clause forbids using their names as ours, which this image does not do.",
+   "note": "upstream's own Debian 13 build, not a Kali package"
+  }
+ ],
+ "wheels": [
+  {
+   "package": "volatility3",
+   "version": "2.28.2",
+   "command": "vol",
+   "url": "https://files.pythonhosted.org/packages/8a/26/548439f5192e496fff7f54d41d8762fa8f3712d53c8441b9f57d7c7a8310/volatility3-2.28.2-py3-none-any.whl",
+   "filename": "volatility3-2.28.2-py3-none-any.whl",
+   "sha256": "0461d6dd71b9ddbaf70c96e079c06efdf174ac65383b3dcf10dd165181fbd3c3",
+   "size": 1424884,
+   "licence": "Volatility Software License 1.0 (not an OSI licence): free to use, share and build with, on condition that source for changes and additions is published. Shipped unmodified, with its licence file in place.",
+   "debian_deps": [
+    "python3-pefile",
+    "python3-capstone",
+    "python3-pycryptodome",
+    "python3-pil",
+    "python3-yara"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,283 @@
+#!/bin/sh
+# The one place a tool is started.
+#
+# Every tool the panel or the launcher opens goes through this script, and this
+# script starts it inside a systemd user scope with a memory ceiling. A tool that
+# eats the machine is then stopped by the kernel inside its own cgroup, the rest
+# of the session keeps running, and the kill can be attributed to a name.
+#
+# Why a scope and not a guess: predicting which tool will misbehave is not
+# something a launcher can do. Enforcement is. The limits are percentages of
+# this machine's RAM, so the same image behaves sensibly on 2 GB and on 16 GB.
+#
+# The scope goes into vigil-tools.slice, not into the session's own slice: the
+# OOM guard acts on that slice, and a guard that can kill the desktop is not a
+# guard. See configs/desktop/etc/systemd/system/vigil-tools.slice.d/.
+#
+# MemoryHigh is the point where the tool starts being throttled and reclaimed
+# from; MemoryMax is where the kernel kills inside the cgroup. Swap is capped at
+# zero for a tool on purpose: with zram underneath, letting a runaway tool push
+# the whole machine into compressed swap is how a session stops responding.
+
+cmd="$1"
+if [ -z "$cmd" ]; then
+    echo "vigil-guard: no tool given"
+    exit 2
+fi
+case "$cmd" in
+    *[!A-Za-z0-9._+-]*)
+        echo "vigil-guard: refused, '$cmd' is not a plain binary name"
+        exit 2
+        ;;
+esac
+if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "vigil-guard: $cmd is not installed on this machine"
+    exit 127
+fi
+
+MEM_HIGH="${VIGIL_MEM_HIGH:-60%}"
+MEM_MAX="${VIGIL_MEM_MAX:-75%}"
+RUN_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+RECORD="$RUN_DIR/vigil-kills.jsonl"
+
+# one unit per launch, named after the tool so a kill can be attributed
+safe=$(printf '%s' "$cmd" | tr -c 'A-Za-z0-9' '_')
+unit="vigil-tool-${safe}-$$"
+
+if command -v systemd-run >/dev/null 2>&1; then
+    # CollectMode=inactive-or-failed keeps a failed unit in memory after its
+    # process is gone, which is the only reason the Result below can still be
+    # read once the kernel has killed the tool. Without it the scope is
+    # garbage-collected on exit and the kill has no name attached.
+    # The tool runs under a one-line shell, and that is not decoration: when the
+    # kernel kills the tool inside the cgroup, the shell is the scope's main
+    # process and it reports 128+signal. Boot tests 23, 24 and 25 all killed the
+    # tool and the guard saw status 0 with no Result, so it wrote no record and
+    # the test said "stopped: no" about a process the kernel had just killed.
+    #
+    # stderr is kept: when the scope cannot be created, systemd-run says why,
+    # and boot test 20 showed what the alternative looks like - a tool that was
+    # never started, a guard that said nothing, and a containment test that
+    # reported "stopped: no" about a process that never existed.
+    # The peak has to be sampled while the tool runs. systemd's MemoryPeak is
+    # read from the cgroup's own memory.peak, and the cgroup is released the
+    # moment the scope ends - which is why boot tests 23 to 28 all recorded
+    # "peak_bytes":0 for a tool the kernel had just killed at 45% of RAM: by the
+    # time the property was asked for it was "[not set]". A zero that parses is
+    # worse than a failure, because nobody looks at it again.
+    peak_file=$(mktemp 2>/dev/null) || peak_file="/tmp/vigil-peak-$$"
+    : >"$peak_file" 2>/dev/null || true
+    # The most exact witness of what the tool did is the scope's own shell: it
+    # runs inside the cgroup, and it is still inside it after the tool dies, so
+    # it can read memory.peak and memory.events at the moment the cgroup is
+    # about to be released. Sampling from outside cannot be that precise - boot
+    # test 34 sampled six times, got the peak right, and still missed the
+    # kernel's oom_kill counter because its last sample landed a moment before
+    # the kill - so the record said "signal-15" for a tool stopped at the
+    # ceiling.
+    scope_probe="$peak_file.scope"
+    probe_script="$peak_file.run"
+    cat >"$probe_script" <<'WRAPPER'
+#!/bin/sh
+# Inside the scope's cgroup: run the tool, then read the cgroup's own numbers.
+#
+# The trap is the point. systemd-oomd stops a unit by sending SIGTERM to every
+# process in it, so this shell was dying alongside the tool it was watching and
+# the numbers were never written - boot test 36's guard said so in as many
+# words: "the scope wrote no probe". Ignoring the signal costs nothing (the tool
+# still gets it, and the scope ends when this shell exits) and it is the
+# difference between a record that says "signal-15" and one that says the
+# kernel killed the tool at the ceiling.
+trap '' TERM INT
+probe="$1"; shift
+"$@"
+status=$?
+cg=$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null)
+dir="/sys/fs/cgroup$cg"
+{
+    printf 'status=%s\n' "$status"
+    printf 'peak=%s\n' "$(cat "$dir/memory.peak" 2>/dev/null)"
+    awk '$1 == "oom_kill" { print "oom_kill=" $2 }' "$dir/memory.events" 2>/dev/null
+} >"$probe" 2>/dev/null
+exit "$status"
+WRAPPER
+    chmod 700 "$probe_script" 2>/dev/null || true
+    (
+        # Ask systemd where the scope's cgroup is rather than guessing the path:
+        # the manager's own layout differs between a session scope and a
+        # user@.service, and a glob that misses looks exactly like a tool that
+        # used no memory. memory.peak is the kernel's own high-water mark for
+        # the cgroup; memory.current is sampled as the fallback, and the largest
+        # sample is the peak the record carries.
+        uid=$(id -u)
+        samples=0
+        # Where the scope's cgroup is: ask the manager first, then search the
+        # tree for the unit's own directory name. The search does not have to
+        # know the nesting, which is the point - boot test 33's cgroup was
+        #   .../user@1000.service/vigil.slice/vigil-tools.slice/vigil-tool-vigil_hog-1312.scope
+        # two slice levels under user@1000 where the old glob expected one, so
+        # it matched nothing, the sampler took no samples, and the record said
+        # peak_bytes null for a hog the kernel had just killed at exactly the
+        # ceiling. The search cannot miss that way.
+        while :; do
+            cg=$(systemctl --user show "$unit" -p ControlGroup --value 2>/dev/null)
+            if [ -z "$cg" ]; then
+                cg=$(find /sys/fs/cgroup -maxdepth 8 -type d -name "$unit.scope" 2>/dev/null | head -1)
+                cg=${cg#/sys/fs/cgroup}
+            fi
+            if [ -n "$cg" ]; then
+                if [ -r "/sys/fs/cgroup$cg/memory.peak" ]; then
+                    cat "/sys/fs/cgroup$cg/memory.peak" >>"$peak_file" 2>/dev/null && samples=$((samples + 1))
+                elif [ -r "/sys/fs/cgroup$cg/memory.current" ]; then
+                    cat "/sys/fs/cgroup$cg/memory.current" >>"$peak_file" 2>/dev/null && samples=$((samples + 1))
+                fi
+                # The kernel's own count of kills inside this cgroup. It is the
+                # one piece of evidence that says "stopped at the ceiling"
+                # rather than "died of a signal": boot test 33 killed the hog
+                # here, and the record still read signal-15 because the scope's
+                # shell is what systemd reports on.
+                if [ -r "/sys/fs/cgroup$cg/memory.events" ]; then
+                    awk '$1 == "oom_kill" { print $2 }' "/sys/fs/cgroup$cg/memory.events" 2>/dev/null \
+                        >>"$peak_file.oom"
+                fi
+            fi
+            printf '%s' "$samples" >"$peak_file.count" 2>/dev/null
+            sleep 0.5 2>/dev/null || sleep 1
+        done
+    ) &
+    sampler=$!
+
+    run_err=$(systemd-run --user --scope --quiet --unit="$unit" --slice=vigil-tools.slice \
+        -p MemoryHigh="$MEM_HIGH" -p MemoryMax="$MEM_MAX" -p MemorySwapMax=0 \
+        -p CollectMode=inactive-or-failed \
+        -- /bin/sh "$probe_script" "$scope_probe" "$cmd" 2>&1 >/dev/null)
+    status=$?
+    # systemd-run writes to stderr when the scope's process is killed, so stderr
+    # alone does not mean the launch failed: boot test 37 printed "the scope did
+    # not start ... nothing was contained" about a hog the kernel had just
+    # killed inside its cgroup. Only a scope that left no probe behind is a
+    # launch that never happened.
+    if [ -n "$run_err" ] && [ ! -s "$scope_probe" ]; then
+        printf 'VIGIL: the scope for %s did not start. systemd-run said: %s\n' "$cmd" "$run_err"
+        printf 'VIGIL: %s was NOT launched, so nothing was contained.\n' "$cmd"
+    elif [ -n "$run_err" ]; then
+        printf 'VIGIL: systemd-run said: %s (the scope did run; its probe reported status %s)\n' \
+            "$run_err" "$(sed -n 's/^status=//p' "$scope_probe" 2>/dev/null)"
+    fi
+
+    kill "$sampler" 2>/dev/null || true
+    wait "$sampler" 2>/dev/null || true
+    result=$(systemctl --user show "$unit" -p Result --value 2>/dev/null || true)
+    peak=$(systemctl --user show "$unit" -p MemoryPeak --value 2>/dev/null || true)
+    # systemd prints "[not set]" for a property the unit never had, and that
+    # string went straight into the JSON line as "peak_bytes":[not set], which
+    # nothing can parse (boot test 27, which otherwise passed).
+    case "$peak" in ''|*[!0-9]*) peak=0 ;; esac
+    # whatever the sampler saw while the scope was alive beats what systemd
+    # still knows after it is gone
+    sampled=$(sort -n "$peak_file" 2>/dev/null | tail -1)
+    case "$sampled" in ''|*[!0-9]*) sampled=0 ;; esac
+    [ "$sampled" -gt "$peak" ] && peak="$sampled"
+    oom_kills=$(sort -n "$peak_file.oom" 2>/dev/null | tail -1)
+    case "$oom_kills" in ''|*[!0-9]*) oom_kills=0 ;; esac
+    # what the scope's own shell saw, which is the sharpest evidence there is
+    probe_peak=$(sed -n 's/^peak=//p' "$scope_probe" 2>/dev/null)
+    case "$probe_peak" in ''|*[!0-9]*) probe_peak=0 ;; esac
+    probe_oom=$(sed -n 's/^oom_kill=//p' "$scope_probe" 2>/dev/null)
+    case "$probe_oom" in ''|*[!0-9]*) probe_oom=0 ;; esac
+    [ "$probe_oom" -gt "$oom_kills" ] && oom_kills="$probe_oom"
+    [ "$probe_peak" -gt "$peak" ] && peak="$probe_peak"
+    # whether the scope's own probe arrived at all: without this line a missing
+    # probe and a probe that said "no kill" look identical from outside
+    if [ -s "$scope_probe" ]; then
+        printf 'VIGIL: the scope reported %s\n' \
+            "$(tr '\n' ' ' <"$scope_probe" 2>/dev/null | cut -c1-200)"
+    else
+        printf 'VIGIL: the scope wrote no probe, so its own peak and oom count are missing\n'
+    fi
+    samples=$(cat "$peak_file.count" 2>/dev/null || echo 0)
+    case "$samples" in ''|*[!0-9]*) samples=0 ;; esac
+    if [ "$samples" -eq 0 ]; then
+        printf 'VIGIL: no memory samples were taken from %s, so the peak is unknown\n' "$unit"
+        # a lookup that failed has to say what it asked and what it found, or the
+        # next person is left guessing why a number is missing
+        said=$(systemctl --user show "$unit" -p ControlGroup --value 2>&1 | head -1)
+        [ -n "$said" ] || said="nothing"
+        found=$(find /sys/fs/cgroup -maxdepth 8 -type d -name "$unit.scope" 2>/dev/null | wc -l)
+        printf 'VIGIL: the lookup asked systemd and got "%s", and found %s directories named %s.scope under /sys/fs/cgroup\n' \
+            "$said" "$found" "$unit"
+    else
+        printf 'VIGIL: %s memory samples taken while %s ran\n' "$samples" "$cmd"
+    fi
+    rm -f "$peak_file" "$peak_file.count" "$peak_file.oom" \
+          "$scope_probe" "$probe_script" 2>/dev/null || true
+    # a peak nobody could read is null, not zero: the bar says "unknown" and the
+    # record does not claim the tool used no memory at all
+    case "$peak" in ''|0) peak_json=null ;; *) peak_json="$peak" ;; esac
+    systemctl --user reset-failed "$unit" >/dev/null 2>&1 || true
+
+    # if systemd kept no Result, do not guess a cause: a signal death is still
+    # recorded, under the name of the signal, because a stopped tool with no
+    # record is exactly the silence this is meant to remove
+    if [ -z "$result" ] && [ "${status:-0}" -ge 128 ]; then
+        result="signal-$((status - 128))"
+    fi
+
+    # boot test 23: the kernel killed the hog inside its own cgroup - the serial
+    # log has "Memory cgroup out of memory: Killed process ... oom_memcg=...
+    # vigil-tool-vigil_hog-1305.scope" - and the guard wrote no record, because
+    # the Result systemd reported for that scope was none of the two words this
+    # case knew. A tool that did not exit cleanly is a tool that was stopped, so
+    # any non-zero status is recorded, with whatever reason systemd gave.
+    # The status is the signal, not systemd's word for it: boot test 26 killed
+    # the tool inside the cgroup, the scope's shell reported 143, and systemd's
+    # Result for that scope was neither oom-kill nor a signal - so the record the
+    # panel reads was never written. A non-zero status writes the line, whatever
+    # systemd says; Result only adds detail when it agrees something happened.
+    if [ "${status:-0}" -ge 128 ]; then
+        case "$result" in
+            signal-*|oom-kill|timeout) ;;
+            *) result="signal-$((status - 128))" ;;
+        esac
+    fi
+    # and when the cgroup's own counter says the kernel killed something in it,
+    # that is what happened, whatever the exit status looked like
+    if [ "$oom_kills" -gt 0 ]; then
+        result="oom-kill"
+    fi
+    case "$result" in
+        oom-kill|timeout)
+            # the tool was stopped, not broken: say so where it was running and
+            # leave a line the bar can read
+            peak_h=$(printf '%s' "${peak:-0}" | awk '{ if ($1 >= 1073741824) printf "%.1f GB", $1/1073741824; else if ($1 > 0) printf "%.0f MB", $1/1048576; else print "unknown" }')
+            printf 'VIGIL: %s was stopped. It hit the %s memory ceiling (peak %s).\n' \
+                "$cmd" "$MEM_MAX" "$peak_h"
+            printf 'The rest of the session is still running.\n'
+            mkdir -p "$RUN_DIR" 2>/dev/null || true
+            printf '{"ts":"%s","tool":"%s","reason":"%s","peak_bytes":%s,"limit":"%s"}\n' \
+                "$(date -Is)" "$cmd" "$result" "$peak_json" "$MEM_MAX" >>"$RECORD" 2>/dev/null || true
+            ;;
+        signal-*|exit-*|killed|failed)
+            printf 'VIGIL: %s was killed (signal %s) and did not exit on its own.\n' \
+                "$cmd" "${result#signal-}"
+            printf 'The rest of the session is still running.\n'
+            mkdir -p "$RUN_DIR" 2>/dev/null || true
+            printf '{"ts":"%s","tool":"%s","reason":"%s","peak_bytes":%s,"limit":"%s"}\n' \
+                "$(date -Is)" "$cmd" "$result" "$peak_json" "$MEM_MAX" >>"$RECORD" 2>/dev/null || true
+            ;;
+        *)
+            : ;;
+    esac
+else
+    # no systemd user manager: run it, but say that it is uncontained rather
+    # than pretend the guarantee holds
+    echo "VIGIL: no user scope available, so $cmd is running without a memory ceiling"
+    "$cmd"
+    status=$?
+fi
+
+echo
+echo "[$cmd exited $status]  press Enter to close"
+read -r _
+# the caller gets the tool's status, not the status of the closing prompt
+exit "${status:-0}"

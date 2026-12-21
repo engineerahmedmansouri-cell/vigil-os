@@ -1,0 +1,194 @@
+#!/bin/sh
+# The hog test: the product promise, measured on the machine it runs on.
+#
+# A 2 GB machine starts a tool that tries to take 3 GB through the real launch
+# path. The test passes only if both of these are true afterwards:
+#   1. the tool was stopped, and a record naming it exists;
+#   2. the session still answers — a new terminal opens and writes a file.
+#
+# It runs only when something asks for it, and there are two ways to ask:
+#   - vigil.hogtest=1 on the kernel command line, for a person testing by hand;
+#   - a small disk attached to the machine whose first bytes read VIGIL-HOGTEST-1,
+#     which is how the automated boot test asks.
+# The disk is the automated path because it does not depend on typing into the
+# boot menu: a keysym the menu does not accept, or a menu that closes early,
+# would silently skip the test and leave a green run that proved nothing. A disk
+# either is attached or is not, and either way the guest can say which.
+# Everything it finds goes to /dev/ttyS0, which is how the boot test reads it.
+
+trigger=""
+case "$(cat /proc/cmdline 2>/dev/null)" in
+    *vigil.hogtest=1*) trigger="cmdline" ;;
+esac
+# qemu -fw_cfg name=opt/vigil/hogtest,string=1 puts a file in the guest that any
+# user can read. It is the most direct of the three triggers: no privilege, no
+# DMI quirks, and no dependence on how the machine was named.
+if [ -z "$trigger" ]; then
+    if [ -r /sys/firmware/qemu_fw_cfg/by_name/opt/vigil/hogtest/raw ] && \
+       grep -q '1' /sys/firmware/qemu_fw_cfg/by_name/opt/vigil/hogtest/raw 2>/dev/null; then
+        trigger="fw_cfg"
+        flagdisk=/sys/firmware/qemu_fw_cfg/by_name/opt/vigil/hogtest/raw
+    fi
+fi
+# The disk path needs root to read a block device, and the session's sudo asks
+# for a password on purpose (configs/desktop/etc/live/config/0045-vigil-sudo).
+# So the automated trigger is the machine's own serial number, which every user
+# can read: qemu -smbios type=1,serial=VIGIL-HOGTEST-1.
+#
+# product_serial and chassis_serial are mode 0400 - root only - so on the live
+# image, where this runs as the session user, that check could never succeed.
+# product_name and product_version come from the same SMBIOS table and are
+# world-readable, so the marker is put there too and the trigger works without
+# root. Boot test 19 found neither the disk, the serial number nor fw_cfg: the
+# fw_cfg sysfs file needs the qemu_fw_cfg module, which Debian does not load on
+# its own, and the other two need root. The test reported no trigger at all.
+if [ -z "$trigger" ]; then
+    for f in /sys/class/dmi/id/product_name /sys/class/dmi/id/product_version \
+             /sys/class/dmi/id/product_serial /sys/class/dmi/id/chassis_serial; do
+        [ -r "$f" ] || continue
+        if grep -q 'VIGIL-HOGTEST-1' "$f" 2>/dev/null; then
+            trigger="smbios"
+            flagdisk="$f"
+            break
+        fi
+    done
+fi
+# kept for a root run: the disk path still works when the session is root
+if [ -z "$trigger" ]; then
+    for d in /dev/vd? /dev/sd?; do
+        [ -b "$d" ] || continue
+        if head -c 64 "$d" 2>/dev/null | grep -q 'VIGIL-HOGTEST-1'; then
+            trigger="disk"
+            flagdisk="$d"
+            break
+        fi
+    done
+fi
+# No trigger is a failure, not a quiet pass: a harness that cannot find what
+# asked it to run must say so, or a green run means nothing.
+if [ -z "$trigger" ]; then
+    echo "vigil-hogtest: no trigger found, so nothing was measured." >&2
+    echo "  looked for vigil.hogtest=1 on /proc/cmdline" >&2
+    echo "  looked for VIGIL-HOGTEST-1 in /sys/class/dmi/id/product_name, product_version," >&2
+    echo "    product_serial and chassis_serial" >&2
+    echo "  looked for /sys/firmware/qemu_fw_cfg/by_name/opt/vigil/hogtest/raw" >&2
+    echo "  looked in the first 64 bytes of /dev/vd? and /dev/sd?" >&2
+    echo "  session user: $(id -un 2>/dev/null), uid $(id -u 2>/dev/null)" >&2
+    exit 1
+fi
+
+out=/dev/ttyS0
+say() {
+    echo "$*"
+    [ -e "$out" ] && echo "$*" > "$out" 2>/dev/null || true
+}
+
+RUN_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+RECORD="$RUN_DIR/vigil-kills.jsonl"
+ALIVE=/tmp/vigil-terminal-alive
+rm -f "$RECORD" "$ALIVE" 2>/dev/null || true
+
+say "=== hogtest $(date -Is)"
+say "--- trigger: $trigger${flagdisk:+ ($flagdisk)}"
+say "--- ram: $(awk '/MemTotal/{printf "%.0f MB", $2/1024}' /proc/meminfo)"
+say "--- swap: $(awk '/SwapTotal/{printf "%.0f MB", $2/1024}' /proc/meminfo)"
+# the limits this test will actually hand the guard, named once, so the line
+# printed and the line passed cannot drift apart
+HOG_HIGH=25%
+HOG_MAX=25%
+say "--- guard limits for this test: high=$HOG_HIGH max=$HOG_MAX (a real tool gets 60%/75%; this test is about the kill)"
+
+# wait for the session, then start the hog through the one launch path
+i=0
+while [ "$i" -lt 90 ]; do
+    pgrep -x xfce4-session >/dev/null 2>&1 && break
+    i=$((i + 1)); sleep 1
+done
+
+say "--- starting the hog through vigil-guard"
+# boot test 21 said "stopped: no" and the guard's output file was empty, which
+# cannot be told apart from a guard that never started. So: say what the launch
+# had to work with, and always leave the command's own exit status in the file.
+say "--- guard: $(ls -l /usr/local/bin/vigil-guard 2>&1 | tr -s ' ')"
+say "--- hog: $(ls -l /usr/local/bin/vigil-hog 2>&1 | tr -s ' ')"
+say "--- systemd-run: $(command -v systemd-run 2>&1)"
+say "--- user manager: $(systemctl --user is-system-running 2>&1 | head -1)"
+say "--- runtime dir: ${XDG_RUNTIME_DIR:-unset}"
+# MemoryHigh and MemoryMax are the same number here, on purpose. With a gap
+# between them the hog crosses the throttle line and the kernel reclaims faster
+# than it can allocate: boot tests 30 and 31 sat at 873 MB and then 458 MB for
+# ten minutes each, never reaching the ceiling, so nothing was stopped and the
+# test measured nothing. The product's own guard keeps a gap because throttling
+# a real tool before killing it is kinder; this test is about the kill.
+( printf '\n' | VIGIL_MEM_HIGH="$HOG_HIGH" VIGIL_MEM_MAX="$HOG_MAX" \
+      /usr/local/bin/vigil-guard vigil-hog >/tmp/vigil-hog.out 2>&1
+  echo "guard exit=$?" >>/tmp/vigil-hog.out ) &
+
+# The kill lands quickly on real hardware. Under software emulation the hog has
+# to fault in three gigabytes of pages first, and boot test 22 waited 300 s and
+# then reported "stopped: no" about a hog that was still filling memory. The
+# wait is longer and it says what it is waiting for, every minute, so a slow
+# machine and a dead launch cannot look the same again.
+i=0
+stopped=no
+while [ "$i" -lt 600 ]; do
+    if [ -s "$RECORD" ] && grep -q '"tool":"vigil-hog"' "$RECORD" 2>/dev/null; then
+        stopped=yes
+        break
+    fi
+    if [ $((i % 60)) -eq 0 ] && [ "$i" -gt 0 ]; then
+        rss=$(ps -eo rss,args 2>/dev/null | grep -E 'vigil-hog|vigil-guard' | grep -v grep | awk '{printf "%d MB ", $1/1024}')
+        say "--- waiting ${i}s: hog/guard rss ${rss:-none}"
+    fi
+    i=$((i + 1)); sleep 1
+done
+say "--- stopped: $stopped after ${i}s"
+# what systemd says about the scope itself: the guard decides whether to write
+# its one-line record from this, and boot test 24 showed the tool killed by the
+# cgroup with no record written, so the scope's own properties are printed.
+unit=$(systemctl --user list-units --all --no-legend 'vigil-tool-*' 2>/dev/null | awk '{print $1}' | head -1)
+if [ -n "$unit" ]; then
+    say "--- scope: $unit result=$(systemctl --user show "$unit" -p Result --value 2>&1) state=$(systemctl --user show "$unit" -p ActiveState --value 2>&1) exec=$(systemctl --user show "$unit" -p ExecMainStatus --value 2>&1)"
+else
+    say "--- scope: none left in the user manager"
+fi
+say "--- record: $([ -s "$RECORD" ] && tail -1 "$RECORD" || echo none)"
+# what the guard itself said, so "nothing happened" can be told apart from
+# "the launch failed and nothing was ever started"
+if [ -s /tmp/vigil-hog.out ]; then
+    say "--- guard output: $(tr '\n' '|' </tmp/vigil-hog.out | cut -c1-600)"
+else
+    say "--- guard output: (empty, the launch wrote nothing)"
+fi
+[ -s "$RECORD" ] && say "--- record: $(tail -1 "$RECORD")"
+
+# And the session must still answer: a new terminal opens and writes a file.
+# Two attempts, and the terminal's own output is kept: boot test 35 reported
+# "terminal still answers: NO" and threw away the one line that would have said
+# why, which is the same mistake as a gate that judges before it prints.
+alive_once() {
+    rm -f "$ALIVE" 2>/dev/null
+    timeout 60 xfce4-terminal --disable-server \
+        --command="sh -c 'echo terminal-alive > $ALIVE'" >/tmp/vigil-terminal.out 2>&1
+    terminal_status=$?
+    i=0
+    while [ "$i" -lt 60 ]; do
+        [ -f "$ALIVE" ] && return 0
+        i=$((i + 1)); sleep 1
+    done
+    say "--- terminal attempt exited $terminal_status: $(tr '\n' '|' </tmp/vigil-terminal.out 2>/dev/null | cut -c1-300)"
+    return 1
+}
+alive_once || alive_once || true
+if [ -f "$ALIVE" ]; then
+    say "--- terminal still answers: yes"
+else
+    say "--- terminal still answers: NO"
+fi
+
+if [ "$stopped" = yes ] && [ -f "$ALIVE" ]; then
+    say "HOGTEST PASS"
+else
+    say "HOGTEST FAIL stopped=$stopped terminal=$([ -f "$ALIVE" ] && echo yes || echo no)"
+fi
+say "=== end hogtest"

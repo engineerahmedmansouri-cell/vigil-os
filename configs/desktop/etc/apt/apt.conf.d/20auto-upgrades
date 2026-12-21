@@ -1,0 +1,6 @@
+// VIGIL OS - the timers unattended-upgrades needs.
+// Both are the package's own defaults, written here so the behaviour is in the
+// tree and not a side effect of installing the package.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::Download-Upgradeable-Packages "0";

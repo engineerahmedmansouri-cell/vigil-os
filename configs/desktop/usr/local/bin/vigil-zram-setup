@@ -1,0 +1,49 @@
+#!/bin/sh
+# Compressed swap in RAM, set up once at boot.
+#
+# This was an ExecStart line with the shell code inline, and it did not work:
+# systemd expands $size, $cap and $((...)) in ExecStart before /bin/sh ever
+# sees them, so the service ran, exited 0, and set no swap at all - a green
+# unit that measured nothing. The escaping that was meant to prevent it
+# ("\$2") is what produced the warning
+#   vigil-zram.service:31: Ignoring unknown escape sequences
+# in the boot log of iso-20261216-1700. The code belongs in a file.
+#
+# A machine without the module keeps working: no swap in RAM is slower, not
+# broken, so every failure here exits 0 after saying what it found.
+set -u
+
+say() {
+    echo "VIGIL: $*"
+    # the boot test reads the serial console, and "swap is on" is a fact worth
+    # being able to prove from outside the running system
+    [ -w /dev/ttyS0 ] && echo "VIGIL: $*" > /dev/ttyS0 2>/dev/null
+    return 0
+}
+
+[ -b /dev/zram0 ] || { say "no /dev/zram0, so no swap in RAM on this boot"; exit 0; }
+
+if swapon --show=NAME --noheadings 2>/dev/null | grep -q zram0; then
+    say "zram0 was already active"
+    exit 0
+fi
+
+size=$(awk '/MemTotal/{printf "%d", $2*1024/2}' /proc/meminfo 2>/dev/null)
+[ -n "${size:-}" ] && [ "$size" -gt 0 ] 2>/dev/null || { say "could not read MemTotal"; exit 0; }
+
+cap=$((4 * 1024 * 1024 * 1024))
+[ "$size" -gt "$cap" ] && size=$cap
+
+echo "$size" > /sys/block/zram0/disksize 2>/dev/null || { say "could not set the size of zram0"; exit 0; }
+mkswap /dev/zram0 >/dev/null 2>&1 || { say "mkswap refused /dev/zram0"; exit 0; }
+swapon /dev/zram0 2>/dev/null || { say "swapon refused /dev/zram0"; exit 0; }
+
+# The unit's exit code has to mean "swap is on", so the last thing this does is
+# read the kernel's own table back. A service that cannot prove it changed
+# something must fail, not finish.
+if swapon --show=NAME --noheadings 2>/dev/null | grep -q zram0; then
+    say "zram0 swap active, $((size / 1024 / 1024)) MB"
+    exit 0
+fi
+say "zram0 is not in the swap table after swapon, so this boot has no swap in RAM"
+exit 1

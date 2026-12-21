@@ -1,0 +1,8 @@
+# The one sources.list VIGIL ships, for the live system and for anything
+# installed from it. docs/BASE.md documents this shape and why each line is
+# there; this file is what the installer copies, so an installed system cannot
+# end up with a different set of archives than the one it was installed from.
+deb http://deb.debian.org/debian trixie main contrib non-free-firmware
+deb http://deb.debian.org/debian trixie-updates main contrib non-free-firmware
+deb http://security.debian.org/debian-security trixie-security main contrib non-free-firmware
+deb [signed-by=/etc/apt/keyrings/vigil-archive.gpg] https://repo.vigil-os.local/ stable main

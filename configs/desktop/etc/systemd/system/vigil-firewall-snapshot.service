@@ -1,0 +1,14 @@
+[Unit]
+Description=VIGIL: keep a readable copy of the nftables ruleset for the security panel
+Documentation=man:nft(8)
+After=nftables.service
+Requires=nftables.service
+ConditionPathExists=/etc/nftables.conf
+
+[Service]
+Type=oneshot
+RemainAfterExit=no
+ExecStart=/usr/local/bin/vigil-firewall-snapshot
+
+[Install]
+WantedBy=multi-user.target

@@ -44,11 +44,23 @@ python3-cairo
 # actually has, instead of trusting the names the image was built with.
 x11-xserver-utils
 
+# --- memory --------------------------------------------------------------
+# zram is set up by our own oneshot service, not by systemd-zram-generator: the
+# generator runs in the initramfs and, when the module is not loadable yet, it
+# fails and still leaves dev-zram0.device being expected. That stalled a boot for
+# 90 seconds on 16 December and cost the graphical session.
+# compressed swap, and exactly one OOM guard. earlyoom is deliberately absent:
+# two killers racing produce kills nobody can explain (see the drop-in note).
+systemd-oomd
+
 # --- display ------------------------------------------------------------
 xorg
 xserver-xorg-video-intel
 xserver-xorg-input-libinput
 lightdm
+# the greeter's own API. Without it vigil-greeter runs its demo path and
+# says so on the card; with it the password goes to LightDM.
+gir1.2-lightdm-1
 lightdm-gtk-greeter
 
 # --- desktop (XFCE, the look in configs/desktop) ------------------------
@@ -78,6 +90,37 @@ firefox-esr
 # #1121742 arrives with grub in the bootloader stage). Deferred, not dropped:
 # install it with `sudo apt install apt-listbugs` and read docs/UPDATE-DISCIPLINE.md.
 apt-listchanges
+
+# security-only unattended upgrades: an installed system must not freeze at the
+# day the image was built. Config in configs/desktop/etc/apt/apt.conf.d/.
+# Inert on the live stick, where /var is a tmpfs.
+unattended-upgrades
+
+# --- toolkit, batch 1: Recon, tier 0 -------------------------------------
+# The catalogue lists 96 tools and most of them were never in the image, which
+# is the gap a person sees first. These are added in the catalogue's own order,
+# and every one of them is launched once at build time (vigil/launchcheck.py):
+# a package that unpacks is not a tool that runs, and READY is only shown for a
+# command that started. Versions checked against the trixie main index.
+bind9-dnsutils            # dig
+whois
+dnsrecon
+recon-ng
+sherlock
+
+# --- toolkit, batch 2: Network, tier 0 -----------------------------------
+# Same rule as batch 1: each of these is launched once at build time and only a
+# command that answered reads READY. Deliberately not in this batch: bettercap
+# and wireshark. bettercap pulls its own iptables rules and would sit next to the
+# nftables policy added this round; wireshark is the Qt build and is worth its
+# own measurement rather than riding along with the network basics.
+nmap
+tcpdump
+socat
+netcat-traditional        # nc
+openssh-client            # ssh
+masscan
+ettercap-text-only        # ettercap
 
 # --- VIGIL --------------------------------------------------------------
 python3-gi

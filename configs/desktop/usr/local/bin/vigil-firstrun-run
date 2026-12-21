@@ -6,7 +6,9 @@
 # leaves no trace when it fails. This keeps the log, and on a machine with a
 # serial console it also prints it there, which is how the boot test reads it.
 
-LOG=/tmp/vigil-firstrun.log
+LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/vigil"
+( umask 077; mkdir -p "$LOG_DIR" )
+LOG="$LOG_DIR/firstrun.log"
 {
     echo "=== vigil-firstrun $(date -Is)"
     echo "--- marker before: $(ls -l "$HOME/.config/vigil/firstrun.done" 2>&1)"

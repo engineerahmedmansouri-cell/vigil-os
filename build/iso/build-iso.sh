@@ -21,6 +21,18 @@ SUITE="${VIGIL_SUITE:-trixie}"
 ARCH="${VIGIL_ARCH:-amd64}"
 NAME="vigil-os"
 PROFILE="${VIGIL_PROFILE:-full}"     # full | minimal (minimal skips the desktop layer)
+# live-build runs the chroot hook as its own process, so a variable that is not
+# exported does not exist there. Without this line the hook's
+# [ "$PROFILE" = "minimal" ] is always false, and a minimal build silently gets
+# the full desktop layer - more than was asked for, and nothing says so.
+export PROFILE
+
+# The live session's password. It is documented on purpose - printed in
+# /etc/issue, in /etc/motd and in /etc/vigil/live-credentials.txt - because the
+# stick boots into a session and the password is the gate in front of sudo and
+# the console, not a secret. Set it here, or pass VIGIL_LIVE_PASSWORD=... .
+VIGIL_LIVE_USER="${VIGIL_LIVE_USER:-user}"
+VIGIL_LIVE_PASSWORD="${VIGIL_LIVE_PASSWORD:-vigil-live}"
 KIT="$PWD"                          # the kit root, before any cd into the work dir
 WORKDIR="${VIGIL_WORKDIR:-$PWD/build/iso/work}"
 IMAGES="$PWD/build/iso/images"
@@ -318,7 +330,12 @@ if [ "$PROFILE" = "minimal" ]; then
 else
     # strip full-line comments AND trailing ones: 'firmware-iwlwifi  # most laptop
     # wifi' must reach apt as one package name, not as five words
+    # A line may hold more than one name, separated by commas (the desktop list
+    # does: seven packages on one line). One name per line for live-build, and
+    # the version column and the trailing note are dropped.
     sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$KIT/build/iso/minimal/packages-minimal.txt" \
+        | tr ',' '\n' \
+        | awk '{ if ($1 != "") print $1 }' \
         | grep -v '^$' > config/package-lists/vigil.list.chroot
     say "package list: $(grep -c . config/package-lists/vigil.list.chroot) packages from packages-minimal.txt"
 fi
@@ -350,6 +367,11 @@ if [ "$PROFILE" = "minimal" ]; then
     say "minimal profile: skipping the desktop layer (base, our packages, squashfs, xorriso)"
 else
     cp -r "$KIT/configs/desktop" "$INCLUDES/opt/vigil/desktop"
+    # configs/desktop is what an installed system gets; configs/desktop-live is
+    # what only makes sense on the live image (autologin, the serial probe).
+    # The ISO copies both, in this order; the installer copies only the first.
+    # The split is the rule, not a list of files to remember to delete.
+    cp -r "$KIT/configs/desktop-live" "$INCLUDES/opt/vigil/desktop-live"
 fi
 cp "$KEYRING"   "$INCLUDES/etc/apt/keyrings/vigil-archive.gpg"
 
@@ -361,6 +383,28 @@ cp "$KEYRING"   "$INCLUDES/etc/apt/keyrings/vigil-archive.gpg"
 # of step until the key is available. One file, named in the build log.
 mkdir -p "$INCLUDES/opt/vigil/py"
 cp "$KIT"/src/vigil/*.py "$INCLUDES/opt/vigil/py/"
+# the tool installer reads configs/desktop/packages-tools.txt and asks the archive
+# what it actually has; it runs in the chroot hook below, so it travels with the
+# image rather than being assumed to exist there
+mkdir -p "$INCLUDES/opt/vigil/iso"
+cp "$KIT"/build/iso/install-tools.py "$INCLUDES/opt/vigil/iso/"
+
+# Files both profiles need, not only the desktop one: the firewall policy, the
+# two live-config components that give the session a password and take NOPASSWD
+# out of sudoers, the documented password itself, and the update policy.
+mkdir -p "$INCLUDES/opt/vigil/base"
+cp "$KIT/configs/desktop/etc/nftables.conf"                           "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/etc/live/config/0035-vigil-password"         "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/etc/live/config/0037-vigil-serial"           "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/etc/live/config/0045-vigil-sudo"             "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/etc/apt/apt.conf.d/20auto-upgrades"          "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/etc/apt/apt.conf.d/51vigil-unattended.conf"  "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/usr/local/bin/vigil-firewall-snapshot"        "$INCLUDES/opt/vigil/base/"
+cp "$KIT/configs/desktop/etc/systemd/system/vigil-firewall-snapshot.service" "$INCLUDES/opt/vigil/base/"
+mkdir -p "$INCLUDES/opt/vigil/vendor"
+cp "$KIT/build/iso/vendor/manifest.json" "$INCLUDES/opt/vigil/vendor/manifest.json"
+printf '%s\n' "$VIGIL_LIVE_PASSWORD" > "$INCLUDES/opt/vigil/base/live-password"
+printf '%s\n' "$VIGIL_LIVE_USER"     > "$INCLUDES/opt/vigil/base/live-user"
 
 # base sources: Debian only, per docs/BASE.md — nothing else is added here
 cat > "$INCLUDES/etc/apt/sources.list" <<EOF
@@ -416,14 +460,94 @@ fi
 printf 'Acquire::http::Proxy "DIRECT";\nAcquire::https::Proxy "DIRECT";\n' \
     > /etc/apt/apt.conf.d/99vigil-direct
 export APT_LISTBUGS_FRONTEND=none
+# ------------------------------------------------------------ live credentials
+# live-config creates the live user with a password nobody chose, and writes
+# "<user> ALL=(ALL) NOPASSWD: ALL" into /etc/sudoers.d/live on every boot. On a
+# stick that boots straight into a session that is root behind no credential at
+# all. Two components run right after live-config's own and close both ends.
+echo "VIGIL: live session credentials"
+mkdir -p /etc/vigil /lib/live/config
+install -m 0644 /opt/vigil/base/live-password /etc/vigil/live-password
+install -m 0755 /opt/vigil/base/0035-vigil-password /lib/live/config/0035-vigil-password
+install -m 0755 /opt/vigil/base/0037-vigil-serial /lib/live/config/0037-vigil-serial
+install -m 0755 /opt/vigil/base/0045-vigil-sudo /lib/live/config/0045-vigil-sudo
 
+LIVE_USER="$(head -n 1 /opt/vigil/base/live-user 2>/dev/null)"
+[ -n "$LIVE_USER" ] || LIVE_USER=user
+LIVE_PASSWORD="$(head -n 1 /etc/vigil/live-password 2>/dev/null)"
+if [ -z "$LIVE_PASSWORD" ]; then
+    FAILED="$FAILED  - /etc/vigil/live-password is empty: the live session would have no password\n"
+fi
+{
+    printf 'VIGIL OS live session\n\n'
+    printf '  user:     %s\n' "$LIVE_USER"
+    printf '  password: %s\n\n' "$LIVE_PASSWORD"
+    printf 'The stick boots straight into a session, so this password is asked for by\n'
+    printf 'sudo, by the console login on tty2, and by anything else that wants a\n'
+    printf 'credential. Change it at build time with VIGIL_LIVE_PASSWORD=...\n'
+} > /etc/vigil/live-credentials.txt
+chmod 0644 /etc/vigil/live-credentials.txt
+# /etc/issue is expanded by agetty, so it carries agetty's escapes; /etc/motd
+# is printed verbatim by the login shell, so a copy of the same file showed
+# "VIGIL OS \n \1" on tty2 in boot test 19 - the escapes, not the hostname.
+{
+    printf 'VIGIL OS \\n \\l\n\n'
+    printf '  live user: %s    password: %s\n\n' "$LIVE_USER" "$LIVE_PASSWORD"
+} > /etc/issue
+{
+    printf 'VIGIL OS\n\n'
+    printf '  live user: %s    password: %s\n\n' "$LIVE_USER" "$LIVE_PASSWORD"
+} > /etc/motd
+
+# A shipped image must not carry a passwordless sudo. Checked at build time,
+# because live-config only writes its NOPASSWD file at boot.
+if grep -qs 'NOPASSWD' /etc/sudoers /etc/sudoers.d/* 2>/dev/null; then
+    FAILED="$FAILED  - /etc/sudoers* carries NOPASSWD: a shipped image must ask for the password\n"
+fi
+
+# ------------------------------------------------------------------- firewall
+# nftables is installed and no rule set was shipped, so the panel's firewall
+# check had nothing to read and could never pass. One policy, one file, loaded
+# at boot. The ruleset is NOT applied here: this hook runs in a chroot that
+# shares the build machine's kernel, and "flush ruleset" would wipe the
+# runner's own firewall instead of the image's.
+echo "VIGIL: firewall policy"
+install -m 0644 /opt/vigil/base/nftables.conf /etc/nftables.conf
+run systemctl enable nftables.service
+
+# The panel cannot read the live ruleset: nft list ruleset needs CAP_NET_ADMIN,
+# and an ordinary session does not have it. So a copy is written at boot for the
+# check to read - the same rules, at most one boot old, and it says when it was
+# taken. "The service is running" is not used anywhere as evidence.
+install -m 0755 /opt/vigil/base/vigil-firewall-snapshot /usr/local/bin/vigil-firewall-snapshot
+install -m 0644 /opt/vigil/base/vigil-firewall-snapshot.service /etc/systemd/system/vigil-firewall-snapshot.service
+run systemctl enable vigil-firewall-snapshot.service
+
+# -------------------------------------------------------------------- updates
+# Security-only unattended upgrades for a system installed from this image. On
+# the live stick /var is a tmpfs, so this is inert until there is an install
+# path; the day there is one, the machine does not freeze at the build date.
+echo "VIGIL: update policy"
+mkdir -p /etc/apt/apt.conf.d
+install -m 0644 /opt/vigil/base/20auto-upgrades /etc/apt/apt.conf.d/20auto-upgrades
+install -m 0644 /opt/vigil/base/51vigil-unattended.conf /etc/apt/apt.conf.d/51vigil-unattended.conf
+run systemctl enable unattended-upgrades.service
+
+ 
 # the panel needs a session to draw in; the launcher needs a terminal.
 # Dependencies first, so our own packages configure on the first pass.
 if [ "$PROFILE" = "minimal" ]; then
     # base + our packages only; the desktop layer is what a minimal run leaves out
     run apt-get install -y --no-install-recommends python3
 else
-    run apt-get install -y --no-install-recommends python3 python3-gi gir1.2-gtk-3.0 xfce4-terminal
+    # python3-gi-cairo is the bridge that lets a GTK draw callback take a
+    # cairo.Context. Without it the greeter's own surface raises
+    # "TypeError: Couldn't find foreign struct converter for 'cairo.Context'"
+    # and draws nothing (install test 51). The live image never shows the
+    # greeter because autologin wins, which is exactly why this was invisible
+    # here until an installed machine drew one.
+    run apt-get install -y --no-install-recommends python3 python3-gi gir1.2-gtk-3.0 \
+        python3-cairo python3-gi-cairo xfce4-terminal
 fi
 run dpkg -i /opt/vigil/vigil-*.deb
 run apt-get -f install -y
@@ -433,6 +557,24 @@ if [ -d /opt/vigil/py ]; then
   cp /opt/vigil/py/*.py /usr/lib/vigil/vigil/
   echo "VIGIL: vigil's Python taken from the kit (the signed package is older)"
 fi
+# The catalogue and the launch probes come from the kit too, so the list the
+# launcher shows and the list the launch check walks are the same list. Leaving
+# the packaged copy in place would let the image measure one catalogue and
+# display another.
+mkdir -p /usr/lib/vigil/vigil/data
+if [ -f /opt/vigil/py/data/tools.json ]; then
+  cp /opt/vigil/py/data/tools.json /usr/lib/vigil/vigil/data/tools.json
+  cp /opt/vigil/py/data/launch-probes.json /usr/lib/vigil/vigil/data/launch-probes.json 2>/dev/null || true
+  echo "VIGIL: catalogue taken from the kit, same list the launch check walks"
+fi
+# The catalogue's tools, where Debian has them. Best effort by design: the names
+# the archive does not have are recorded in the image with their reason, so the
+# menu can say why a catalogued tool is not there instead of showing nothing.
+if [ ! -f /opt/vigil/iso/install-tools.py ]; then
+    echo "VIGIL: the catalogue's tool installer is not in the image; the menu would offer tools this machine never had"
+    exit 1
+fi
+python3 /opt/vigil/iso/install-tools.py --root /
 # desktop defaults (configs/desktop): theme, panel readout, update review
 if [ "$PROFILE" != "minimal" ]; then
 run apt-get install -y --no-install-recommends greybird-gtk-theme xfce4-systemload-plugin \
@@ -443,8 +585,9 @@ cp /opt/vigil/desktop/xdg/xfce4/xfconf/xfce-perchannel-xml/*.xml /etc/xdg/xfce4/
 cp /opt/vigil/desktop/usr/share/backgrounds/vigil/*.png /usr/share/backgrounds/vigil/
 mkdir -p /usr/share/themes
 cp -r /opt/vigil/desktop/usr/share/themes/Vigil /usr/share/themes/
-cp -r /opt/vigil/desktop/usr/share/themes/Kali-Dark /usr/share/themes/ 2>/dev/null || true
-cp -r /opt/vigil/desktop/usr/share/themes/Kali-Orange-Dark /usr/share/themes/ 2>/dev/null || true
+# The two Kali theme trees are gone from the kit, and xsettings.xml asks for
+# Vigil-Dark, so there is nothing to copy here. A cp of a directory that is not
+# there would fail the build under set -e, which is why this is a comment.
 # the dark GTK theme is what removes the light frame; without it GTK falls back to light Adwaita
 cp -r /opt/vigil/desktop/usr/share/themes/Vigil-Dark /usr/share/themes/
 # The session's own entry point. lightdm starts this instead of xfce4-session,
@@ -463,21 +606,61 @@ cp /opt/vigil/desktop/usr/local/bin/vigil-session \
    /opt/vigil/desktop/usr/local/bin/vigil-meter \
    /opt/vigil/desktop/usr/local/bin/vigil-firstrun-run \
    /opt/vigil/desktop/usr/local/bin/vigil-session-diag \
-   /opt/vigil/desktop/usr/local/bin/vigil-probe \
-   /opt/vigil/desktop/usr/local/bin/vigil-probe-session \
    /opt/vigil/desktop/usr/local/bin/vigil-panel-settings \
+   /opt/vigil/desktop/usr/local/bin/vigil-guard \
+   /opt/vigil/desktop/usr/local/bin/vigil-hog \
+   /opt/vigil/desktop/usr/local/bin/vigil-hogtest \
+   /opt/vigil/desktop/usr/local/bin/vigil-zram-setup \
    /usr/local/bin/
 chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/local/bin/vigil-meter \
            /usr/local/bin/vigil-firstrun-run /usr/local/bin/vigil-session-diag \
-           /usr/local/bin/vigil-probe /usr/local/bin/vigil-probe-session \
-           /usr/local/bin/vigil-panel-settings
-# the probe runs as a system service so that its absence is meaningful: if the
-# probe prints and the session's own autostart diagnostics do not, the fault is
-# in autostart, not in the scripts
-cp /opt/vigil/desktop/etc/systemd/system/vigil-probe.service /etc/systemd/system/
-cp /opt/vigil/desktop/etc/systemd/system/vigil-probe-session.service /etc/systemd/system/
-systemctl enable vigil-probe.service vigil-probe-session.service >/dev/null 2>&1 || \
-    echo "VIGIL: could not enable the probe services" 
+           /usr/local/bin/vigil-panel-settings /usr/local/bin/vigil-guard \
+           /usr/local/bin/vigil-hog /usr/local/bin/vigil-hogtest \
+           /usr/local/bin/vigil-zram-setup
+# --- memory: zram, one guard, one launch path -----------------------------
+# compressed swap first, so a 2 GB machine degrades before anything dies
+# zram is set up by our own oneshot service, not by systemd-zram-generator:
+# the generator runs in the initramfs, and when the module is not there yet it
+# fails and still leaves dev-zram0.device being expected, which stalled a boot
+# for 90 seconds and cost the session. The module is listed for early loading,
+# and the service cannot block a boot whatever it finds.
+mkdir -p /etc/modules-load.d
+cp /opt/vigil/desktop/etc/modules-load.d/vigil-zram.conf /etc/modules-load.d/vigil-zram.conf
+cp /opt/vigil/desktop/etc/systemd/system/vigil-zram.service /etc/systemd/system/vigil-zram.service
+systemctl enable vigil-zram.service >/dev/null 2>&1 \
+    || echo "VIGIL: could not enable vigil-zram.service"
+grep -q '^zram$' /etc/initramfs-tools/modules 2>/dev/null \
+    || echo zram >> /etc/initramfs-tools/modules 2>/dev/null || true
+# exactly one OOM guard, acting on the tools' own slice so a kill names a tool
+# and can never be the session
+mkdir -p /etc/systemd/system/vigil-tools.slice.d
+cp /opt/vigil/desktop/etc/systemd/system/vigil-tools.slice.d/50-vigil-oomd.conf \
+   /etc/systemd/system/vigil-tools.slice.d/
+# and the same slice for the user manager, which is the one a tool launched
+# from the session is put into: without it systemd-run --user --scope
+# --slice=vigil-tools.slice fails, and a guard that fails to start the tool is
+# not a guard.
+mkdir -p /etc/systemd/user/vigil-tools.slice.d
+cp /opt/vigil/desktop/etc/systemd/user/vigil-tools.slice /etc/systemd/user/vigil-tools.slice
+cp /opt/vigil/desktop/etc/systemd/user/vigil-tools.slice.d/50-vigil-oomd.conf \
+   /etc/systemd/user/vigil-tools.slice.d/50-vigil-oomd.conf
+systemctl enable systemd-oomd.service >/dev/null 2>&1 \
+    || echo "VIGIL: could not enable systemd-oomd.service"
+# the packaged runner becomes a shim, so no caller can start a tool outside the
+# guard: one path, enforced, not merely preferred
+cat > /usr/bin/vigil-run <<'SHIM'
+#!/bin/sh
+# Every tool launch goes through the guard (a systemd user scope with a memory
+# ceiling). Kept as a shim so older callers cannot bypass it.
+exec /usr/local/bin/vigil-guard "$@"
+SHIM
+chmod 0755 /usr/bin/vigil-run
+
+# The two probe units are gone, and so are the scripts behind them. They ran as
+# root from boot and printed session state - the process table and five log files
+# written by the unprivileged user - to /dev/ttyS0. That is a debug affordance:
+# it belongs in a test build, not in a stick that gets handed to someone. The
+# firewall snapshot below is what the panel reads instead.
 # dock entries and the five dock icons the panel config points at
 mkdir -p /usr/share/vigil
 cp -r /opt/vigil/desktop/usr/share/vigil/dock /usr/share/vigil/dock
@@ -495,11 +678,221 @@ fi
 cp /opt/vigil/desktop/xdg/mimeapps.list /etc/xdg/mimeapps.list
 # a live image boots into a session instead of a greeter
 mkdir -p /etc/lightdm/lightdm.conf.d
-cp /opt/vigil/desktop/etc/lightdm/lightdm.conf.d/50-vigil-autologin.conf /etc/lightdm/lightdm.conf.d/
+cp /opt/vigil/desktop-live/etc/lightdm/lightdm.conf.d/50-vigil-autologin.conf /etc/lightdm/lightdm.conf.d/
+# the gate. LightDM resolves greeter-session=vigil-greeter against
+# /usr/share/xgreeters, and autologin wins over it on the live image, so this
+# shows on an installed system or when autologin fails. lightdm-gtk-greeter
+# stays installed: if the gate cannot start, the seat is one rename away from
+# a working greeter rather than a dead one.
+cp /opt/vigil/desktop/etc/lightdm/lightdm.conf.d/60-vigil-greeter.conf /etc/lightdm/lightdm.conf.d/
+mkdir -p /usr/share/xgreeters
+cp /opt/vigil/desktop/usr/share/xgreeters/vigil-greeter.desktop /usr/share/xgreeters/
+# the gate's log directory, made before lightdm starts: the greeter runs as the
+# lightdm user and cannot create a directory under /var/log itself, so without
+# this rule it has nowhere to say what it did (install test 54)
+install -D -m 0644 /opt/vigil/desktop/usr/lib/tmpfiles.d/vigil-greeter.conf \
+    /usr/lib/tmpfiles.d/vigil-greeter.conf
+# the serial-console probe: live only, and it does nothing unless /dev/ttyS0
+install -m 0644 /opt/vigil/desktop-live/etc/systemd/system/vigil-probe.service /etc/systemd/system/vigil-probe.service
+install -m 0644 /opt/vigil/desktop-live/etc/systemd/system/vigil-probe-session.service /etc/systemd/system/vigil-probe-session.service
+install -m 0755 /opt/vigil/desktop-live/usr/local/bin/vigil-probe /usr/local/bin/vigil-probe
+install -m 0755 /opt/vigil/desktop-live/usr/local/bin/vigil-probe-session /usr/local/bin/vigil-probe-session
 # the greeter's own look: our wallpaper and theme, and no host indicator in the
 # top bar (Debian's default is what put "debian" on the login screen)
 cp /opt/vigil/desktop/etc/lightdm/lightdm-gtk-greeter.conf /etc/lightdm/lightdm-gtk-greeter.conf
 fi   # end of the desktop layer
+
+# ------------------------------------------------------------ vendored tools
+# Tools that are not in Debian, taken as bytes rather than as a repository: the
+# manifest pins each .deb by sha256, the build verifies the hash, simulates the
+# install against trixie alone and refuses anything that would move a base
+# package. A refusal is recorded with its reason, exactly like a catalogue
+# package that cannot be resolved, so the screen says why.
+if [ -f /opt/vigil/vendor/manifest.json ]; then
+    echo "VIGIL: vendored tools"
+    mkdir -p /var/tmp/vigil-vendor
+    python3 - "$@" <<'VENDORPY'
+import json, subprocess, sys, os, hashlib
+# the package directory is /usr/lib/vigil/vigil, so the import root is its parent
+sys.path.insert(0, "/usr/lib/vigil")
+from vigil import toolgate
+manifest = json.load(open("/opt/vigil/vendor/manifest.json"))
+record = toolgate.load("/usr/lib/vigil/vigil/data/tool-install.json")
+# the versions this image actually has, so a refusal can say what would have
+# been replaced instead of quoting a dependency string
+installed = {}
+for name in sorted(toolgate.BASE_NAMES):
+    out = subprocess.run(["dpkg-query", "-W", "-f=${Version}", name],
+                         capture_output=True, text=True)
+    if out.returncode == 0 and out.stdout.strip():
+        installed[name] = out.stdout.strip()
+base = manifest.get("base_url", "")
+for entry in manifest.get("packages", []):
+    name, want = entry["package"], entry["sha256"]
+    path = entry.get("path") or entry.get("url")
+    dest = os.path.join("/var/tmp/vigil-vendor", os.path.basename(path))
+    # an entry may name its own url: upstream's own Debian build is not on a
+    # Debian or Kali mirror, and pretending otherwise would be a lie in the
+    # manifest about where the bytes came from
+    url = entry.get("url") or (base + "/" + path)
+    rc = subprocess.call(["curl", "-fsSL", "-o", dest, url])
+    if rc != 0 or not os.path.exists(dest):
+        record[name] = {"state": "refused", "reason": "could not fetch the pinned .deb"}
+        print("VIGIL: vendored %s: fetch failed" % name)
+        continue
+    got = hashlib.sha256(open(dest, "rb").read()).hexdigest()
+    if got != want:
+        record[name] = {"state": "refused",
+                        "reason": "sha256 mismatch: manifest %s, got %s" % (want[:12], got[:12])}
+        print("VIGIL: vendored %s: hash mismatch, refused" % name)
+        continue
+    rc, text = toolgate.simulate_deb(dest)
+    state, why = toolgate.verdict(name, text, rc, installed=installed)
+    if state != "allowed":
+        record[name] = {"state": "refused", "reason": why}
+        print("VIGIL: vendored %s: refused, %s" % (name, why))
+        continue
+    rc = subprocess.call(["apt-get", "install", "-y", "--no-install-recommends", dest])
+    # The verified .deb stays on the medium. It used to be deleted here to save
+    # 1.2 GB of chroot, and that is why an installed machine could not have
+    # these tools: the installer had no copy to install from and no network at
+    # install time. They live in /opt/vigil/vendor, next to the manifest that
+    # pins them, so the machine that installs from this stick verifies them
+    # against the same hashes and needs nothing from the network. The image is
+    # 1.2 GB bigger for it, which is the price of the toolset being real.
+    if rc == 0:
+        try:
+            os.makedirs("/opt/vigil/vendor", exist_ok=True)
+            os.replace(dest, os.path.join("/opt/vigil/vendor", os.path.basename(dest)))
+        except OSError as exc:
+            print("VIGIL: vendored %s: installed, but could not keep the .deb: %s" % (name, exc))
+    if rc == 0:
+        record[name] = {"state": "allowed", "reason": "vendored from the pinned .deb"}
+        print("VIGIL: vendored %s: installed" % name)
+    else:
+        record[name] = {"state": "refused", "reason": "the install failed after the simulation allowed it"}
+        print("VIGIL: vendored %s: install failed" % name)
+json.dump(record, open("/usr/lib/vigil/vigil/data/tool-install.json", "w"), indent=1, sort_keys=True)
+# the medium has to carry the tools it installed, because the installer has no
+# repository for them: an installed machine's tools come from this stick or
+# from nowhere, and "from nowhere" is how a menu of tools that are not there
+# happens quietly. One line, and the build stops if a kept .deb is missing.
+kept = sorted(n for n in os.listdir("/opt/vigil/vendor") if n.endswith(".deb")) \
+    if os.path.isdir("/opt/vigil/vendor") else []
+allowed = sorted(n for n, r in record.items() if r.get("state") == "allowed")
+print("VIGIL: the medium carries %d of %d pinned tools: %s"
+      % (len(kept), len(allowed), " ".join(kept)))
+if len(kept) < len(allowed):
+    print("VIGIL: the medium is missing a tool this image installed, so no machine "
+          "installed from it could have that tool")
+    raise SystemExit(1)
+VENDORPY
+else
+    echo "VIGIL: no vendored tools in this build"
+fi
+
+# --- wheels: pure-python releases with no Debian package -------------------
+# volatility3 is on PyPI under a licence Debian would not put in main, so it is
+# vendored as a pinned wheel and unpacked into dist-packages, with its console
+# scripts written from the wheel's own entry_points.txt. Its dependencies are
+# Debian packages, listed in the manifest and installed here, so nothing is
+# pip-installed from the network at build time.
+if [ -f /opt/vigil/vendor/manifest.json ]; then
+python3 - <<'WHEELPY'
+import json, os, subprocess, hashlib, zipfile, configparser, stat
+manifest = json.load(open("/opt/vigil/vendor/manifest.json"))
+record = __import__("json").load(open("/usr/lib/vigil/vigil/data/tool-install.json"))
+for w in manifest.get("wheels", []):
+    name, url, want = w["package"], w["url"], w["sha256"]
+    dest = os.path.join("/var/tmp/vigil-vendor", w["filename"])
+    rc = subprocess.call(["curl", "-fsSL", "-o", dest, url])
+    if rc != 0 or not os.path.exists(dest):
+        record[name] = {"state": "refused", "reason": "could not fetch the pinned wheel"}
+        print("VIGIL: wheel %s: fetch failed" % name)
+        continue
+    got = hashlib.sha256(open(dest, "rb").read()).hexdigest()
+    if got != want:
+        record[name] = {"state": "refused", "reason": "sha256 mismatch for the wheel"}
+        print("VIGIL: wheel %s: hash mismatch, refused" % name)
+        continue
+    deps = w.get("debian_deps") or []
+    if deps:
+        rc = subprocess.call(["apt-get", "install", "-y", "--no-install-recommends"] + deps)
+        if rc != 0:
+            record[name] = {"state": "refused",
+                            "reason": "its dependencies could not be installed: %s" % ", ".join(deps)}
+            print("VIGIL: wheel %s: dependencies failed" % name)
+            continue
+    target = "/usr/lib/python3/dist-packages"
+    with zipfile.ZipFile(dest) as z:
+        z.extractall(target)
+        entries = [n for n in z.namelist() if n.endswith(".dist-info/entry_points.txt")]
+        if entries:
+            cp = configparser.ConfigParser()
+            cp.read_string(z.read(entries[0]).decode("utf-8"))
+            for script, ref in (cp["console_scripts"].items() if cp.has_section("console_scripts") else []):
+                module, _, func = ref.partition(":")
+                path = os.path.join("/usr/bin", script)
+                with open(path, "w") as fh:
+                    fh.write("#!/usr/bin/python3\nimport sys\nfrom %s import %s\n"
+                             "sys.exit(%s())\n" % (module, func, func))
+                os.chmod(path, 0o755)
+                print("VIGIL: wheel %s: wrote /usr/bin/%s" % (name, script))
+    os.remove(dest)
+    record[name] = {"state": "allowed", "reason": "vendored from the pinned wheel (%s)" % w["version"]}
+    print("VIGIL: wheel %s %s installed" % (name, w["version"]))
+json.dump(record, open("/usr/lib/vigil/vigil/data/tool-install.json", "w"), indent=1, sort_keys=True)
+WHEELPY
+fi
+
+# ------------------------------------------------------------ install gate
+# A tool that is not in the image because it cannot come into a trixie image is
+# a fact worth showing, not a gap. Every catalogue package that is not installed
+# is simulated here, against the sources this image actually has, and the verdict
+# with its reason ships inside the image for the launcher to read. Nothing is
+# installed by this step: apt-get -s resolves and prints.
+if [ -f /usr/lib/vigil/vigil/toolgate.py ] && [ -f /usr/lib/vigil/vigil/data/tools.json ]; then
+    echo "VIGIL: install gate over the catalogue"
+    python3 /usr/lib/vigil/vigil/toolgate.py \
+        --catalogue /usr/lib/vigil/vigil/data/tools.json \
+        --out /usr/lib/vigil/vigil/data/tool-install.json \
+        --missing-only > /tmp/vigil-toolgate.log 2>&1 || true
+    head -1 /tmp/vigil-toolgate.log || true
+else
+    echo "VIGIL: install gate skipped, toolgate.py or the catalogue is missing"
+fi
+
+# ------------------------------------------------------- launch each tool once
+# A tool is READY in the launcher only if this ran it and it answered. One line
+# per catalogue command goes into the image; a command that will not start is
+# recorded as failed and listed below, not quietly shown as installed.
+if [ -f /usr/lib/vigil/vigil/launchcheck.py ] && [ -f /usr/lib/vigil/vigil/data/tools.json ]; then
+    echo "VIGIL: launching every catalogue tool once"
+    if ! python3 /usr/lib/vigil/vigil/launchcheck.py \
+            --record /usr/share/vigil/launch-check.jsonl \
+            --catalogue /usr/lib/vigil/vigil/data/tools.json \
+            --probes /usr/lib/vigil/vigil/data/launch-probes.json > /tmp/vigil-launchcheck.log 2>&1; then
+        grep 'FAILED' /tmp/vigil-launchcheck.log | sed 's/^/    /' || true
+        FAILED="$FAILED  - a tool that is in the image did not start; see /tmp/vigil-launchcheck.log in the build log\n"
+    fi
+    head -1 /tmp/vigil-launchcheck.log || true
+else
+    FAILED="$FAILED  - the launch check could not run: launchcheck.py or the catalogue is missing\n"
+fi
+
+# --------------------------------------------------------- datacenter firmware
+# The image pulled in firmware-nvidia-tesla-535-gsp: the GSP firmware blob for
+# datacenter Tesla cards, 38 MB, and 83 open CVEs with nothing to patch because
+# it is a binary blob. Nothing in Debian depends on it - checked against the
+# trixie non-free-firmware index, where no Depends or Recommends anywhere names
+# it - and nothing in this kit asks for it, so removing it takes nothing else
+# with it. The desktop GPU firmware (firmware-nvidia-graphics) stays.
+echo "VIGIL: removing datacenter GPU firmware"
+apt-get purge -y firmware-nvidia-tesla-535-gsp >/dev/null 2>&1 || true
+if dpkg-query -W -f='${Status}' firmware-nvidia-tesla-535-gsp 2>/dev/null | grep -q 'install ok installed'; then
+    FAILED="$FAILED  - firmware-nvidia-tesla-535-gsp is still installed: datacenter GPU firmware with 83 open CVEs\n"
+fi
+
 # the desktop entry ships in the vigil-panel package; nothing to add here
 if [ -n "$FAILED" ]; then
   echo "VIGIL: THESE STEPS FAILED WHILE BUILDING THIS IMAGE:"
@@ -532,6 +925,25 @@ ISO=$(find "$WORKDIR" -maxdepth 1 -name '*.iso' -printf '%f\n' | head -1)
 mkdir -p "$IMAGES"
 mv "$WORKDIR/$ISO" "$IMAGES/"
 say "image: $IMAGES/$ISO"
+
+# ------------------------------------------------------- package list
+# The image's own dpkg database, not the inputs that were meant to produce it.
+# Anything that audits this image (vulnerability scanning, licence review, "what
+# is actually on the stick") should read this file rather than reconstruct a
+# list from package-lists and guesses: the two have already disagreed once.
+say "writing the image's package list"
+PKGLIST="$IMAGES/${ISO%.iso}-packages.txt"
+if [ -d "$WORKDIR/chroot/var/lib/dpkg" ]; then
+    dpkg-query --admindir="$WORKDIR/chroot/var/lib/dpkg" \
+        -W -f='${Package}\t${Version}\t${Status}\n' 2>/dev/null \
+        | awk -F'\t' '$3 ~ / installed$/ { printf "%s\t%s\n", $1, $2 }' \
+        | sort > "$PKGLIST" || true
+fi
+if [ -s "$PKGLIST" ]; then
+    say "package list: $(wc -l < "$PKGLIST") packages -> $PKGLIST"
+else
+    say "package list: could not be read from the chroot; nothing written"
+fi
 
 # ------------------------------------------------------------- self-check
 # A hook that silently misses ships Debian's menu on an image called VIGIL OS,

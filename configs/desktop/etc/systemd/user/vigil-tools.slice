@@ -1,0 +1,10 @@
+# The slice every tool runs in, for the user manager.
+#
+# boot test 20: the hog test ran, and the tool was never stopped, because
+# `systemd-run --user --scope --slice=vigil-tools.slice` names a slice the
+# user manager does not have. Only the system manager had one. systemd-run
+# then failed to create the scope, the guard ran nothing, and the test could
+# only report "stopped: no" while the session answered - a containment test
+# that measured the absence of containment it had itself caused.
+[Unit]
+Description=VIGIL: the slice tools are launched into

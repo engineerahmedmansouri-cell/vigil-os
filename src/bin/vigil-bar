@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""The bar, as the session starts it.
+
+The asset paths here are the installed ones, not the tree's: a session that
+started the bar out of a source checkout would prove nothing about a built
+image. The width comes from the screen the session actually has, because the bar
+is pinned to the top edge and a width guessed at build time would leave a gap on
+any other monitor.
+"""
+import os
+import sys
+
+here = os.path.dirname(os.path.abspath(__file__))
+for candidate in (os.path.join(here, ".."), "/usr/lib/vigil"):
+    candidate = os.path.abspath(candidate)
+    if os.path.isdir(os.path.join(candidate, "vigil")):
+        sys.path.insert(0, candidate)
+        break
+
+from vigil.bar import main  # noqa: E402
+
+# The installed path is the default. VIGIL_SHARE exists so a capture can point the
+# same code at the tree without pretending the tree is installed.
+MARK = os.path.join(os.environ.get("VIGIL_SHARE", "/usr/share/vigil"),
+                    "brand", "mark-24.png")
+
+
+def screen():
+    try:
+        import gi
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk
+        s = Gdk.Screen.get_default()
+        if s:
+            return s.get_width(), s.get_height()
+    except Exception:                            # noqa: BLE001
+        pass
+    return 1920, 1080
+
+
+if __name__ == "__main__":
+    w, _h = screen()
+    argv = ["--size", "%dx30" % w]
+    if os.path.exists(MARK):
+        argv += ["--mark", MARK]
+    sys.exit(main(argv))

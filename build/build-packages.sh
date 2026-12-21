@@ -44,20 +44,18 @@ cp -r "$KIT/src/vigil" "$R/usr/lib/vigil/"
 install -m 755 "$KIT/src/bin/vigil" "$R/usr/bin/vigil"
 install -m 755 "$KIT/src/bin/vigil-run" "$R/usr/bin/vigil-run"
 install -m 755 "$KIT/src/bin/vigil-firstrun" "$R/usr/bin/vigil-firstrun"
+# the four entry points the desktop patch adds. Two of them were referenced
+# before they existed: the dock's vigil.desktop and Super+s both run
+# vigil-panel, and no such binary was ever installed.
+for b in vigil-panel vigil-greeter vigil-installer vigil-network vigil-bar vigil-dock; do
+    install -m 755 "$KIT/src/bin/$b" "$R/usr/bin/$b"
+done
 find "$R" -name '__pycache__' -prune -exec rm -rf {} + 2>/dev/null || true
 mkpkg vigil-toolctl "vigil command and the tool catalogue" "python3"
 
 # --- vigil-panel
 R="$OUT/root-vigil-panel"
 mkdir -p "$R/usr/bin" "$R/usr/share/applications"
-cat > "$R/usr/bin/vigil-panel" <<'PY'
-#!/usr/bin/env python3
-import sys
-sys.path.insert(0, "/usr/lib/vigil")
-from vigil.panel import main
-sys.exit(main())
-PY
-chmod 755 "$R/usr/bin/vigil-panel"
 cat > "$R/usr/share/applications/vigil-panel.desktop" <<'DSK'
 [Desktop Entry]
 Type=Application
@@ -68,7 +66,8 @@ Icon=/usr/share/vigil/brand/mark-128.png
 Terminal=false
 Categories=System;Security;
 DSK
-mkpkg vigil-panel "the VIGIL security panel" "vigil-toolctl, python3, python3-gi, gir1.2-gtk-3.0"
+mkpkg vigil-panel "the panel, the gate and the installer" \
+      "vigil-toolctl, python3, python3-gi, gir1.2-gtk-3.0, gir1.2-lightdm-1, lightdm"
 
 # --- repository metadata
 cd "$REPO"

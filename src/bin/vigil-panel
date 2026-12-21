@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+import os
+import sys
+
+here = os.path.dirname(os.path.abspath(__file__))
+for candidate in (os.path.join(here, ".."), "/usr/lib/vigil"):
+    candidate = os.path.abspath(candidate)
+    if os.path.isdir(os.path.join(candidate, "vigil")):
+        sys.path.insert(0, candidate)
+        break
+
+from vigil.panel import main
+sys.exit(main())
