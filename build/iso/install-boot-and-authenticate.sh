@@ -310,6 +310,9 @@ print("TOOLS-PRESENT: %d of %d" % (len(present), len(cat["tools"])))
 if missing:
     print("  not on this disk: %s" % ", ".join(sorted(missing)[:12]))
 PYC
+                  echo "--- what the image recorded about tools it could not install:"
+                  sudo cat /mnt/vigil-greeter/usr/lib/vigil/vigil/data/tools-unavailable.json 2>/dev/null \
+                      | head -60 || echo "  (no record)"
                   echo "--- the desktop layout the session reads:"
                   sudo ls /mnt/vigil-greeter/etc/xdg/xfce4/xfconf/xfce-perchannel-xml 2>/dev/null \
                       || echo "  (no /etc/xdg/xfce4/xfconf/xfce-perchannel-xml)"
