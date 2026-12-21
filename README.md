@@ -92,6 +92,14 @@ smaller fixes since the last published image (see the commit log).
 
 **Does not work yet, or is limited:**
 
+- **Labs are one layer, not a virtual machine.** `vigil lab new/run/list/destroy`
+  (and the LAB button in the launcher's advanced view) run a tool with its own
+  home and, where the kernel allows an unprivileged user namespace, no network.
+  `docs/LABS.md` lists exactly what is on and what is not, and every run prints
+  which layers were in force. There is no snapshot, no rollback and no guest
+  kernel; the six-VM Lab Manager from the source material is not built. Tested
+  (15 unit tests and a real run on the build machine), not proven on a booted
+  image.
 - **Wi-Fi settings exist but have not been proven on a booted machine.** The
   network panel scans and joins networks through `nmcli` (NetworkManager is now
   in the package list), and says so plainly when there is no wireless manager or
@@ -160,7 +168,7 @@ created. There is no autologin on an installed machine.
   runner.
 - `build/iso/` - the ISO build, the install harness, the vendor tool installer,
   and the checks that refuse an install that cannot draw a login screen.
-- `tests/` - 124 unit tests, run on every push.
+- `tests/` - 139 unit tests, run on every push.
 - `docs/` - architecture, base, installer, entry, network, CI, decisions, and an
   audit of what each surface claims.
 

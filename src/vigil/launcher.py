@@ -544,7 +544,7 @@ class Launcher(Gtk.Popover):
         dlg.destroy()
         return answer == Gtk.ResponseType.YES
 
-    def _run(self, t):
+    def _run(self, t, lab=False):
         cmd = t.get("command") or t["name"]
         if not re.match(r"^[A-Za-z0-9._+-]+$", cmd):
             self._note("refused: %r is not a plain binary name" % cmd)
@@ -570,6 +570,13 @@ class Launcher(Gtk.Popover):
                 return
             self._note("opened %s" % cmd)
             return
+        if lab:
+            # a lab of its own, named after the tool: the same tool run twice
+            # lands in the same lab, so the work is still there next time
+            labname = "%s-lab" % re.sub(r"[^A-Za-z0-9._-]", "-", cmd)
+            cmd = "vigil lab run %s %s" % (labname, cmd)
+            self._note("starting %s inside lab %s" % (t.get("command") or t["name"], labname))
+
         term, template = self._terminal()
         if not term:
             self._note("no terminal found to run %s in" % cmd)
@@ -656,4 +663,16 @@ class Launcher(Gtk.Popover):
         btn.set_relief(Gtk.ReliefStyle.NONE)
         btn.set_tooltip_text("Run %s in a terminal" % (t.get("command") or t["name"]))
         btn.connect("clicked", lambda _b, tool=t: self._run(tool))
+        if self.advanced:
+            wrap = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+            wrap.pack_start(btn, True, True, 0)
+            lab = Gtk.Button(label="LAB")
+            lab.get_style_context().add_class("toolbtn")
+            lab.set_valign(Gtk.Align.CENTER)
+            lab.set_tooltip_text(
+                "Run %s inside a lab: a home of its own and, where the kernel "
+                "allows it, no network" % (t.get("command") or t["name"]))
+            lab.connect("clicked", lambda _b, tool=t: self._run(tool, lab=True))
+            wrap.pack_end(lab, False, False, 0)
+            return wrap
         return btn

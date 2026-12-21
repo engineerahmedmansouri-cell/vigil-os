@@ -12,6 +12,10 @@
   vigil pkg remove N    show the plan, ask, then remove
   vigil pkg update      show what upgrading would change, ask, then update
   vigil run NAME ...    run a catalogued tool
+  vigil lab list        the labs on this machine, newest first
+  vigil lab new NAME    make a lab: a home of its own, and no network if the kernel allows
+  vigil lab run NAME CMD...  run a command inside a lab (created if it is not there)
+  vigil lab destroy NAME     delete a lab and everything in it
 """
 import json
 import os
@@ -20,6 +24,7 @@ import sys
 
 from . import checks as chk
 from . import pkg
+from . import sandbox
 from . import toolctl
 
 C = {
@@ -198,6 +203,50 @@ def run_cmd(args):
         return 1
 
 
+def lab_cmd(args):
+    if not args or args[0] == "list":
+        found = sandbox.labs()
+        if not found:
+            print("no labs yet. make one with: vigil lab new NAME")
+            return 0
+        for lab in found:
+            print("%-20s %8s  %s" % (lab["name"], sandbox_human(lab["size"]),
+                                     lab["tool"] or "-"))
+        print("\nlabs live in %s" % sandbox.lab_root())
+        return 0
+    sub = args[0]
+    if sub == "new":
+        if len(args) < 2:
+            print("usage: vigil lab new NAME")
+            return 2
+        ok, why = sandbox.create(args[1], tool=(args[2] if len(args) > 2 else ""))
+        print(why)
+        return 0 if ok else 1
+    if sub == "destroy":
+        if len(args) < 2:
+            print("usage: vigil lab destroy NAME")
+            return 2
+        ok, why = sandbox.destroy(args[1])
+        print(why)
+        return 0 if ok else 1
+    if sub == "run":
+        if len(args) < 3:
+            print("usage: vigil lab run NAME COMMAND [ARGS...]")
+            return 2
+        rc, why = sandbox.run(args[1], args[2:], tool=args[2])
+        print(why)
+        return rc
+    print("unknown lab command: %s" % sub)
+    return 2
+
+
+def sandbox_human(n):
+    for unit in ("B", "K", "M", "G"):
+        if n < 1024 or unit == "G":
+            return ("%d%s" % (n, unit)) if unit == "B" else ("%.1f%s" % (n, unit))
+        n /= 1024.0
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] == "status":
@@ -211,6 +260,8 @@ def main(argv=None):
         return pkg_cmd(rest)
     if cmd == "run":
         return run_cmd(rest) if rest else 2
+    if cmd == "lab":
+        return lab_cmd(rest)
     if cmd in ("version", "-v", "--version"):
         print("VIGIL OS 0.1 - vigil 0.1")
         return 0
