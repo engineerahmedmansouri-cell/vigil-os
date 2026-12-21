@@ -19,6 +19,11 @@ ISO=$(readlink -f "$1"); WORK=$2
 STOP_AFTER=${STOP_AFTER:-tour}
 CAP_SECONDS=${CAP_SECONDS:-5400}
 SCREEN=${SCREEN:-1400x900}
+# The password the installer sets on the account, typed once during the install
+# and again at the gate after the reboot. Lowercase, starting with a letter: the
+# installer refuses anything else, and a recording that failed its own rule would
+# be a recording of the refusal.
+INSTALL_PASSWORD=${INSTALL_PASSWORD:-vigil2026}
 mkdir -p "$WORK"; cd "$WORK"
 
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a record.log; }
@@ -86,6 +91,7 @@ drawn() { [ -f "still-$1.png" ] && [ "$(stat -c %s "still-$1.png" 2>/dev/null ||
 
 # keyboard and mouse, through the monitor, exactly as a person would
 type_text() { for k in "$@"; do mon "sendkey $k"; sleep 0.15; done; }
+type_password() { local i; for ((i=0; i<${#1}; i++)); do mon "sendkey ${1:i:1}"; sleep 0.15; done; }
 click() { mon "mouse_move $1 $2"; sleep 0.4; mon "mouse_button 1"; sleep 0.2; mon "mouse_button 0"; sleep 0.6; }
 
 # ------------------------------------------------------------------- phase 1
@@ -124,6 +130,72 @@ if [ "$STOP_AFTER" != "boot" ]; then
   type_text s u d o space v i g i l hyphen i n s t a l l e r ret; sleep 4
   type_text v i g i l hyphen l i v e ret; sleep 20; shot installer-console
   mon "sendkey ctrl-alt-f1"; sleep 12; shot installer-1
+  # The wizard, page by page. Enter is the default response on each page (CONTINUE
+  # is the default button), so the pages advance the way they would for someone
+  # pressing Enter; the account page needs the password typed, and the confirm page
+  # needs the disk's name typed back before it will write anything.
+  log "phase 2b: the wizard"
+  mon "sendkey ret"; sleep 10; shot wizard-paths
+  mon "sendkey ret"; sleep 10; shot wizard-targets
+  mon "sendkey ret"; sleep 10; shot wizard-account
+  type_password "$INSTALL_PASSWORD"; sleep 2
+  mon "sendkey tab"; sleep 1
+  type_password "$INSTALL_PASSWORD"; sleep 3; shot wizard-account-typed
+  mon "sendkey ret"; sleep 12; shot wizard-plan
+  mon "sendkey ret"; sleep 12; shot wizard-confirm
+  # the token is the disk's own name, typed back; vda is the virtio disk here
+  type_text v d a; sleep 2; shot wizard-token
+  mon "sendkey ret"; sleep 30; shot wizard-running
+  sleep 240; shot wizard-running-later
+fi
+
+
+# ------------------------------------------------------------------- phase 3
+# The installed system. The installer reboots into it by itself; the gate is the
+# first thing on screen, and it is the only login card in the story because the
+# live stick signs in on its own by design.
+if [ "$STOP_AFTER" = "tour" ]; then
+  log "phase 3: the installed system's first boot"
+  # the installer's own reboot, then the gate
+  deadline=$(( $(date +%s) + 1800 ))
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    over && break
+    shot gate-check
+    # the gate is a dark card with a password field: a picture with the card on it
+    # is larger than the boot's black frame and smaller than the desktop's
+    if [ -f gate-check.png ]; then
+      size=$(stat -c %s gate-check.png 2>/dev/null || echo 0)
+      if [ "$size" -gt 20000 ]; then log "something is drawn ($size bytes)"; break; fi
+    fi
+    sleep 25
+  done
+  sleep 40; shot gate
+  # the account the installer made is 'vigil' and its password is the one typed
+  # during the install; typing it here is the sign-in the video is about
+  type_text v i g i l ret; sleep 6; shot gate-typed
+  type_password "$INSTALL_PASSWORD"; sleep 3; mon "sendkey ret"; sleep 25; shot after-signin
+  sleep 60; shot desktop-installed
+
+  # ------------------------------------------------------------- the desktop
+  log "phase 3b: the desktop"
+  sleep 30; shot bar
+  sleep 20; shot dock
+
+  # ------------------------------------------------------------- the launcher
+  log "phase 3c: the launcher"
+  click 30 16; sleep 6; shot launcher-open
+  click 30 16; sleep 3; shot launcher-closed
+
+  # ------------------------------------------------- the windows that have no
+  # menu entry: opened from a console, which is how a person would open them too
+  log "phase 3d: the network panel and the security panel"
+  mon "sendkey ctrl-alt-f2"; sleep 6
+  type_text v i g i l hyphen l i v e ret; sleep 5
+  type_text v i g i l hyphen n e t w o r k ret; sleep 12
+  mon "sendkey ctrl-alt-f1"; sleep 8; shot network-panel
+  mon "sendkey ctrl-alt-f2"; sleep 5
+  type_text v i g i l hyphen p a n e l ret; sleep 12
+  mon "sendkey ctrl-alt-f1"; sleep 8; shot security-panel
 fi
 
 # ------------------------------------------------------------------- the end
