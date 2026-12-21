@@ -82,8 +82,10 @@ behind it.
   session for the account the installer made.
 - The live image boots to VIGIL's desktop, autologged in as the live user.
 - Containment: a tool that tries to take three gigabytes on a two-gigabyte
-  machine is stopped inside its own cgroup at the configured ceiling, the session
-  survives, and the stop is recorded with a measured peak.
+  machine is stopped inside its own cgroup at the ceiling, the session survives,
+  and the stop is recorded with a measured peak. The last run: reason `oom-kill`,
+  the cgroup's own `oom_kill=1`, peak 517357568 bytes against a 25% ceiling on a
+  1974 MB machine, and the session still answered afterwards.
 
 **Works, not yet proven on a booted machine:** the code-quality pass and the
 smaller fixes since the last published image (see the commit log).
@@ -94,12 +96,17 @@ smaller fixes since the last published image (see the commit log).
   surface; it is not built.
 - **No disk encryption option.** The gate reports "no encrypted block device is
   mounted" because that is the truth on a default install.
-- **The catalogue is larger than the installed set.** 96 tools are catalogued;
-  the image installs the subset named in `configs/desktop/packages-desktop.txt`.
-  A tool that is catalogued but not installed shows as NOT INSTALLED and says so.
-- **A few catalogued tools are refused rather than silently missing.** The build
-  records the reason for each; `feroxbuster`, for example, needs `libc6 2.43` and
-  Debian 13 ships 2.41.
+- **The catalogue is larger than the installed set, and says so.** 96 tools are
+  catalogued. A machine installed from `iso-20261221-1155` carries **78 of the
+  96** commands - the install test counts them on the installed disk and prints
+  the number, rather than the README guessing it. The build takes 68 of them from
+  the Debian 13 archive and 11 from the medium (the tools no Debian archive has,
+  each pinned by sha256). What is missing is named in
+  `/usr/lib/vigil/vigil/data/tools-unavailable.json` on the image itself, with the
+  reason, and the menu shows each one as NOT INSTALLED.
+- **A few catalogued tools are refused with a sentence.** `feroxbuster` needs
+  `libc6 2.43` and Debian 13 ships `2.41-12+deb13u6`; the build says exactly that
+  and does not add a foreign repository to get around it.
 - **Verification runs in software emulation (QEMU TCG), not on hardware.** Every
   boot proof in this repository is from an emulated machine. No claim here is a
   promise about a specific laptop, GPU or Wi-Fi chipset.
