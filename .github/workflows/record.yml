@@ -1,0 +1,94 @@
+name: record
+
+# Record a real boot of the published image, so a person can watch VIGIL run
+# instead of reading about it. This is not a test: it asserts nothing and its
+# red or green means only whether the recording was produced.
+#
+# The runner has no nested virtualisation, so the guest runs under TCG and the
+# footage is slow: the boot takes as long as the boot test's, which is why this
+# job's timeout is generous. The recording is continuous from the moment QEMU
+# starts; the video is cut and captioned afterwards, outside this workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'release tag holding the ISO (empty = newest prerelease)'
+        required: false
+        default: ''
+      stop_after:
+        description: 'boot, or installer (empty = the whole story)'
+        required: false
+        default: ''
+      cap_seconds:
+        description: 'hard limit on the recording, in seconds'
+        required: false
+        default: '3000'
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    name: record the image
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TAG: ${{ github.event.inputs.tag || '' }}
+      STOP_AFTER: ${{ github.event.inputs.stop_after || 'tour' }}
+      CAP_SECONDS: ${{ github.event.inputs.cap_seconds || '3000' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out which release to record
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${TAG:-}" ]; then
+            TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName,createdAt \
+                  --jq 'sort_by(.createdAt) | reverse | .[0].tagName')
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "recording release $TAG"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fetch the image
+        shell: bash
+        run: |
+          set -euo pipefail
+          ISO=$(bash "$GITHUB_WORKSPACE/build/iso/fetch-release-iso.sh" "$TAG" "${RUNNER_TEMP}/record")
+          echo "ISO=$ISO" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: What the recording needs
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          # openbox is not decoration: without a window manager a full-screen
+          # window is never resized, and the capture would be a guest drawn into
+          # a corner of the screen. socat is the monitor. ffmpeg is x11grab.
+          sudo apt-get install -y --no-install-recommends \
+            qemu-system-x86 qemu-utils socat ffmpeg xvfb openbox x11-utils
+
+      - name: Record
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/build/iso/record-tour.sh" "$ISO" "${RUNNER_TEMP}/record/work"
+
+      - name: Keep the footage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recording
+          path: |
+            ${{ runner.temp }}/record/work/raw.mkv
+            ${{ runner.temp }}/record/work/still-*.png
+            ${{ runner.temp }}/record/work/record.log
+            ${{ runner.temp }}/record/work/serial.log
+          retention-days: 5
+          if-no-files-found: warn
