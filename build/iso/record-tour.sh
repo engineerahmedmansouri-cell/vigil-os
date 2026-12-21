@@ -34,6 +34,10 @@ sleep 2
 openbox >openbox.log 2>&1 & OB=$!
 sleep 2
 
+# A wired network, unlike the boot test's -net none: the bar's NET reading and
+# the network panel have nothing to show on a machine with no interface at all,
+# and the video is meant to show the system working.
+#
 # The disk the installer will write. A real 20 GB virtio disk, not a directory.
 rm -f disk.qcow2
 qemu-img create -f qcow2 disk.qcow2 20G >/dev/null
@@ -58,7 +62,7 @@ qemu-system-x86_64 \
   -display gtk,full-screen=on,show-cursor=on \
   -serial file:serial.log \
   -monitor unix:monitor.sock,server,nowait \
-  -no-reboot -net none >qemu.log 2>&1 &
+  -no-reboot -nic user,model=e1000 >qemu.log 2>&1 &
 QPID=$!
 sleep 5
 if ! kill -0 $QPID 2>/dev/null; then
@@ -71,7 +75,7 @@ if ! kill -0 $QPID 2>/dev/null; then
     -display sdl,full-screen=on \
     -serial file:serial.log \
     -monitor unix:monitor.sock,server,nowait \
-    -no-reboot -net none >qemu.log 2>&1 &
+    -no-reboot -nic user,model=e1000 >qemu.log 2>&1 &
   QPID=$!
 fi
 log "qemu pid $QPID"
