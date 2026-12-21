@@ -182,24 +182,7 @@ jobs:
       - name: Soak verdict
         if: ${{ env.SOAK_SECONDS != '' }}
         shell: bash
-        run: |
-          set -euo pipefail
-          cd "${RUNNER_TEMP:-/tmp}/boot-test"
-          echo "--- soak samples:"
-          grep -E '^soak t=|^=== soak' serial.log || true
-          if ! grep -q -- '=== soak start' serial.log; then
-            echo "::error::the soak never started: the guest saw neither the soak fw_cfg file nor vigil.soak=1 on the kernel command line"
-            exit 1
-          fi
-          if ! grep -q -- '=== soak end' serial.log; then
-            echo "::error::the soak started and never finished: no verdict was produced"
-            exit 1
-          fi
-          if grep -q -- '=== soak end verdict=FAIL' serial.log; then
-            echo "::error::the soak failed: $(grep -o 'why=.*' serial.log | tail -1)"
-            exit 1
-          fi
-          grep -o -- '=== soak end verdict=PASS.*' serial.log | tail -1
+        run: bash "$GITHUB_WORKSPACE/build/iso/soak-verdict.sh" "${RUNNER_TEMP:-/tmp}/boot-test"
 
       - name: Say what was found
         if: always()
