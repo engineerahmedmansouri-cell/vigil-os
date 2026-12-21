@@ -1,0 +1,15 @@
+#!/bin/sh
+# What the recording needs on the runner.
+#
+# qemu-system-gui is the package that carries the GTK and SDL displays. Without
+# it qemu-system-x86 starts, finds no display to draw into, and exits before the
+# guest boots: the first recording run produced 69 seconds of an empty desktop
+# and nothing else.
+#
+# openbox is not decoration either: without a window manager a full-screen window
+# is never resized, and the capture would be a guest drawn into a corner.
+# socat is the monitor, ffmpeg is x11grab, x11-utils is xdpyinfo for the check.
+set -eu
+apt-get update
+apt-get install -y --no-install-recommends \
+    qemu-system-x86 qemu-system-gui qemu-utils socat ffmpeg xvfb openbox x11-utils
