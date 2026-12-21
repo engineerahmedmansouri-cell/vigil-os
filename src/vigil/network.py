@@ -184,6 +184,105 @@ def interfaces():
     return out
 
 
+# -- wireless -------------------------------------------------------------
+# Wi-Fi is the one part of this surface that needs a manager rather than a file:
+# scanning and joining a network is a conversation with wpa_supplicant, and
+# NetworkManager is the conversation everyone else in Debian already speaks. So
+# nmcli is used when it is there, and when it is not the panel says exactly that
+# instead of showing an empty list that could be read as "no networks nearby".
+NMCLI = "nmcli"
+
+
+def _nmcli(args, timeout=12):
+    """(stdout, None) or (None, why). The why is a sentence a person can act on."""
+    try:
+        out = subprocess.run([NMCLI] + args, capture_output=True, text=True,
+                             timeout=timeout)
+    except FileNotFoundError:
+        return None, ("nmcli is not installed, so this machine has no wireless "
+                      "manager: install network-manager, or configure the interface "
+                      "by hand")
+    except OSError as exc:
+        # present but not runnable: a file in the way, a permission problem
+        return None, "nmcli could not be run: %s" % exc
+    except subprocess.SubprocessError as exc:
+        return None, "nmcli did not answer: %s" % exc
+    if out.returncode != 0:
+        said = (out.stderr or out.stdout or "").strip().splitlines()
+        return None, (said[0] if said else "nmcli exited %d" % out.returncode)
+    return out.stdout, None
+
+
+def _split_escaped(line):
+    """nmcli -t separates fields with ':' and escapes a literal ':' as '\:'.
+
+    Splitting on ':' would cut an SSID like "Cafe: Guest" in half, and the pieces
+    would then be read as signal strength and security, which is the kind of
+    quiet wrongness this whole tree is against.
+    """
+    fields, current, escaped = [], [], False
+    for ch in line:
+        if escaped:
+            current.append(ch)
+            escaped = False
+        elif ch == "\\":
+            escaped = True
+        elif ch == ":":
+            fields.append("".join(current))
+            current = []
+        else:
+            current.append(ch)
+    fields.append("".join(current))
+    return fields
+
+
+def wifi_networks(rescan=True):
+    """(networks, why). Each network is a dict; why is None when the scan worked."""
+    args = ["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list"]
+    if rescan:
+        args.append("--rescan")
+        args.append("yes")
+    out, why = _nmcli(args)
+    if out is None:
+        return [], why
+    networks, seen = [], set()
+    for line in out.splitlines():
+        fields = _split_escaped(line)
+        if len(fields) < 4:
+            continue
+        in_use, ssid = fields[0].strip(), fields[1]
+        signal, security = fields[-2].strip(), fields[-1].strip()
+        if not ssid.strip() or ssid in seen:
+            # a hidden network has no name to offer - nmcli prints nothing, or a
+            # single space where the name would be - and the same name twice is
+            # one network with two access points
+            continue
+        seen.add(ssid)
+        try:
+            strength = int(signal)
+        except ValueError:
+            strength = None
+        networks.append({
+            "ssid": ssid,
+            "signal": strength,
+            "security": security or "open",
+            "in_use": in_use == "*",
+        })
+    networks.sort(key=lambda n: (not n["in_use"], -(n["signal"] or 0), n["ssid"]))
+    return networks, None
+
+
+def wifi_connect(ssid, password=None, timeout=45):
+    """(ok, message). Joining a network is a change, so the message says what happened."""
+    args = ["device", "wifi", "connect", ssid]
+    if password:
+        args += ["password", password]
+    _out, why = _nmcli(args, timeout=timeout)
+    if why:
+        return False, why
+    return True, "joined %s" % ssid
+
+
 def summary(ifaces):
     """One sentence that answers "am I on the network", in plain words."""
     live = [i for i in ifaces if i["state"] == "up" and i["kind"] != "loopback"]
@@ -279,6 +378,11 @@ class NetworkPanel(Gtk.Window):
             card.add(inner)
             listbox.pack_start(card, False, False, 0)
 
+        # -- wireless: the one part that needs a manager, not a file ---------
+        self.wifi_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self._refresh_wifi()
+        box.pack_start(self.wifi_box, False, False, 0)
+
         self.foot = Gtk.Label(
             label="read from /sys/class/net, /proc/net/route and ip -4 addr show at "
                   "this moment. nothing here is cached and nothing is a guess: a fact "
@@ -289,6 +393,100 @@ class NetworkPanel(Gtk.Window):
         foot.set_line_wrap(True)
         box.pack_end(foot, False, False, 0)
 
+
+    # -- wireless ---------------------------------------------------------
+    def _refresh_wifi(self):
+        """Scan, then draw what came back - or draw the reason it could not."""
+        for child in self.wifi_box.get_children():
+            self.wifi_box.remove(child)
+        head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        title = Gtk.Label(label="WI-FI")
+        title.get_style_context().add_class("kind")
+        title.set_xalign(0)
+        head.pack_start(title, False, False, 0)
+        rescan = Gtk.Button(label="SCAN")
+        rescan.get_style_context().add_class("back")
+        rescan.connect("clicked", lambda _b: self._refresh_wifi())
+        head.pack_end(rescan, False, False, 0)
+        self.wifi_box.pack_start(head, False, False, 0)
+
+        nets, why = wifi_networks()
+        if why:
+            # an empty list and a missing manager look the same on screen, and
+            # they are not the same thing at all
+            note = Gtk.Label(label=why)
+            note.get_style_context().add_class("detail")
+            note.set_xalign(0)
+            note.set_line_wrap(True)
+            self.wifi_box.pack_start(note, False, False, 0)
+            return
+        if not nets:
+            note = Gtk.Label(label="The scan finished and found no network in range.")
+            note.get_style_context().add_class("detail")
+            note.set_xalign(0)
+            self.wifi_box.pack_start(note, False, False, 0)
+            return
+        for net in nets:
+            card = Gtk.EventBox()
+            card.get_style_context().add_class("card")
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            row.set_margin_top(6)
+            row.set_margin_bottom(6)
+            row.set_margin_start(14)
+            row.set_margin_end(14)
+            name = Gtk.Label(label=net["ssid"])
+            name.get_style_context().add_class("ifname")
+            name.set_xalign(0)
+            row.pack_start(name, False, False, 0)
+            sec = Gtk.Label(label=net["security"])
+            sec.get_style_context().add_class("kind")
+            row.pack_start(sec, False, False, 0)
+            signal = Gtk.Label(label="--" if net["signal"] is None
+                               else "%d%%" % net["signal"])
+            signal.get_style_context().add_class("detail")
+            row.pack_start(signal, False, False, 0)
+            if net["in_use"]:
+                joined = Gtk.Label(label="JOINED")
+                joined.get_style_context().add_class("state-up")
+                row.pack_end(joined, False, False, 0)
+            else:
+                join = Gtk.Button(label="JOIN")
+                join.get_style_context().add_class("back")
+                join.connect("clicked", self._on_join, net)
+                row.pack_end(join, False, False, 0)
+            card.add(row)
+            self.wifi_box.pack_start(card, False, False, 0)
+        self.wifi_box.show_all()
+
+    def _on_join(self, _btn, net):
+        """Ask for the password, then say what the manager said.
+
+        A change, not a preview: joining a network is the one action here that
+        leaves the machine different, so the result is printed under the list
+        instead of the window quietly redrawing.
+        """
+        password = None
+        if net["security"] != "open":
+            dialog = Gtk.Dialog(title="Join %s" % net["ssid"], transient_for=self,
+                                modal=True)
+            dialog.add_buttons("CANCEL", Gtk.ResponseType.CANCEL,
+                               "JOIN", Gtk.ResponseType.OK)
+            dialog.set_default_response(Gtk.ResponseType.OK)
+            entry = Gtk.Entry()
+            entry.set_visibility(False)
+            entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+            entry.set_placeholder_text("password for %s" % net["ssid"])
+            entry.connect("activate", lambda _e: dialog.response(Gtk.ResponseType.OK))
+            dialog.get_content_area().add(entry)
+            dialog.show_all()
+            response = dialog.run()
+            password = entry.get_text()
+            dialog.destroy()
+            if response != Gtk.ResponseType.OK:
+                return
+        ok, message = wifi_connect(net["ssid"], password)
+        self._note(("joined: " if ok else "not joined: ") + message)
+        self._refresh_wifi()
 
     # -- an action is a preview before it is a change ----------------------
     def _want_for(self, ifname):

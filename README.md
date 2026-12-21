@@ -92,8 +92,13 @@ smaller fixes since the last published image (see the commit log).
 
 **Does not work yet, or is limited:**
 
-- **No Wi-Fi settings application.** `docs/NETWORK.md` describes the intended
-  surface; it is not built.
+- **Wi-Fi settings exist but have not been proven on a booted machine.** The
+  network panel scans and joins networks through `nmcli` (NetworkManager is now
+  in the package list), and says so plainly when there is no wireless manager or
+  no wireless device. The parsing and the failure sentences are unit-tested
+  against a stand-in `nmcli`; the install and boot tests have no wireless
+  hardware, so the scan itself has only ever been rendered, never used to join a
+  real network.
 - **No disk encryption option.** The gate reports "no encrypted block device is
   mounted" because that is the truth on a default install.
 - **The catalogue is larger than the installed set, and says so.** 96 tools are
@@ -155,7 +160,7 @@ created. There is no autologin on an installed machine.
   runner.
 - `build/iso/` - the ISO build, the install harness, the vendor tool installer,
   and the checks that refuse an install that cannot draw a login screen.
-- `tests/` - 114 unit tests, run on every push.
+- `tests/` - 124 unit tests, run on every push.
 - `docs/` - architecture, base, installer, entry, network, CI, decisions, and an
   audit of what each surface claims.
 

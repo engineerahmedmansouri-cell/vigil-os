@@ -169,3 +169,8 @@ liburcu8t64, libuv1t64, libwebpdemux2, libwxbase3.2-1t64,
 libwxgtk3.2-1t64, libxcb-damage0, libxslt1.1, libyara10, locales, man-db,
 node-normalize.css, recon-ng, sherlock, systemd-oomd, unattended-upgrades,
 xz-utils
+
+# Wi-Fi settings: the network panel scans and joins networks through
+# nmcli, which is NetworkManager's command line. Without this package the
+# panel says it has no wireless manager, which is honest and useless.
+network-manager
