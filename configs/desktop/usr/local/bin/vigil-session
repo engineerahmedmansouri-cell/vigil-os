@@ -48,6 +48,8 @@ SESSION_LOG="$LOG_DIR/session.log"
 /usr/local/bin/vigil-firstrun-run >>"$LOG_DIR/firstrun.log" 2>&1 &
 # only on a boot that asks for it: the flag disk or vigil.hogtest=1
 /usr/local/bin/vigil-hogtest >/dev/null 2>&1 &
+# and the soak, which is the same question asked over time instead of at once
+/usr/local/bin/vigil-soak >/dev/null 2>&1 &
 
 # The bar and the dock are ours, and they are started from here for the same
 # reason the wallpaper is: this script cannot be skipped, and an autostart entry

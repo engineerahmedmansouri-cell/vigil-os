@@ -579,6 +579,14 @@ python3 /opt/vigil/iso/install-tools.py --root /
 if [ "$PROFILE" != "minimal" ]; then
 run apt-get install -y --no-install-recommends greybird-gtk-theme xfce4-systemload-plugin \
     lm-sensors xfce4-sensors-plugin apt-listchanges
+# NetworkManager, for the network panel's Wi-Fi half: it scans and joins through
+# nmcli. packages-desktop.txt is the installer's list, not this hook's, so adding
+# the package there alone would have given Wi-Fi to installed systems and left
+# the live stick saying it has no wireless manager - which is the one place a
+# person is most likely to want to join a network. This is the same lesson as the
+# catalogue tools: the image and the installed system each need the package named
+# in the list they actually read.
+run apt-get install -y --no-install-recommends network-manager
 # ship the desktop defaults into /etc/xdg so a new user session picks them up
 mkdir -p /etc/xdg/xfce4/xfconf/xfce-perchannel-xml /usr/share/backgrounds/vigil
 cp /opt/vigil/desktop/xdg/xfce4/xfconf/xfce-perchannel-xml/*.xml /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/
@@ -610,13 +618,14 @@ cp /opt/vigil/desktop/usr/local/bin/vigil-session \
    /opt/vigil/desktop/usr/local/bin/vigil-guard \
    /opt/vigil/desktop/usr/local/bin/vigil-hog \
    /opt/vigil/desktop/usr/local/bin/vigil-hogtest \
+   /opt/vigil/desktop/usr/local/bin/vigil-soak \
    /opt/vigil/desktop/usr/local/bin/vigil-zram-setup \
    /usr/local/bin/
 chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/local/bin/vigil-meter \
            /usr/local/bin/vigil-firstrun-run /usr/local/bin/vigil-session-diag \
            /usr/local/bin/vigil-panel-settings /usr/local/bin/vigil-guard \
            /usr/local/bin/vigil-hog /usr/local/bin/vigil-hogtest \
-           /usr/local/bin/vigil-zram-setup
+           /usr/local/bin/vigil-soak /usr/local/bin/vigil-zram-setup
 # --- memory: zram, one guard, one launch path -----------------------------
 # compressed swap first, so a 2 GB machine degrades before anything dies
 # zram is set up by our own oneshot service, not by systemd-zram-generator:

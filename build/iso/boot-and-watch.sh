@@ -41,6 +41,7 @@ qemu-system-x86_64 \
   -cdrom "$ISO" -boot d \
   -smbios type=1,serial=VIGIL-HOGTEST-1,product=VIGIL-HOGTEST-1 \
   -fw_cfg name=opt/vigil/hogtest,string=1 \
+  ${SOAK_SECONDS:+-fw_cfg name=opt/vigil/soak,string=$SOAK_SECONDS} \
   -drive file=flag.img,format=raw,if=virtio,readonly=on \
   -display none -vnc 127.0.0.1:0 \
   -serial file:serial.log \
@@ -138,6 +139,21 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   if ! kill -0 $QPID 2>/dev/null; then echo "qemu exited on its own"; break; fi
   sleep 15
 done
+
+# The soak runs for as long as it was asked to. Waiting for its own end line is
+# the only way to know the verdict is real: killing qemu early leaves a run that
+# reports nothing and looks like a pass to anything that only greps for failure.
+if [ -n "${SOAK_SECONDS:-}" ]; then
+  soak_deadline=$(( $(date +%s) + SOAK_SECONDS + 15*60 ))
+  while [ "$(date +%s)" -lt "$soak_deadline" ]; do
+    if grep -q '=== end soak' serial.log 2>/dev/null; then
+      echo "soak finished"
+      break
+    fi
+    if ! kill -0 $QPID 2>/dev/null; then echo "qemu exited on its own during the soak"; break; fi
+    sleep 20
+  done
+fi
 
 echo "--- serial tail:"; tail -60 serial.log || true
 kill $QPID 2>/dev/null || true

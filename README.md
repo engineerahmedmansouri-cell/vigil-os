@@ -173,6 +173,12 @@ created. There is no autologin on an installed machine.
 - `build/iso/` - the ISO build, the install harness, the vendor tool installer,
   and the checks that refuse an install that cannot draw a login screen.
 - `tests/` - 139 unit tests, run on every push.
+- The boot test can also soak the image: ten minutes of ordinary desktop at
+  2 GB, sampling memory, swap and whether the session's own processes are still
+  there, and printing a PASS or FAIL verdict with the reason. It runs when the
+  dispatch asks for it (`soak_seconds`), and the job fails if the soak never
+  started or never produced a verdict, because a soak that did not run is not
+  a pass.
 - `docs/` - architecture, base, installer, entry, network, CI, decisions, and an
   audit of what each surface claims.
 

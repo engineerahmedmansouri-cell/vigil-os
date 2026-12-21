@@ -15,6 +15,10 @@ on:
         description: 'release tag holding the ISO (empty = newest prerelease)'
         required: false
         default: ''
+      soak_seconds:
+        description: 'seconds to soak at 2 GB (empty = no soak, 600 = ten minutes)'
+        required: false
+        default: ''
   release:
     types: [published]
 
@@ -28,6 +32,7 @@ jobs:
     timeout-minutes: 90
     env:
       TAG: ${{ github.event.inputs.tag || '' }}
+      SOAK_SECONDS: ${{ github.event.inputs.soak_seconds || '' }}
 
     steps:
       # the scripts this job runs live in the repository, so the repository has
@@ -168,6 +173,33 @@ jobs:
               ;;
           esac
           echo "the stop record carries a measured peak: $PEAK bytes"
+
+      # The soak is a separate question from the hog test: not "does the guard
+      # stop one greedy tool" but "is the machine still healthy after ten minutes
+      # of ordinary desktop at the smallest size we ship". It must report its own
+      # verdict; a run where the soak never started proves nothing and is failed
+      # here rather than counted as a pass.
+      - name: Soak verdict
+        if: ${{ env.SOAK_SECONDS != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP:-/tmp}/boot-test"
+          echo "--- soak samples:"
+          grep -E '^soak t=|^=== soak' serial.log || true
+          if ! grep -q -- '=== soak start' serial.log; then
+            echo "::error::the soak never started: the guest saw neither the soak fw_cfg file nor vigil.soak=1 on the kernel command line"
+            exit 1
+          fi
+          if ! grep -q -- '=== soak end' serial.log; then
+            echo "::error::the soak started and never finished: no verdict was produced"
+            exit 1
+          fi
+          if grep -q -- '=== soak end verdict=FAIL' serial.log; then
+            echo "::error::the soak failed: $(grep -o 'why=.*' serial.log | tail -1)"
+            exit 1
+          fi
+          grep -o -- '=== soak end verdict=PASS.*' serial.log | tail -1
 
       - name: Say what was found
         if: always()

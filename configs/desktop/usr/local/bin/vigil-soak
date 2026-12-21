@@ -1,0 +1,83 @@
+#!/bin/sh
+# The soak: after a quarter of an hour at the smallest size we ship, does the
+# machine still answer?
+#
+# The hog test proves the guard stops one tool that tries to take more than the
+# machine has. It says nothing about the ordinary case: a desktop left running,
+# with its bar, its dock and its meters, at 2 GB. That is what this measures -
+# memory available, swap use, load, and whether the session's own processes are
+# still there - sampled over time, on the serial console so the boot test can
+# read it without a person watching.
+#
+# It runs only when asked: a qemu fw_cfg file opt/vigil/soak reading 1, or
+# vigil.soak=1 on the kernel command line.
+set -u
+OUT=/dev/ttyS0
+SAMPLE=${VIGIL_SOAK_SAMPLE:-30}
+DURATION=${VIGIL_SOAK_SECONDS:-900}
+
+trigger=""
+case "$(cat /proc/cmdline 2>/dev/null)" in
+    *vigil.soak=1*) trigger="cmdline" ;;
+esac
+if [ -r /sys/firmware/qemu_fw_cfg/by_name/opt/vigil/soak/raw ]; then
+    # the file's content is the number of seconds to run, so a test can ask for
+    # a shorter soak without rebuilding the image. Anything that is not a number
+    # is read as "yes, run the default".
+    fw=$(tr -dc '0-9' < /sys/firmware/qemu_fw_cfg/by_name/opt/vigil/soak/raw 2>/dev/null)
+    trigger="${trigger:+$trigger,}fw_cfg"
+    [ -n "$fw" ] && DURATION="$fw"
+fi
+[ -n "$trigger" ] || exit 0
+
+say() { printf '%s\n' "$*" >>"$OUT" 2>/dev/null; }
+
+meminfo() { awk -v k="$1" '$1 == k":" {print $2}' /proc/meminfo 2>/dev/null; }
+# pgrep prints the count even when the count is zero, so the number is taken from
+# its output and never appended to: "0" plus a fallback "0" reads as "0\n0", and
+# a test on that fails with "Illegal number" while the loop keeps running.
+count() { pgrep -cx "$1" 2>/dev/null; }
+pct() { awk -v a="$1" -v b="$2" 'BEGIN { if (b > 0) printf "%d", (100*a)/b; else print "0" }'; }
+
+TOTAL=$(meminfo MemTotal); TOTAL=${TOTAL:-0}
+START=$(date +%s)
+MIN_AVAIL=$TOTAL
+LOST=""
+
+say "=== soak start trigger=$trigger total_kb=$TOTAL sample_s=$SAMPLE duration_s=$DURATION"
+say "--- trigger: $trigger"
+
+while :; do
+    NOW=$(date +%s); ELAPSED=$((NOW - START))
+    AVAIL=$(meminfo MemAvailable); AVAIL=${AVAIL:-0}
+    SWAP_T=$(meminfo SwapTotal); SWAP_T=${SWAP_T:-0}
+    SWAP_F=$(meminfo SwapFree); SWAP_F=${SWAP_F:-0}
+    SWAP_USED=$((SWAP_T - SWAP_F))
+    LOAD=$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null)
+    BAR=$(count vigil-bar); BAR=${BAR:-0}
+    DOCK=$(count vigil-dock); DOCK=${DOCK:-0}
+    XFCE=$(count xfdesktop); XFCE=${XFCE:-0}
+    [ "$AVAIL" -lt "$MIN_AVAIL" ] 2>/dev/null && MIN_AVAIL=$AVAIL
+    say "soak t=${ELAPSED}s avail_kb=$AVAIL avail_pct=$(pct "$AVAIL" "$TOTAL") swap_used_kb=$SWAP_USED load=$LOAD bar=$BAR dock=$DOCK xfdesktop=$XFCE"
+    # a session that lost its own processes is the failure this is looking for
+    if [ "$BAR" -eq 0 ] || [ "$XFCE" -eq 0 ]; then
+        LOST="$LOST t=${ELAPSED}s"
+    fi
+    [ "$ELAPSED" -ge "$DURATION" ] && break
+    sleep "$SAMPLE"
+done
+
+END=$(date +%s)
+FLOOR=$((TOTAL / 100 * 5))
+VERDICT=PASS
+WHY=""
+if [ -n "$LOST" ]; then
+    VERDICT=FAIL
+    WHY="$WHY the session lost a process ($LOST)."
+fi
+if [ "$MIN_AVAIL" -lt "$FLOOR" ] 2>/dev/null; then
+    VERDICT=FAIL
+    WHY="$WHY memory available fell to $MIN_AVAIL kB, under the 5% floor of $FLOOR kB."
+fi
+say "=== soak end verdict=$VERDICT ran_s=$((END - START)) min_avail_kb=$MIN_AVAIL total_kb=$TOTAL why=${WHY:-none}"
+say "=== end soak"
