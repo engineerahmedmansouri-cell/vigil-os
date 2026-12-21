@@ -117,7 +117,8 @@ class Bar(Gtk.Window):
 
         self.readouts = {}
         right = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
-        for key, label in (("cpu", "CPU"), ("mem", "MEM"), ("net", "NET"), ("watch", "WATCH")):
+        for key, label in (("cpu", "CPU"), ("mem", "MEM"), ("swap", "SWAP"),
+                           ("net", "NET"), ("watch", "WATCH")):
             lab = Gtk.Label(label="%s --" % label)
             lab.get_style_context().add_class("ro")
             self.readouts[key] = lab
@@ -134,13 +135,49 @@ class Bar(Gtk.Window):
 
     # -- measurement -------------------------------------------------------
     def _net_bytes(self):
-        vals = _read("/proc/net/dev", "  eth0:")
-        if not vals:
-            vals = _read("/proc/net/dev", "  en")
+        """Every interface that is not loopback, added up.
+
+        This used to read eth0 and then any name starting with "en", which is a
+        guess about what the machine calls its network: the live image's Wi-Fi
+        interface is wlan0 and a VM's is often ens3, so the readout sat at "--"
+        on the very machines it was built for. /proc/net/dev lists them all, and
+        summing the ones that are not lo is both simpler and true.
+        """
+        total = None
         try:
-            return int(vals[0]) + int(vals[8])
-        except (TypeError, IndexError, ValueError):
+            with open("/proc/net/dev") as fh:
+                for line in fh:
+                    name, _, rest = line.partition(":")
+                    name = name.strip()
+                    if not name or name == "lo" or name == "Inter-|":
+                        continue
+                    fields = rest.split()
+                    if len(fields) < 9:
+                        continue
+                    total = (total or 0) + int(fields[0]) + int(fields[8])
+        except (OSError, ValueError) as exc:
+            diag.warn("vigil-bar", "could not read the network counters", exc)
             return None
+        return total
+
+    def _swap(self):
+        """Swap in use, as a percentage, or None when the machine has none."""
+        info = {}
+        try:
+            with open("/proc/meminfo") as fh:
+                for line in fh:
+                    k, v = line.split(":", 1)
+                    info[k] = int(v.split()[0])
+        except (OSError, ValueError) as exc:
+            diag.warn("vigil-bar", "could not read swap usage", exc)
+            return None
+        total = info.get("SwapTotal") or 0
+        if total <= 0:
+            # a machine with no swap is not "0% used", it has nothing to report,
+            # and the bar says so rather than drawing a reassuring zero
+            return None
+        free = info.get("SwapFree") or 0
+        return 100.0 * (total - free) / total
 
     def _cpu_load(self):
         try:
@@ -232,6 +269,10 @@ class Bar(Gtk.Window):
         self.readouts["mem"].set_markup(
             'MEM <span foreground="#EDF1F6">%s</span>'
             % ("--" if mem is None else "%d%%" % round(mem)))
+        swap = self._swap()
+        self.readouts["swap"].set_markup(
+            'SWAP <span foreground="#EDF1F6">%s</span>'
+            % ("--" if swap is None else "%d%%" % round(swap)))
         now_net = self._net_bytes()
         now = time.monotonic()
         rate = None
