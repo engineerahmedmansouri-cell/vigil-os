@@ -47,6 +47,9 @@ qemu-system-x86_64 \
   -serial file:serial.log \
   -monitor unix:monitor.sock,server,nowait \
   -no-reboot -net none &
+# what was actually asked for, so "the guest never saw the trigger" can be told
+# apart from "the guest saw it and did nothing"
+echo "qemu argv: soak=${SOAK_SECONDS:-<none>} hogtest=1"
 QPID=$!
 echo "qemu pid $QPID"
 

@@ -28,7 +28,20 @@ if [ -r /sys/firmware/qemu_fw_cfg/by_name/opt/vigil/soak/raw ]; then
     trigger="${trigger:+$trigger,}fw_cfg"
     [ -n "$fw" ] && DURATION="$fw"
 fi
-[ -n "$trigger" ] || exit 0
+# Where the session keeps its logs: the serial console carries the verdict, but a
+# soak that did not run must leave a trace someone can find, or "it never printed
+# anything" is indistinguishable from "it was never there".
+SLOG=${VIGIL_LOG_DIR:-${XDG_RUNTIME_DIR:-/tmp}/vigil-logs}
+mkdir -p "$SLOG" 2>/dev/null || true
+note() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >>"$SLOG/soak.log" 2>/dev/null || true; }
+
+if [ -z "$trigger" ]; then
+    note "not armed: no opt/vigil/soak fw_cfg file and no vigil.soak=1 on the cmdline"
+    note "fw_cfg entries: $(ls /sys/firmware/qemu_fw_cfg/by_name 2>/dev/null | tr '\n' ' ')"
+    note "cmdline: $(cat /proc/cmdline 2>/dev/null)"
+    exit 0
+fi
+note "armed by $trigger, duration ${DURATION}s, sample ${SAMPLE}s"
 
 say() { printf '%s\n' "$*" >>"$OUT" 2>/dev/null; }
 
