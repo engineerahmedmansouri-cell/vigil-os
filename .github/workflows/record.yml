@@ -71,8 +71,12 @@ jobs:
           # openbox is not decoration: without a window manager a full-screen
           # window is never resized, and the capture would be a guest drawn into
           # a corner of the screen. socat is the monitor. ffmpeg is x11grab.
+          # qemu-system-gui is the package that carries the GTK and SDL displays.
+          # Without it qemu-system-x86 starts, finds no display to draw into, and
+          # exits before the guest boots: the first recording run produced 69
+          # seconds of an empty desktop and nothing else.
           sudo apt-get install -y --no-install-recommends \
-            qemu-system-x86 qemu-utils socat ffmpeg xvfb openbox x11-utils
+            qemu-system-x86 qemu-system-gui qemu-utils socat ffmpeg xvfb openbox x11-utils
 
       - name: Record
         shell: bash
@@ -90,5 +94,9 @@ jobs:
             ${{ runner.temp }}/record/work/still-*.png
             ${{ runner.temp }}/record/work/record.log
             ${{ runner.temp }}/record/work/serial.log
+            ${{ runner.temp }}/record/work/qemu.log
+            ${{ runner.temp }}/record/work/xvfb.log
+            ${{ runner.temp }}/record/work/openbox.log
+            ${{ runner.temp }}/record/work/ffmpeg.log
           retention-days: 5
           if-no-files-found: warn
