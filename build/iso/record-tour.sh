@@ -44,9 +44,9 @@ openbox >openbox.log 2>&1 & OB=$!
 sleep 1
 
 # The disk the installer will write. A real 20 GB virtio disk, not a directory.
-rm -f disk.qcow2
-qemu-img create -f qcow2 disk.qcow2 20G >/dev/null
-log "disk.qcow2 created"
+rm -f disk.img
+qemu-img create -f raw disk.img 20G >/dev/null
+log "disk.img created (raw, 20G sparse)"
 
 # --------------------------------------------------------------- the recorder
 ffmpeg -nostdin -y -loglevel warning \
@@ -60,7 +60,7 @@ qemu-system-x86_64 \
   -machine q35 -accel tcg -smp 2 -m 2048 \
   -cdrom "$ISO" -boot d \
   -smbios type=1,serial=VIGIL-RECORD,product=VIGIL-RECORD \
-  -drive file=disk.qcow2,format=qcow2,if=virtio \
+  -drive file=disk.img,format=raw,if=virtio \
   -display none -vnc 127.0.0.1:0 \
   -serial file:serial.log \
   -monitor unix:monitor.sock,server,nowait \
