@@ -12,7 +12,11 @@
 # It runs only when asked: a qemu fw_cfg file opt/vigil/soak reading 1, or
 # vigil.soak=1 on the kernel command line.
 set -u
-OUT=/dev/ttyS0
+# The console the verdict goes to, and the SMBIOS directory it is armed from, are
+# both overridable so the arming logic can be tested off the image: a soak that has
+# never once run on a real boot is exactly the thing this test exists to catch.
+OUT=${VIGIL_SOAK_OUT:-/dev/ttyS0}
+DMI=${VIGIL_DMI_DIR:-/sys/class/dmi/id}
 SAMPLE=${VIGIL_SOAK_SAMPLE:-30}
 DURATION=${VIGIL_SOAK_SECONDS:-900}
 
@@ -20,10 +24,9 @@ trigger=""
 case "$(cat /proc/cmdline 2>/dev/null)" in
     *vigil.soak=1*) trigger="cmdline" ;;
 esac
-# The request rides in the hog test's own fw_cfg file, which is the one that
-# reaches the guest: "1;soak=600" means both. A separate opt/vigil/soak entry was
-# passed to qemu and never appeared in the guest, while this one did, in the same
-# boot.
+# A fw_cfg carrier, kept because it costs one test and works wherever the module is
+# loaded: "1;soak=600" in the hog test's own entry means both requests. On the live
+# image this path does not exist at all - see the SMBIOS carrier below.
 FLAG=/sys/firmware/qemu_fw_cfg/by_name/opt/vigil/hogtest/raw
 if [ -r "$FLAG" ]; then
     fw=$(tr -dc '0-9' < "$FLAG" 2>/dev/null)
@@ -44,8 +47,31 @@ note() {
     printf 'soak: %s\n' "$*" >>"$OUT" 2>/dev/null || true
 }
 
+# The third carrier, and the one that actually reaches an unprivileged session:
+# the machine's own SMBIOS strings. /sys/firmware/qemu_fw_cfg only exists once the
+# qemu_fw_cfg module is loaded, and Debian does not load it on its own, so the
+# fw_cfg file above is absent on the live image - the hog test in this same boot
+# armed through SMBIOS for exactly that reason. product_name and product_version
+# are world-readable; product_serial is root-only. qemu is given
+# -smbios type=1,product=VIGIL-HOGTEST-1,version=soak=600, so the duration arrives
+# with the trigger instead of being guessed here.
 if [ -z "$trigger" ]; then
-    note "not armed: no opt/vigil/soak fw_cfg file and no vigil.soak=1 on the cmdline"
+    for f in "$DMI/product_version" "$DMI/product_name"; do
+        [ -r "$f" ] || continue
+        # A request is "soak=" followed by a number. "soak=abc" is not a duration
+        # and is not a request: arming on it would run for the default fifteen
+        # minutes and report a verdict nobody asked for, which is the same class
+        # of quiet substitution this file exists to avoid.
+        if grep -Eq 'soak=[0-9]+' "$f" 2>/dev/null; then
+            DURATION=$(sed -n 's/.*soak=\([0-9][0-9]*\).*/\1/p' "$f" | head -1)
+            trigger="smbios"
+            break
+        fi
+    done
+fi
+
+if [ -z "$trigger" ]; then
+    note "not armed: no soak request in fw_cfg, on the cmdline, or in the SMBIOS strings"
     note "fw_cfg entries: $(ls /sys/firmware/qemu_fw_cfg/by_name 2>/dev/null | tr '\n' ' ')"
     note "cmdline: $(cat /proc/cmdline 2>/dev/null)"
     exit 0

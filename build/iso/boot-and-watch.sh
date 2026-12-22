@@ -39,11 +39,19 @@ ls -l flag.img
 # set before the array is built: with set -u, reading it inside the array before
 # it is assigned aborted the whole boot test at line 49, and the run failed before
 # qemu ever started.
-# One fw_cfg entry carries both requests. A second entry under the same directory
-# was passed to qemu - the argv proves it - and the guest could not see it, while
-# the hog test's own entry in the same boot was visible. Rather than spend another
-# hour proving which side is wrong, the soak rides in the file that is known to
-# arrive: "1" still means the hog test, and "soak=<seconds>" means the soak too.
+# fw_cfg is kept as a second carrier for the hog test, but it is not the one the
+# guest sees: /sys/firmware/qemu_fw_cfg needs the qemu_fw_cfg module, and the live
+# image does not load it. The boot test on iso-20261222-1509 proved that in the
+# guest's own words - the hog test armed through SMBIOS while the soak, reading
+# fw_cfg, printed "not armed".
+# The soak request travels in the SMBIOS strings, because fw_cfg never appears in
+# the guest: /sys/firmware/qemu_fw_cfg needs the qemu_fw_cfg module, and the live
+# image does not load it. product_version is world-readable, so the session user
+# can arm the soak without root. "soak=600" carries the duration with the trigger.
+SMBIOS_VERSION="VIGIL"
+if [ -n "${SOAK_SECONDS:-}" ]; then
+  SMBIOS_VERSION="soak=${SOAK_SECONDS}"
+fi
 HOGTEST_FLAG="1"
 if [ -n "${SOAK_SECONDS:-}" ]; then
   HOGTEST_FLAG="1;soak=${SOAK_SECONDS}"
@@ -51,7 +59,7 @@ fi
 QEMU_ARGS=(
   -machine q35 -accel tcg -smp 2 -m 2048
   -cdrom "$ISO" -boot d
-  -smbios type=1,serial=VIGIL-HOGTEST-1,product=VIGIL-HOGTEST-1
+  -smbios "type=1,serial=VIGIL-HOGTEST-1,product=VIGIL-HOGTEST-1,version=${SMBIOS_VERSION}"
   -fw_cfg "name=opt/vigil/hogtest,string=${HOGTEST_FLAG}"
   -drive file=flag.img,format=raw,if=virtio,readonly=on
   -display none -vnc 127.0.0.1:0

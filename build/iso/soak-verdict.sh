@@ -15,7 +15,7 @@ cd "$WORK"
 echo "--- soak samples:"
 grep -E '^soak t=|^=== soak' serial.log || true
 if ! grep -q -- '=== soak start' serial.log; then
-    echo "::error::the soak never started: the guest saw neither the soak fw_cfg file nor vigil.soak=1 on the kernel command line"
+    echo "::error::the soak never started: the guest found no soak request in fw_cfg, on the kernel command line, or in the SMBIOS strings (product_version should read soak=<seconds>)"
     exit 1
 fi
 if ! grep -q -- '=== soak end' serial.log; then
