@@ -161,6 +161,29 @@ else
   log "the live desktop never appeared"
 fi
 
+
+# ------------------------------------------------------- input diagnostics
+# Does anything the harness sends actually reach the guest? Each action is
+# measured by how many pixels changed, so the log answers instead of a guess:
+# a VT switch changes the whole frame, a launcher opening changes a large region,
+# and a click that lands nowhere changes almost nothing.
+if [ "${PROBE_INPUT:-}" = "1" ]; then
+  log "input probe: starting from the desktop"
+  shot probe-before
+  mon "sendkey ctrl-alt-f2"; sleep 4; shot probe-after-f2
+  mon "sendkey ctrl-alt-f7"; sleep 4; shot probe-after-f7
+  mon "mouse_move 30 16"; sleep 1; shot probe-before-click
+  mon "mouse_button 1"; sleep 0.2; mon "mouse_button 0"; sleep 4; shot probe-after-click
+  for pair in "probe-before probe-after-f2" "probe-after-f7 probe-before-click" \
+              "probe-before-click probe-after-click"; do
+    set -- $pair
+    if [ -f "still-$1.png" ] && [ -f "still-$2.png" ]; then
+      d=$(compare -metric AE "still-$1.png" "still-$2.png" null: 2>&1 | tr -dc '0-9')
+      log "changed pixels $1 -> $2: ${d:-unknown}"
+    fi
+  done
+fi
+
 # ------------------------------------------------------------------- phase 2
 # The installer. It is started from a console, not from a menu: there is no menu
 # entry for it, and a text console login is the path the boot test already uses,
