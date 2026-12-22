@@ -31,63 +31,65 @@ START=$(date +%s)
 over() { [ $(( $(date +%s) - START )) -ge "$CAP_SECONDS" ]; }
 
 # ---------------------------------------------------------------- the display
-Xvfb :99 -screen 0 "${SCREEN}x24" -nolisten tcp >xvfb.log 2>&1 & XVFB=$!
+# QEMU draws into a VNC server and a viewer shows it full-screen on a virtual X
+# display, which ffmpeg then captures. Two earlier attempts drew the guest with
+# QEMU's own GTK and SDL windows and captured a black frame both times: whether
+# that was the guest not drawing or the window never being mapped could not be
+# told from the recording, and this way it can. VNC is also the path the boot
+# test already uses to photograph the guest, so it is known to work here.
+Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >xvfb.log 2>&1 & XVFB=$!
 export DISPLAY=:99
 sleep 2
-# A window manager is not decoration here: without one a full-screen window is
-# not resized, and the capture would be a guest drawn into a corner.
 openbox >openbox.log 2>&1 & OB=$!
-sleep 2
+sleep 1
 
-# A wired network, unlike the boot test's -net none: the bar's NET reading and
-# the network panel have nothing to show on a machine with no interface at all,
-# and the video is meant to show the system working.
-#
 # The disk the installer will write. A real 20 GB virtio disk, not a directory.
 rm -f disk.qcow2
 qemu-img create -f qcow2 disk.qcow2 20G >/dev/null
 log "disk.qcow2 created"
 
 # --------------------------------------------------------------- the recorder
-# x11grab of the display QEMU draws into. ultrafast because the runner is one
-# shared vCPU and the recording must not steal time from the emulated guest; the
-# file is large on purpose and is re-encoded after.
 ffmpeg -nostdin -y -loglevel warning \
-  -f x11grab -framerate 8 -video_size "$SCREEN" -i :99.0 \
+  -f x11grab -framerate 8 -video_size 1280x800 -i :99.0 \
   -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p raw.mkv >ffmpeg.log 2>&1 & FF=$!
-sleep 3
-if ! kill -0 $FF 2>/dev/null; then log "ffmpeg died at start:"; tail -5 ffmpeg.log; fi
-log "recording started"
+sleep 2
+kill -0 $FF 2>/dev/null || { log "ffmpeg died at start:"; tail -5 ffmpeg.log; }
 
 # ------------------------------------------------------------------ the guest
 qemu-system-x86_64 \
   -machine q35 -accel tcg -smp 2 -m 2048 \
   -cdrom "$ISO" -boot d \
   -drive file=disk.qcow2,format=qcow2,if=virtio \
-  -display gtk,full-screen=on,show-cursor=on \
+  -display none -vnc 127.0.0.1:0 \
   -serial file:serial.log \
   -monitor unix:monitor.sock,server,nowait \
   -no-reboot -nic user,model=e1000 >qemu.log 2>&1 &
 QPID=$!
 sleep 5
 if ! kill -0 $QPID 2>/dev/null; then
-  log "qemu with the gtk display did not start; falling back to sdl"
-  tail -5 qemu.log
-  qemu-system-x86_64 \
-    -machine q35 -accel tcg -smp 2 -m 2048 \
-    -cdrom "$ISO" -boot d \
-    -drive file=disk.qcow2,format=qcow2,if=virtio \
-    -display sdl,full-screen=on \
-    -serial file:serial.log \
-    -monitor unix:monitor.sock,server,nowait \
-    -no-reboot -nic user,model=e1000 >qemu.log 2>&1 &
-  QPID=$!
+  log "qemu did not start:"; tail -10 qemu.log
 fi
+# the viewer, retried: it has to connect after the VNC server is listening
+for i in $(seq 1 30); do
+  tigervncviewer -fullscreen -passwd /dev/null 127.0.0.1:0 >viewer.log 2>&1 & VIEW=$!
+  sleep 3
+  kill -0 $VIEW 2>/dev/null && break
+done
+log "viewer pid ${VIEW:-none}"
 log "qemu pid $QPID"
 
 mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true; }
-shot() { scrot -o "still-$1.png" >/dev/null 2>&1 || true; log "still-$1.png"; }
-drawn() { [ -f "still-$1.png" ] && [ "$(stat -c %s "still-$1.png" 2>/dev/null || echo 0)" -gt 20000 ]; }
+shot() { scrot -o "still-$1.png" >/dev/null 2>&1 || log "scrot failed for still-$1"; log "still-$1.png"; }
+# A dark desktop compresses to a few kilobytes, so file size cannot tell it from a
+# black screen - the first attempt used a size threshold and waited half an hour
+# for a desktop that was on screen the whole time. Mean brightness can: a frame
+# with anything drawn on it is not uniformly black.
+drawn() {
+  [ -f "still-$1.png" ] || return 1
+  local mean
+  mean=$(convert "still-$1.png" -colorspace Gray -format "%[fx:mean]" info: 2>/dev/null || echo 0)
+  awk -v m="$mean" 'BEGIN { exit !(m > 0.004) }'
+}
 
 # keyboard and mouse, through the monitor, exactly as a person would
 type_text() { for k in "$@"; do mon "sendkey $k"; sleep 0.15; done; }
@@ -163,10 +165,7 @@ if [ "$STOP_AFTER" = "tour" ]; then
     shot gate-check
     # the gate is a dark card with a password field: a picture with the card on it
     # is larger than the boot's black frame and smaller than the desktop's
-    if [ -f gate-check.png ]; then
-      size=$(stat -c %s gate-check.png 2>/dev/null || echo 0)
-      if [ "$size" -gt 20000 ]; then log "something is drawn ($size bytes)"; break; fi
-    fi
+    if drawn gate-check; then log "something is drawn"; break; fi
     sleep 25
   done
   sleep 40; shot gate

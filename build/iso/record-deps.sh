@@ -9,7 +9,12 @@
 # openbox is not decoration either: without a window manager a full-screen window
 # is never resized, and the capture would be a guest drawn into a corner.
 # socat is the monitor, ffmpeg is x11grab, x11-utils is xdpyinfo for the check.
+# tigervnc-viewer shows the guest: QEMU's own GTK and SDL windows captured a black
+# frame twice, and whether that was the guest or the window could not be told.
+# scrot takes the stills that decide "is anything drawn", imagemagick measures
+# them: a dark desktop is a few kilobytes, so size proves nothing.
 set -eu
 apt-get update
 apt-get install -y --no-install-recommends \
-    qemu-system-x86 qemu-system-gui qemu-utils socat ffmpeg xvfb openbox x11-utils
+    qemu-system-x86 qemu-system-gui qemu-utils socat ffmpeg xvfb openbox x11-utils \
+    tigervnc-viewer scrot imagemagick
