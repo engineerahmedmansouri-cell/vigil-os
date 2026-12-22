@@ -91,7 +91,11 @@ drawn() {
 # keyboard and mouse, through the monitor, exactly as a person would
 type_text() { for k in "$@"; do mon "sendkey $k"; sleep 0.15; done; }
 type_password() { local i; for ((i=0; i<${#1}; i++)); do mon "sendkey ${1:i:1}"; sleep 0.15; done; }
-click() { mon "mouse_move $1 $2"; sleep 0.4; mon "mouse_button 1"; sleep 0.2; mon "mouse_button 0"; sleep 0.6; }
+# Absolute clicks need an absolute pointing device. Without a usb-tablet, qemu's
+# mouse_move moves the pointer *by* a delta from wherever it was, so a click at
+# (30,16) lands somewhere else entirely and the launcher never opens - which is
+# exactly what happened for two runs.
+click() { mon "mouse_move $1 $2"; sleep 0.5; mon "mouse_button 1"; sleep 0.2; mon "mouse_button 0"; sleep 0.8; }
 
 # ------------------------------------------------------------------ the guest
 qemu-system-x86_64 \
@@ -102,6 +106,7 @@ qemu-system-x86_64 \
   -display gtk,show-menubar=off,zoom-to-fit=off \
   -serial file:serial.log \
   -monitor unix:monitor.sock,server,nowait \
+  -usb -device usb-tablet \
   -no-reboot -net none >qemu.log 2>&1 &
 QPID=$!
 sleep 5
