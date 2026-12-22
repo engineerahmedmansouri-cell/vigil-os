@@ -59,6 +59,7 @@ kill -0 $FF 2>/dev/null || { log "ffmpeg died at start:"; tail -5 ffmpeg.log; }
 qemu-system-x86_64 \
   -machine q35 -accel tcg -smp 2 -m 2048 \
   -cdrom "$ISO" -boot d \
+  -smbios type=1,serial=VIGIL-RECORD,product=VIGIL-RECORD \
   -drive file=disk.qcow2,format=qcow2,if=virtio \
   -display none -vnc 127.0.0.1:0 \
   -serial file:serial.log \
@@ -96,7 +97,15 @@ log "first capture: $(convert viewer-check.png -colorspace Gray -format '%[fx:me
 log "qemu pid $QPID"
 
 mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true; }
-shot() { scrot -o "still-$1.png" >/dev/null 2>&1 || log "scrot failed for still-$1"; log "still-$1.png"; }
+shot() {
+  scrot -o "still-$1.png" >/dev/null 2>&1 || log "scrot failed for still-$1"
+  log "still-$1.png"
+  # the guest's framebuffer, straight from qemu, as the reference the capture is
+  # compared against
+  mon "screendump probe-$1.ppm"
+  sleep 1
+  convert "probe-$1.ppm" "probe-$1.png" 2>/dev/null && rm -f "probe-$1.ppm"
+}
 # A dark desktop compresses to a few kilobytes, so file size cannot tell it from a
 # black screen - the first attempt used a size threshold and waited half an hour
 # for a desktop that was on screen the whole time. Mean brightness can: a frame

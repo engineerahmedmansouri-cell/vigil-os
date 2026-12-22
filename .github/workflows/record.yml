@@ -81,6 +81,7 @@ jobs:
           path: |
             ${{ runner.temp }}/record/work/raw.mkv
             ${{ runner.temp }}/record/work/still-*.png
+            ${{ runner.temp }}/record/work/probe-*.png
             ${{ runner.temp }}/record/work/record.log
             ${{ runner.temp }}/record/work/serial.log
             ${{ runner.temp }}/record/work/qemu.log
