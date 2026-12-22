@@ -40,15 +40,21 @@ QEMU_ARGS=(
   -machine q35 -accel tcg -smp 2 -m 2048
   -cdrom "$ISO" -boot d
   -smbios type=1,serial=VIGIL-HOGTEST-1,product=VIGIL-HOGTEST-1
-  -fw_cfg name=opt/vigil/hogtest,string=1
+  -fw_cfg "name=opt/vigil/hogtest,string=${HOGTEST_FLAG}"
   -drive file=flag.img,format=raw,if=virtio,readonly=on
   -display none -vnc 127.0.0.1:0
   -serial file:serial.log
   -monitor unix:monitor.sock,server,nowait
   -no-reboot -net none
 )
+# One fw_cfg entry carries both requests. A second entry under the same directory
+# was passed to qemu - the argv proves it - and the guest could not see it, while
+# the hog test's own entry in the same boot was visible. Rather than spend another
+# hour proving which side is wrong, the soak rides in the file that is known to
+# arrive: "1" still means the hog test, and "soak=<seconds>" means the soak too.
+HOGTEST_FLAG="1"
 if [ -n "${SOAK_SECONDS:-}" ]; then
-  QEMU_ARGS+=(-fw_cfg "name=opt/vigil/soak,string=${SOAK_SECONDS}")
+  HOGTEST_FLAG="1;soak=${SOAK_SECONDS}"
 fi
 echo "qemu argv: ${QEMU_ARGS[*]}"
 qemu-system-x86_64 "${QEMU_ARGS[@]}" &

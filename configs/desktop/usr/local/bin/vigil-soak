@@ -20,13 +20,19 @@ trigger=""
 case "$(cat /proc/cmdline 2>/dev/null)" in
     *vigil.soak=1*) trigger="cmdline" ;;
 esac
-if [ -r /sys/firmware/qemu_fw_cfg/by_name/opt/vigil/soak/raw ]; then
-    # the file's content is the number of seconds to run, so a test can ask for
-    # a shorter soak without rebuilding the image. Anything that is not a number
-    # is read as "yes, run the default".
-    fw=$(tr -dc '0-9' < /sys/firmware/qemu_fw_cfg/by_name/opt/vigil/soak/raw 2>/dev/null)
-    trigger="${trigger:+$trigger,}fw_cfg"
-    [ -n "$fw" ] && DURATION="$fw"
+# The request rides in the hog test's own fw_cfg file, which is the one that
+# reaches the guest: "1;soak=600" means both. A separate opt/vigil/soak entry was
+# passed to qemu and never appeared in the guest, while this one did, in the same
+# boot.
+FLAG=/sys/firmware/qemu_fw_cfg/by_name/opt/vigil/hogtest/raw
+if [ -r "$FLAG" ]; then
+    fw=$(tr -dc '0-9' < "$FLAG" 2>/dev/null)
+    case "$(cat "$FLAG" 2>/dev/null)" in
+        *soak=*)
+            trigger="${trigger:+$trigger,}fw_cfg"
+            [ -n "$fw" ] && DURATION=$(printf '%s' "$(cat "$FLAG" 2>/dev/null)" | sed -n 's/.*soak=\([0-9]*\).*/\1/p')
+            ;;
+    esac
 fi
 # Where the session keeps its logs: the serial console carries the verdict, but a
 # soak that did not run must leave a trace someone can find, or "it never printed
