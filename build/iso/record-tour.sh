@@ -141,6 +141,10 @@ wait_desktop() {
   done
   return 1
 }
+# The session draws on VT7 and the autologin shell is on VT1; until something
+# switches, the machine shows VT1 and every test of "is the desktop up" is a test
+# of a console. This is the switch that was missing.
+mon "sendkey ctrl-alt-f7"; sleep 3
 log "phase 1: waiting for the live desktop"
 if wait_desktop 1800; then
   # the guest sets its own mode when the session starts, so the window is placed
@@ -164,7 +168,7 @@ if [ "$STOP_AFTER" != "boot" ]; then
   type_text v i g i l hyphen l i v e ret; sleep 6; shot tty2-logged-in
   type_text s u d o space v i g i l hyphen i n s t a l l e r ret; sleep 4
   type_text v i g i l hyphen l i v e ret; sleep 20; shot installer-console
-  mon "sendkey ctrl-alt-f1"; sleep 12; shot installer-1
+  mon "sendkey ctrl-alt-f7"; sleep 12; shot installer-1
   # The wizard, page by page. Enter is the default response on each page (CONTINUE
   # is the default button), so the pages advance the way they would for someone
   # pressing Enter; the account page needs the password typed, and the confirm page
@@ -224,10 +228,10 @@ if [ "$STOP_AFTER" = "tour" ]; then
   mon "sendkey ctrl-alt-f2"; sleep 6
   type_text v i g i l hyphen l i v e ret; sleep 5
   type_text v i g i l hyphen n e t w o r k ret; sleep 12
-  mon "sendkey ctrl-alt-f1"; sleep 8; shot network-panel
+  mon "sendkey ctrl-alt-f7"; sleep 8; shot network-panel
   mon "sendkey ctrl-alt-f2"; sleep 5
   type_text v i g i l hyphen p a n e l ret; sleep 12
-  mon "sendkey ctrl-alt-f1"; sleep 8; shot security-panel
+  mon "sendkey ctrl-alt-f7"; sleep 8; shot security-panel
 fi
 
 # ------------------------------------------------------------------- the end
