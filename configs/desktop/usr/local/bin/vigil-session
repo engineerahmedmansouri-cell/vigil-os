@@ -28,6 +28,21 @@ export XDG_CONFIG_DIRS XDG_DATA_DIRS XDG_CURRENT_DESKTOP
 LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/vigil"
 ( umask 077; mkdir -p "$LOG_DIR" )
 SESSION_LOG="$LOG_DIR/session.log"
+# What this session is and what it can find, on the serial console. The soak has
+# never printed a line while the hog test in the same boot prints normally, which
+# means it is not being reached; this says which file is running and whether the
+# two test scripts are there and executable, instead of another hour of guessing.
+{
+    printf 'session: running %s as %s\n' "$0" "$(id -un 2>/dev/null)"
+    for f in vigil-hogtest vigil-soak; do
+        if [ -x "/usr/local/bin/$f" ]; then
+            printf 'session: /usr/local/bin/%s executable\n' "$f"
+        else
+            printf 'session: /usr/local/bin/%s MISSING or not executable\n' "$f"
+        fi
+    done
+} >>/dev/ttyS0 2>/dev/null || true
+
 
 {
     echo "=== vigil-session $(date -Is)"
