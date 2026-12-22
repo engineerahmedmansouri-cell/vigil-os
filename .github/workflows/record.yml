@@ -24,6 +24,10 @@ on:
         description: 'hard limit on the recording, in seconds'
         required: false
         default: '3000'
+      mode:
+        description: 'image (boot the ISO) or apps (the same programs on this runner)'
+        required: false
+        default: 'image'
       probe_input:
         description: 'measure whether the guest receives keys and clicks (1 = yes)'
         required: false
@@ -42,6 +46,7 @@ jobs:
       STOP_AFTER: ${{ github.event.inputs.stop_after || 'tour' }}
       CAP_SECONDS: ${{ github.event.inputs.cap_seconds || '3000' }}
       PROBE_INPUT: ${{ github.event.inputs.probe_input || '' }}
+      MODE: ${{ github.event.inputs.mode || 'image' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -74,9 +79,7 @@ jobs:
 
       - name: Record
         shell: bash
-        run: |
-          set -euo pipefail
-          bash "$GITHUB_WORKSPACE/build/iso/record-tour.sh" "$ISO" "${RUNNER_TEMP}/record/work"
+        run: bash "$GITHUB_WORKSPACE/build/iso/record-which.sh"
 
       - name: Keep the footage
         if: always()
