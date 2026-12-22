@@ -40,6 +40,17 @@ over() { [ $(( $(date +%s) - START )) -ge "$CAP_SECONDS" ]; }
 Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >xvfb.log 2>&1 & XVFB=$!
 export DISPLAY=:99
 sleep 2
+# no title bar on the guest's window: a decorated window puts 18 pixels of border
+# in every frame and the capture would be a guest with a frame around it
+mkdir -p "$HOME/.config/openbox"
+cat > "$HOME/.config/openbox/rc.xml" <<'RC'
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <applications>
+    <application class="*"><decor>no</decor><maximized>false</maximized></application>
+  </applications>
+</openbox_config>
+RC
 openbox >openbox.log 2>&1 & OB=$!
 sleep 1
 
@@ -69,9 +80,13 @@ shot() {
 # with anything drawn on it is not uniformly black.
 drawn() {
   [ -f "still-$1.png" ] || return 1
-  local mean
-  mean=$(convert "still-$1.png" -colorspace Gray -format "%[fx:mean]" info: 2>/dev/null || echo 0)
-  awk -v m="$mean" 'BEGIN { exit !(m > 0.004) }'
+  local orange
+  # the fraction of pixels within reach of VIGIL's own orange (#FF6A00). A kernel
+  # boot is white on black and scores zero; the desktop's bar and buttons score
+  # above zero from the first frame the session draws.
+  orange=$(convert "still-$1.png" -fuzz 18% -fill white -opaque "#FF6A00" \
+             -fill black +opaque white -colorspace Gray -format "%[fx:mean]" info: 2>/dev/null || echo 0)
+  awk -v o="$orange" 'BEGIN { exit !(o > 0.0004) }'
 }
 # keyboard and mouse, through the monitor, exactly as a person would
 type_text() { for k in "$@"; do mon "sendkey $k"; sleep 0.15; done; }
