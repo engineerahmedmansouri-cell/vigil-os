@@ -13,8 +13,14 @@
 # frame twice, and whether that was the guest or the window could not be told.
 # scrot takes the stills that decide "is anything drawn", imagemagick measures
 # them: a dark desktop is a few kilobytes, so size proves nothing.
+#
+# The python3-gi and gir1.2-gtk-3.0 packages are for MODE=apps: without them the
+# panel and the launcher exit with "Namespace Gtk not available" and the recording
+# is of an empty desktop.
 set -eu
 apt-get update
 apt-get install -y --no-install-recommends \
     qemu-system-x86 qemu-system-gui qemu-utils socat ffmpeg xvfb openbox x11-utils \
-    scrot imagemagick xdotool
+    scrot imagemagick xdotool \
+    python3-gi gir1.2-gtk-3.0 python3-cairo python3-gi-cairo \
+    fonts-jetbrains-mono fonts-noto-core
