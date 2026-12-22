@@ -17,4 +17,4 @@ set -eu
 apt-get update
 apt-get install -y --no-install-recommends \
     qemu-system-x86 qemu-system-gui qemu-utils socat ffmpeg xvfb openbox x11-utils \
-    tigervnc-viewer scrot imagemagick
+    tigervnc-viewer scrot imagemagick xdotool

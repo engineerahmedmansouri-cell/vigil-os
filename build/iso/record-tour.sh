@@ -69,13 +69,30 @@ sleep 5
 if ! kill -0 $QPID 2>/dev/null; then
   log "qemu did not start:"; tail -10 qemu.log
 fi
-# the viewer, retried: it has to connect after the VNC server is listening
-for i in $(seq 1 30); do
-  tigervncviewer -fullscreen -passwd /dev/null 127.0.0.1:0 >viewer.log 2>&1 & VIEW=$!
+# The viewer. -passwd /dev/null was the first version and it is not a valid
+# password file: the viewer exited before connecting and the capture was 31
+# minutes of black. The server has no password (loopback only), so the security
+# type is set to None and the connection is checked by looking for the window.
+VIEW=""
+for i in $(seq 1 20); do
+  tigervncviewer -fullscreen -SecurityTypes None -AlertOnFatalError=0 \
+      127.0.0.1:0 >viewer.log 2>&1 &
+  VIEW=$!
   sleep 3
-  kill -0 $VIEW 2>/dev/null && break
+  if xdotool search --classname tigervnc >/dev/null 2>&1; then
+    log "the viewer connected (window found)"
+    break
+  fi
+  kill $VIEW 2>/dev/null
+  VIEW=""
 done
+if [ -z "$VIEW" ]; then
+  log "the viewer never connected; its log follows"
+  tail -20 viewer.log
+fi
 log "viewer pid ${VIEW:-none}"
+sleep 4; shot viewer-check
+log "first capture: $(convert viewer-check.png -colorspace Gray -format '%[fx:mean]' info: 2>/dev/null || echo '?') mean brightness (0 is black)"
 log "qemu pid $QPID"
 
 mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true; }
