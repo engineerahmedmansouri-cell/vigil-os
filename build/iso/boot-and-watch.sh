@@ -36,20 +36,22 @@ ls -l flag.img
 # who is not root - cannot read it, and the marker has to be somewhere
 # any user can read. Both are set, and the guest says which it saw.
 # TCG, no KVM: -accel tcg. -no-reboot so a panic loop cannot run forever.
-qemu-system-x86_64 \
-  -machine q35 -accel tcg -smp 2 -m 2048 \
-  -cdrom "$ISO" -boot d \
-  -smbios type=1,serial=VIGIL-HOGTEST-1,product=VIGIL-HOGTEST-1 \
-  -fw_cfg name=opt/vigil/hogtest,string=1 \
-  ${SOAK_SECONDS:+-fw_cfg name=opt/vigil/soak,string=$SOAK_SECONDS} \
-  -drive file=flag.img,format=raw,if=virtio,readonly=on \
-  -display none -vnc 127.0.0.1:0 \
-  -serial file:serial.log \
-  -monitor unix:monitor.sock,server,nowait \
-  -no-reboot -net none &
-# what was actually asked for, so "the guest never saw the trigger" can be told
-# apart from "the guest saw it and did nothing"
-echo "qemu argv: soak=${SOAK_SECONDS:-<none>} hogtest=1"
+QEMU_ARGS=(
+  -machine q35 -accel tcg -smp 2 -m 2048
+  -cdrom "$ISO" -boot d
+  -smbios type=1,serial=VIGIL-HOGTEST-1,product=VIGIL-HOGTEST-1
+  -fw_cfg name=opt/vigil/hogtest,string=1
+  -drive file=flag.img,format=raw,if=virtio,readonly=on
+  -display none -vnc 127.0.0.1:0
+  -serial file:serial.log
+  -monitor unix:monitor.sock,server,nowait
+  -no-reboot -net none
+)
+if [ -n "${SOAK_SECONDS:-}" ]; then
+  QEMU_ARGS+=(-fw_cfg "name=opt/vigil/soak,string=${SOAK_SECONDS}")
+fi
+echo "qemu argv: ${QEMU_ARGS[*]}"
+qemu-system-x86_64 "${QEMU_ARGS[@]}" &
 QPID=$!
 echo "qemu pid $QPID"
 

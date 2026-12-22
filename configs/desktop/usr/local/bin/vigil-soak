@@ -33,7 +33,10 @@ fi
 # anything" is indistinguishable from "it was never there".
 SLOG=${VIGIL_LOG_DIR:-${XDG_RUNTIME_DIR:-/tmp}/vigil-logs}
 mkdir -p "$SLOG" 2>/dev/null || true
-note() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >>"$SLOG/soak.log" 2>/dev/null || true; }
+note() {
+    printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >>"$SLOG/soak.log" 2>/dev/null || true
+    printf 'soak: %s\n' "$*" >>"$OUT" 2>/dev/null || true
+}
 
 if [ -z "$trigger" ]; then
     note "not armed: no opt/vigil/soak fw_cfg file and no vigil.soak=1 on the cmdline"
