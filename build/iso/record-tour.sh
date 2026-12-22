@@ -64,7 +64,7 @@ qemu-system-x86_64 \
   -display none -vnc 127.0.0.1:0 \
   -serial file:serial.log \
   -monitor unix:monitor.sock,server,nowait \
-  -no-reboot -nic user,model=e1000 >qemu.log 2>&1 &
+  -no-reboot -net none >qemu.log 2>&1 &
 QPID=$!
 sleep 5
 if ! kill -0 $QPID 2>/dev/null; then
