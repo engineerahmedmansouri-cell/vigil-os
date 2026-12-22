@@ -166,7 +166,11 @@ if [ "$STOP_AFTER" != "boot" ]; then
   mon "sendkey ctrl-alt-f2"; sleep 8; shot tty2-login
   type_text u s e r ret; sleep 4
   type_text v i g i l hyphen l i v e ret; sleep 6; shot tty2-logged-in
-  type_text s u d o space v i g i l hyphen i n s t a l l e r ret; sleep 4
+  # The installer is a graphical program started from a text console, so it needs
+  # to be told which display to draw on: sudo drops DISPLAY, and a console shell
+  # never had one. Without this the window is never created and the console looks
+  # like it did nothing.
+  type_text s u d o space D I S P L A Y = colon 0 space v i g i l hyphen i n s t a l l e r ret; sleep 4
   type_text v i g i l hyphen l i v e ret; sleep 20; shot installer-console
   mon "sendkey ctrl-alt-f7"; sleep 12; shot installer-1
   # The wizard, page by page. Enter is the default response on each page (CONTINUE
