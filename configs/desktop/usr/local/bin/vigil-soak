@@ -81,19 +81,41 @@ note "armed by $trigger, duration ${DURATION}s, sample ${SAMPLE}s"
 say() { printf '%s\n' "$*" >>"$OUT" 2>/dev/null; }
 
 meminfo() { awk -v k="$1" '$1 == k":" {print $2}' /proc/meminfo 2>/dev/null; }
-# The three processes are counted by their command line, not by their name.
-# vigil-bar and vigil-dock are Python scripts run through their shebang, so the
-# name the kernel reports for them is "python3" - pgrep -x could never match, and
-# the soak on iso-20261222-1844 called the session lost on all twenty-one samples
-# of a run in which the bar and the dock were both drawn on the screen, and then
-# failed a machine that had been up for ten minutes with 74% of its memory free.
-# A check that cannot succeed is worse than no check: it turns a pass into a
-# failure, which is the same lie pointing the other way.
+# The three processes are counted from /proc, by their command line, not by their
+# name. Two reasons, both learned the hard way:
 #
-# pgrep prints the count even when the count is zero, so the number is taken from
-# its output and never appended to: "0" plus a fallback "0" reads as "0\n0", and
-# a test on that fails with "Illegal number" while the loop keeps running.
-count() { pgrep -f -- "$1" 2>/dev/null | wc -l; }
+#  - vigil-bar and vigil-dock are Python scripts run through their shebang, so the
+#    name the kernel reports for them is "python3". pgrep -x could never match, and
+#    the soak on iso-20261222-1844 called the session lost on every one of its
+#    twenty-one samples while the bar and the dock were drawn on the screen.
+#  - pgrep -f with a path in the pattern still found nothing on
+#    iso-20261222-2043, in a boot whose screenshot shows both of them. Reading
+#    /proc/<pid>/cmdline costs a few milliseconds per sample and leaves nothing
+#    between the question and the answer.
+#
+# A check that cannot succeed is the same lie pointing the other way: it turns a
+# healthy machine into a failure and teaches everyone to ignore the verdict.
+count() {
+    n=0
+    for d in /proc/[0-9]*; do
+        [ -r "$d/cmdline" ] || continue
+        if tr '\0' ' ' <"$d/cmdline" 2>/dev/null | grep -q -- "$1"; then
+            n=$((n + 1))
+        fi
+    done
+    printf '%s' "$n"
+}
+# What was found, once, at the start: the command lines the counts came from. A
+# verdict of "lost" with no process list is a verdict nobody can check.
+cmdlines() {
+    for d in /proc/[0-9]*; do
+        [ -r "$d/cmdline" ] || continue
+        line=$(tr '\0' ' ' <"$d/cmdline" 2>/dev/null)
+        case "$line" in
+            *vigil-bar*|*vigil-dock*|*xfdesktop*) say "--- process: $line" ;;
+        esac
+    done
+}
 pct() { awk -v a="$1" -v b="$2" 'BEGIN { if (b > 0) printf "%d", (100*a)/b; else print "0" }'; }
 
 TOTAL=$(meminfo MemTotal); TOTAL=${TOTAL:-0}
@@ -111,10 +133,11 @@ while :; do
     SWAP_F=$(meminfo SwapFree); SWAP_F=${SWAP_F:-0}
     SWAP_USED=$((SWAP_T - SWAP_F))
     LOAD=$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null)
-    BAR=$(count 'bin/vigil-bar'); BAR=${BAR:-0}
-    DOCK=$(count 'bin/vigil-dock'); DOCK=${DOCK:-0}
+    BAR=$(count 'vigil-bar'); BAR=${BAR:-0}
+    DOCK=$(count 'vigil-dock'); DOCK=${DOCK:-0}
     XFCE=$(count 'xfdesktop'); XFCE=${XFCE:-0}
     [ "$AVAIL" -lt "$MIN_AVAIL" ] 2>/dev/null && MIN_AVAIL=$AVAIL
+    [ "$ELAPSED" -eq 0 ] && cmdlines
     say "soak t=${ELAPSED}s avail_kb=$AVAIL avail_pct=$(pct "$AVAIL" "$TOTAL") swap_used_kb=$SWAP_USED load=$LOAD bar=$BAR dock=$DOCK xfdesktop=$XFCE"
     # a session that lost its own processes is the failure this is looking for
     if [ "$BAR" -eq 0 ] || [ "$XFCE" -eq 0 ]; then
