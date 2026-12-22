@@ -55,53 +55,10 @@ ffmpeg -nostdin -y -loglevel warning \
 sleep 2
 kill -0 $FF 2>/dev/null || { log "ffmpeg died at start:"; tail -5 ffmpeg.log; }
 
-# ------------------------------------------------------------------ the guest
-qemu-system-x86_64 \
-  -machine q35 -accel tcg -smp 2 -m 2048 \
-  -cdrom "$ISO" -boot d \
-  -smbios type=1,serial=VIGIL-RECORD,product=VIGIL-RECORD \
-  -drive file=disk.img,format=raw,if=virtio \
-  -display none -vnc 127.0.0.1:0 \
-  -serial file:serial.log \
-  -monitor unix:monitor.sock,server,nowait \
-  -no-reboot -net none >qemu.log 2>&1 &
-QPID=$!
-sleep 5
-if ! kill -0 $QPID 2>/dev/null; then
-  log "qemu did not start:"; tail -10 qemu.log
-fi
-# The viewer. -passwd /dev/null was the first version and it is not a valid
-# password file: the viewer exited before connecting and the capture was 31
-# minutes of black. The server has no password (loopback only), so the security
-# type is set to None and the connection is checked by looking for the window.
-VIEW=""
-for i in $(seq 1 20); do
-  tigervncviewer -fullscreen -SecurityTypes None -AlertOnFatalError=0 \
-      127.0.0.1:0 >viewer.log 2>&1 &
-  VIEW=$!
-  sleep 3
-  if xdotool search --classname tigervnc >/dev/null 2>&1; then
-    log "the viewer connected (window found)"
-    break
-  fi
-  kill $VIEW 2>/dev/null
-  VIEW=""
-done
-if [ -z "$VIEW" ]; then
-  log "the viewer never connected; its log follows"
-  tail -20 viewer.log
-fi
-log "viewer pid ${VIEW:-none}"
-sleep 4; shot viewer-check
-log "first capture: $(convert viewer-check.png -colorspace Gray -format '%[fx:mean]' info: 2>/dev/null || echo '?') mean brightness (0 is black)"
-log "qemu pid $QPID"
-
 mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true; }
 shot() {
   scrot -o "still-$1.png" >/dev/null 2>&1 || log "scrot failed for still-$1"
   log "still-$1.png"
-  # the guest's framebuffer, straight from qemu, as the reference the capture is
-  # compared against
   mon "screendump probe-$1.ppm"
   sleep 1
   convert "probe-$1.ppm" "probe-$1.png" 2>/dev/null && rm -f "probe-$1.ppm"
@@ -116,11 +73,42 @@ drawn() {
   mean=$(convert "still-$1.png" -colorspace Gray -format "%[fx:mean]" info: 2>/dev/null || echo 0)
   awk -v m="$mean" 'BEGIN { exit !(m > 0.004) }'
 }
-
 # keyboard and mouse, through the monitor, exactly as a person would
 type_text() { for k in "$@"; do mon "sendkey $k"; sleep 0.15; done; }
 type_password() { local i; for ((i=0; i<${#1}; i++)); do mon "sendkey ${1:i:1}"; sleep 0.15; done; }
 click() { mon "mouse_move $1 $2"; sleep 0.4; mon "mouse_button 1"; sleep 0.2; mon "mouse_button 0"; sleep 0.6; }
+
+# ------------------------------------------------------------------ the guest
+qemu-system-x86_64 \
+  -machine q35 -accel tcg -smp 2 -m 2048 \
+  -cdrom "$ISO" -boot d \
+  -smbios type=1,serial=VIGIL-RECORD,product=VIGIL-RECORD \
+  -drive file=disk.img,format=raw,if=virtio \
+  -display gtk,show-menubar=off,zoom-to-fit=off \
+  -serial file:serial.log \
+  -monitor unix:monitor.sock,server,nowait \
+  -no-reboot -net none >qemu.log 2>&1 &
+QPID=$!
+sleep 5
+kill -0 $QPID 2>/dev/null || { log "qemu did not start:"; tail -10 qemu.log; }
+# The guest's own window, at 0,0 and sized to its resolution, so the capture is the
+# guest and nothing else. A VNC viewer was tried three times and never connected:
+# the binary is not called tigervncviewer on every distribution, and QEMU's own
+# window is one less moving part.
+WIN=""
+for i in $(seq 1 20); do
+  WIN=$(xdotool search --class qemu 2>/dev/null | head -1)
+  [ -n "$WIN" ] && break
+  sleep 2
+done
+if [ -n "$WIN" ]; then
+  xdotool windowmove "$WIN" 0 0 2>/dev/null
+  xdotool windowsize "$WIN" 1280 800 2>/dev/null
+  log "guest window $WIN at 0,0 1280x800"
+else
+  log "no qemu window found; the capture is whatever is on the display"
+fi
+log "qemu pid $QPID"
 
 # ------------------------------------------------------------------- phase 1
 # Wait for the live session's desktop. The test that it is up is a picture with
@@ -131,6 +119,7 @@ wait_desktop() {
   while [ "$(date +%s)" -lt "$deadline" ]; do
     over && return 1
     if ! kill -0 $QPID 2>/dev/null; then log "qemu exited on its own"; return 1; fi
+    mon "mouse_move 640 400"
     i=$((i+1)); shot "$(printf '%03d' $i)"
     if drawn "$(printf '%03d' $i)"; then log "the screen has something on it (still $(printf '%03d' $i))"; return 0; fi
     sleep 20
@@ -139,6 +128,9 @@ wait_desktop() {
 }
 log "phase 1: waiting for the live desktop"
 if wait_desktop 1800; then
+  # the guest sets its own mode when the session starts, so the window is placed
+  # again once there is a desktop in it
+  [ -n "$WIN" ] && xdotool windowmove "$WIN" 0 0 2>/dev/null && xdotool windowsize "$WIN" 1280 800 2>/dev/null
   sleep 45          # let the bar, dock and first-run window settle
   shot desktop-live
 else
