@@ -13,13 +13,14 @@ import os
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOAK = os.path.join(ROOT, "configs", "desktop", "usr", "local", "bin", "vigil-soak")
 
 
-def run_soak(dmi_files, sample="1"):
+def run_soak(dmi_files, sample="1", duration=None, decoys=()):
     tmp = tempfile.mkdtemp(prefix="soak-")
     dmi = os.path.join(tmp, "dmi")
     os.makedirs(dmi)
@@ -35,7 +36,19 @@ def run_soak(dmi_files, sample="1"):
         "VIGIL_SOAK_SAMPLE": sample,
     })
     env.pop("VIGIL_SOAK_SECONDS", None)
-    subprocess.run([SOAK], env=env, timeout=60, check=False)
+    if duration is not None:
+        env["VIGIL_SOAK_SECONDS"] = str(duration)
+    # stand-ins for the session's own processes, matched the way the soak matches
+    # them: on the command line, because the real ones are python scripts whose
+    # process name is "python3"
+    running = [subprocess.Popen(["sh", "-c", "sleep 30", name]) for name in decoys]
+    try:
+        subprocess.run([SOAK], env=env, timeout=60, check=False)
+    finally:
+        for p in running:
+            p.kill()
+        for p in running:
+            p.wait()
     with open(out) as fh:
         return fh.read()
 
@@ -63,6 +76,35 @@ class SoakArming(unittest.TestCase):
     def test_a_nonsense_duration_is_not_taken_as_one(self):
         text = run_soak({"product_version": "soak=abc", "product_name": "VIGIL-HOGTEST-1"})
         self.assertIn("not armed", text)
+
+
+class SoakVerdict(unittest.TestCase):
+    """A soak on a healthy session has to be able to pass.
+
+    The run on iso-20261222-1844 held 74% of memory free for ten minutes and
+    failed anyway, because it counted the bar and the dock by process name and
+    those two are python scripts named "python3". These two tests are the pair
+    that would have caught it: one with the session's processes present, one
+    without.
+    """
+
+    def setUp(self):
+        if not os.access(SOAK, os.X_OK):
+            os.chmod(SOAK, os.stat(SOAK).st_mode | stat.S_IXUSR)
+        self.armed = {"product_version": "soak=2", "product_name": "VIGIL-HOGTEST-1"}
+
+    def test_passes_when_the_session_is_still_there(self):
+        text = run_soak(self.armed, decoys=("bin/vigil-bar", "bin/vigil-dock", "xfdesktop"))
+        self.assertIn("bar=1", text)
+        self.assertIn("dock=1", text)
+        self.assertIn("xfdesktop=1", text)
+        self.assertIn("verdict=PASS", text)
+
+    def test_fails_when_the_bar_is_gone(self):
+        text = run_soak(self.armed, decoys=("xfdesktop",))
+        self.assertIn("bar=0", text)
+        self.assertIn("verdict=FAIL", text)
+        self.assertIn("lost a process", text)
 
 
 if __name__ == "__main__":

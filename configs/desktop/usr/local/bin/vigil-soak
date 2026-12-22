@@ -81,10 +81,19 @@ note "armed by $trigger, duration ${DURATION}s, sample ${SAMPLE}s"
 say() { printf '%s\n' "$*" >>"$OUT" 2>/dev/null; }
 
 meminfo() { awk -v k="$1" '$1 == k":" {print $2}' /proc/meminfo 2>/dev/null; }
+# The three processes are counted by their command line, not by their name.
+# vigil-bar and vigil-dock are Python scripts run through their shebang, so the
+# name the kernel reports for them is "python3" - pgrep -x could never match, and
+# the soak on iso-20261222-1844 called the session lost on all twenty-one samples
+# of a run in which the bar and the dock were both drawn on the screen, and then
+# failed a machine that had been up for ten minutes with 74% of its memory free.
+# A check that cannot succeed is worse than no check: it turns a pass into a
+# failure, which is the same lie pointing the other way.
+#
 # pgrep prints the count even when the count is zero, so the number is taken from
 # its output and never appended to: "0" plus a fallback "0" reads as "0\n0", and
 # a test on that fails with "Illegal number" while the loop keeps running.
-count() { pgrep -cx "$1" 2>/dev/null; }
+count() { pgrep -f -- "$1" 2>/dev/null | wc -l; }
 pct() { awk -v a="$1" -v b="$2" 'BEGIN { if (b > 0) printf "%d", (100*a)/b; else print "0" }'; }
 
 TOTAL=$(meminfo MemTotal); TOTAL=${TOTAL:-0}
@@ -102,9 +111,9 @@ while :; do
     SWAP_F=$(meminfo SwapFree); SWAP_F=${SWAP_F:-0}
     SWAP_USED=$((SWAP_T - SWAP_F))
     LOAD=$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null)
-    BAR=$(count vigil-bar); BAR=${BAR:-0}
-    DOCK=$(count vigil-dock); DOCK=${DOCK:-0}
-    XFCE=$(count xfdesktop); XFCE=${XFCE:-0}
+    BAR=$(count 'bin/vigil-bar'); BAR=${BAR:-0}
+    DOCK=$(count 'bin/vigil-dock'); DOCK=${DOCK:-0}
+    XFCE=$(count 'xfdesktop'); XFCE=${XFCE:-0}
     [ "$AVAIL" -lt "$MIN_AVAIL" ] 2>/dev/null && MIN_AVAIL=$AVAIL
     say "soak t=${ELAPSED}s avail_kb=$AVAIL avail_pct=$(pct "$AVAIL" "$TOTAL") swap_used_kb=$SWAP_USED load=$LOAD bar=$BAR dock=$DOCK xfdesktop=$XFCE"
     # a session that lost its own processes is the failure this is looking for
