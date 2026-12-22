@@ -1,0 +1,1650 @@
+source_package,cve,urgency
+alsa-lib,CVE-2026-56109,unimportant
+alsa-lib,CVE-2026-90781,not yet assigned
+alsa-lib,CVE-2026-96674,not yet assigned
+alsa-lib,CVE-2026-96675,not yet assigned
+appstream,CVE-2026-136413,unimportant
+appstream,CVE-2026-136414,unimportant
+avahi,CVE-2024-52615,not yet assigned
+avahi,CVE-2024-52616,not yet assigned
+avahi,CVE-2025-59529,not yet assigned
+avahi,CVE-2025-68276,not yet assigned
+avahi,CVE-2025-68468,not yet assigned
+avahi,CVE-2025-68471,not yet assigned
+avahi,CVE-2026-145353,not yet assigned
+avahi,CVE-2026-145354,not yet assigned
+avahi,CVE-2026-152646,not yet assigned
+avahi,CVE-2026-24401,not yet assigned
+avahi,CVE-2026-34933,not yet assigned
+avahi,CVE-2026-59987,not yet assigned
+bluez,CVE-2016-9797,unimportant
+bluez,CVE-2016-9798,unimportant
+bluez,CVE-2016-9799,unimportant
+bluez,CVE-2016-9800,unimportant
+bluez,CVE-2016-9801,unimportant
+bluez,CVE-2016-9802,unimportant
+bluez,CVE-2016-9803,unimportant
+bluez,CVE-2016-9804,unimportant
+bluez,CVE-2016-9917,unimportant
+bluez,CVE-2016-9918,unimportant
+bluez,CVE-2023-44431,not yet assigned
+bluez,CVE-2023-51580,not yet assigned
+bluez,CVE-2023-51589,not yet assigned
+bluez,CVE-2023-51592,not yet assigned
+bluez,CVE-2023-51594,not yet assigned
+bluez,CVE-2023-51596,not yet assigned
+bluez,CVE-2026-105460,not yet assigned
+bluez,CVE-2026-19774,not yet assigned
+bluez,CVE-2026-75032,not yet assigned
+bluez,CVE-2026-80185,not yet assigned
+bluez,CVE-2026-80186,not yet assigned
+bluez,CVE-2026-85218,not yet assigned
+busybox,CVE-2018-1000500,unimportant
+busybox,CVE-2023-39810,not yet assigned
+busybox,CVE-2023-42366,not yet assigned
+busybox,CVE-2024-58251,not yet assigned
+busybox,CVE-2025-46394,not yet assigned
+busybox,CVE-2025-60876,not yet assigned
+busybox,CVE-2026-108119,not yet assigned
+busybox,CVE-2026-124737,not yet assigned
+busybox,CVE-2026-124738,not yet assigned
+busybox,CVE-2026-124739,not yet assigned
+busybox,CVE-2026-124740,unimportant
+busybox,CVE-2026-124741,not yet assigned
+busybox,CVE-2026-124742,unimportant
+busybox,CVE-2026-124743,unimportant
+busybox,CVE-2026-124744,not yet assigned
+busybox,CVE-2026-124745,not yet assigned
+busybox,CVE-2026-124746,unimportant
+busybox,CVE-2026-124747,not yet assigned
+busybox,CVE-2026-136411,not yet assigned
+busybox,CVE-2026-136442,not yet assigned
+busybox,CVE-2026-26157,not yet assigned
+busybox,CVE-2026-26158,not yet assigned
+busybox,CVE-2026-29004,not yet assigned
+busybox,CVE-2026-38752,not yet assigned
+busybox,CVE-2026-38753,not yet assigned
+busybox,CVE-2026-38754,not yet assigned
+busybox,CVE-2026-38755,not yet assigned
+busybox,CVE-2026-76014,unimportant
+busybox,CVE-2026-88829,not yet assigned
+busybox,CVE-2026-88830,not yet assigned
+busybox,CVE-2026-88831,not yet assigned
+busybox,CVE-2026-88832,not yet assigned
+busybox,CVE-2026-88833,not yet assigned
+busybox,CVE-2026-88834,not yet assigned
+busybox,CVE-2026-88835,unimportant
+busybox,CVE-2026-88837,not yet assigned
+busybox,CVE-2026-88838,not yet assigned
+busybox,CVE-2026-88839,not yet assigned
+busybox,CVE-2026-88841,unimportant
+busybox,CVE-2026-88842,not yet assigned
+busybox,CVE-2026-90954,not yet assigned
+busybox,CVE-2026-92205,not yet assigned
+bzip2,CVE-2026-42250,not yet assigned
+cairo,CVE-2017-7475,low
+cairo,CVE-2018-18064,unimportant
+cairo,CVE-2025-50422,not yet assigned
+cfitsio,CVE-2026-111124,not yet assigned
+cfitsio,CVE-2026-111125,not yet assigned
+cfitsio,CVE-2026-115504,not yet assigned
+cpio,CVE-2026-126820,unimportant
+cpio,CVE-2026-126831,unimportant
+cpio,CVE-2026-66484,not yet assigned
+cpio,CVE-2026-66485,not yet assigned
+cpio,CVE-2026-66486,not yet assigned
+cryptsetup,CVE-2026-154191,not yet assigned
+cryptsetup,CVE-2026-154192,not yet assigned
+cryptsetup,CVE-2026-154193,not yet assigned
+cryptsetup,CVE-2026-154194,not yet assigned
+cryptsetup,CVE-2026-154195,not yet assigned
+cryptsetup,CVE-2026-154196,not yet assigned
+cryptsetup,CVE-2026-154197,not yet assigned
+cryptsetup,CVE-2026-154198,not yet assigned
+cups,CVE-2014-8166,unimportant
+cups,CVE-2025-58436,not yet assigned
+cups,CVE-2025-61915,not yet assigned
+cups,CVE-2026-105326,not yet assigned
+cups,CVE-2026-107655,not yet assigned
+cups,CVE-2026-107885,not yet assigned
+cups,CVE-2026-107886,not yet assigned
+cups,CVE-2026-107888,not yet assigned
+cups,CVE-2026-107890,not yet assigned
+cups,CVE-2026-118978,not yet assigned
+cups,CVE-2026-27447,not yet assigned
+cups,CVE-2026-34978,not yet assigned
+cups,CVE-2026-34979,not yet assigned
+cups,CVE-2026-34980,not yet assigned
+cups,CVE-2026-34990,not yet assigned
+cups,CVE-2026-39314,not yet assigned
+cups,CVE-2026-39316,not yet assigned
+cups,CVE-2026-41079,not yet assigned
+cups,CVE-2026-55453,not yet assigned
+cups,CVE-2026-55467,not yet assigned
+cups,CVE-2026-55480,not yet assigned
+cups,CVE-2026-61702,not yet assigned
+cups,CVE-2026-87875,not yet assigned
+cups,CVE-2026-87876,not yet assigned
+cups,TEMP-0000000-276357,not yet assigned
+cups,TEMP-0000000-27C627,not yet assigned
+cups,TEMP-0000000-2D20DC,not yet assigned
+cups,TEMP-0000000-3F659E,not yet assigned
+cups,TEMP-0000000-49E610,not yet assigned
+cups,TEMP-0000000-51E1F8,not yet assigned
+cups,TEMP-0000000-655A86,not yet assigned
+cups,TEMP-0000000-71B844,not yet assigned
+cups,TEMP-0000000-828A9A,not yet assigned
+cups,TEMP-0000000-89E5AA,not yet assigned
+cups,TEMP-0000000-A3F6F5,not yet assigned
+cups,TEMP-0000000-B19560,not yet assigned
+cups,TEMP-0000000-B620E8,not yet assigned
+cups,TEMP-0000000-C1EAAB,not yet assigned
+cups,TEMP-0000000-E2B783,not yet assigned
+cups,TEMP-0000000-EC06A3,not yet assigned
+cups,TEMP-0000000-F2C7AC,not yet assigned
+cups,TEMP-0000000-FD0182,not yet assigned
+curl,CVE-2025-10966,unimportant
+curl,CVE-2025-14017,unimportant
+curl,CVE-2025-15079,unimportant
+curl,CVE-2025-15224,unimportant
+curl,CVE-2026-10536,not yet assigned
+curl,CVE-2026-107928,not yet assigned
+curl,CVE-2026-107929,not yet assigned
+curl,CVE-2026-111480,not yet assigned
+curl,CVE-2026-111481,not yet assigned
+curl,CVE-2026-111482,not yet assigned
+curl,CVE-2026-111878,not yet assigned
+curl,CVE-2026-111950,not yet assigned
+curl,CVE-2026-111951,not yet assigned
+curl,CVE-2026-111952,not yet assigned
+curl,CVE-2026-111954,not yet assigned
+curl,CVE-2026-115528,unimportant
+curl,CVE-2026-11856,not yet assigned
+curl,CVE-2026-12064,not yet assigned
+curl,CVE-2026-124333,not yet assigned
+curl,CVE-2026-124334,not yet assigned
+curl,CVE-2026-124335,unimportant
+curl,CVE-2026-125700,not yet assigned
+curl,CVE-2026-13608,not yet assigned
+curl,CVE-2026-18924,not yet assigned
+curl,CVE-2026-19931,not yet assigned
+curl,CVE-2026-80229,not yet assigned
+curl,CVE-2026-80230,not yet assigned
+curl,CVE-2026-80255,not yet assigned
+curl,CVE-2026-82208,unimportant
+curl,CVE-2026-82209,not yet assigned
+curl,CVE-2026-8458,not yet assigned
+curl,CVE-2026-86409,not yet assigned
+curl,CVE-2026-86410,not yet assigned
+curl,CVE-2026-86414,not yet assigned
+curl,CVE-2026-87862,not yet assigned
+curl,CVE-2026-87863,not yet assigned
+curl,CVE-2026-87864,not yet assigned
+curl,CVE-2026-87865,not yet assigned
+curl,CVE-2026-87866,unimportant
+curl,CVE-2026-8926,not yet assigned
+curl,CVE-2026-8932,not yet assigned
+curl,CVE-2026-9079,not yet assigned
+curl,CVE-2026-9080,not yet assigned
+curl,CVE-2026-92386,not yet assigned
+curl,CVE-2026-92387,not yet assigned
+curl,CVE-2026-92388,not yet assigned
+curl,CVE-2026-92389,not yet assigned
+curl,CVE-2026-92390,not yet assigned
+curl,CVE-2026-92391,not yet assigned
+curl,CVE-2026-94266,not yet assigned
+curl,CVE-2026-9545,not yet assigned
+curl,CVE-2026-9547,unimportant
+cyrus-sasl2,CVE-2026-107161,not yet assigned
+cyrus-sasl2,CVE-2026-129483,unimportant
+dbus,TEMP-1153844-83400A,not yet assigned
+dnspython,CVE-2026-128089,not yet assigned
+dracut,CVE-2026-15816,not yet assigned
+dracut,CVE-2026-16445,not yet assigned
+dracut,CVE-2026-6893,not yet assigned
+efivar,CVE-2026-6862,not yet assigned
+ettercap,CVE-2026-125400,not yet assigned
+ettercap,CVE-2026-125401,not yet assigned
+ettercap,CVE-2026-125402,not yet assigned
+ettercap,CVE-2026-125403,unimportant
+ettercap,CVE-2026-125404,not yet assigned
+ettercap,CVE-2026-125405,unimportant
+ettercap,CVE-2026-125406,not yet assigned
+ettercap,CVE-2026-129431,unimportant
+ettercap,CVE-2026-129432,unimportant
+ettercap,CVE-2026-131853,unimportant
+ettercap,CVE-2026-131854,unimportant
+ettercap,CVE-2026-131855,unimportant
+ettercap,CVE-2026-3606,unimportant
+ettercap,CVE-2026-9365,not yet assigned
+expat,CVE-2025-66382,not yet assigned
+expat,CVE-2026-113351,not yet assigned
+expat,CVE-2026-115506,not yet assigned
+expat,CVE-2026-117610,not yet assigned
+expat,CVE-2026-118370,not yet assigned
+expat,CVE-2026-124317,not yet assigned
+expat,CVE-2026-128241,not yet assigned
+expat,CVE-2026-134703,not yet assigned
+expat,CVE-2026-137951,not yet assigned
+expat,CVE-2026-137992,not yet assigned
+expat,CVE-2026-139881,not yet assigned
+expat,CVE-2026-141595,not yet assigned
+expat,CVE-2026-141596,not yet assigned
+ffmpeg,CVE-2026-107675,not yet assigned
+ffmpeg,CVE-2026-107678,not yet assigned
+ffmpeg,CVE-2026-107696,not yet assigned
+ffmpeg,CVE-2026-120210,not yet assigned
+ffmpeg,CVE-2026-125198,not yet assigned
+ffmpeg,CVE-2026-125208,not yet assigned
+ffmpeg,CVE-2026-125224,not yet assigned
+ffmpeg,CVE-2026-125228,not yet assigned
+ffmpeg,CVE-2026-125236,not yet assigned
+ffmpeg,CVE-2026-125242,not yet assigned
+ffmpeg,CVE-2026-125243,not yet assigned
+ffmpeg,CVE-2026-125245,not yet assigned
+ffmpeg,CVE-2026-125252,not yet assigned
+ffmpeg,CVE-2026-125263,not yet assigned
+ffmpeg,CVE-2026-125270,not yet assigned
+ffmpeg,CVE-2026-135715,not yet assigned
+ffmpeg,CVE-2026-135733,not yet assigned
+ffmpeg,CVE-2026-137076,not yet assigned
+ffmpeg,CVE-2026-150003,not yet assigned
+ffmpeg,CVE-2026-150646,not yet assigned
+ffmpeg,CVE-2026-151018,not yet assigned
+ffmpeg,CVE-2026-151019,not yet assigned
+ffmpeg,CVE-2026-151020,not yet assigned
+ffmpeg,CVE-2026-151021,not yet assigned
+ffmpeg,CVE-2026-151022,not yet assigned
+ffmpeg,CVE-2026-151023,not yet assigned
+ffmpeg,CVE-2026-151024,not yet assigned
+ffmpeg,CVE-2026-151025,not yet assigned
+ffmpeg,CVE-2026-151026,not yet assigned
+ffmpeg,CVE-2026-151027,not yet assigned
+ffmpeg,CVE-2026-151028,not yet assigned
+ffmpeg,CVE-2026-151029,not yet assigned
+ffmpeg,CVE-2026-151030,not yet assigned
+ffmpeg,CVE-2026-151031,not yet assigned
+ffmpeg,CVE-2026-151032,not yet assigned
+ffmpeg,CVE-2026-151033,not yet assigned
+ffmpeg,CVE-2026-151034,not yet assigned
+ffmpeg,CVE-2026-151035,not yet assigned
+ffmpeg,CVE-2026-151036,not yet assigned
+ffmpeg,CVE-2026-151037,not yet assigned
+ffmpeg,CVE-2026-151038,not yet assigned
+ffmpeg,CVE-2026-151039,not yet assigned
+ffmpeg,CVE-2026-151040,not yet assigned
+ffmpeg,CVE-2026-151041,not yet assigned
+ffmpeg,CVE-2026-151042,not yet assigned
+ffmpeg,CVE-2026-151043,not yet assigned
+ffmpeg,CVE-2026-151044,not yet assigned
+ffmpeg,CVE-2026-151045,not yet assigned
+ffmpeg,CVE-2026-154765,not yet assigned
+ffmpeg,CVE-2026-154768,not yet assigned
+ffmpeg,CVE-2026-155675,not yet assigned
+ffmpeg,CVE-2026-156392,not yet assigned
+ffmpeg,CVE-2026-156393,not yet assigned
+ffmpeg,CVE-2026-156394,not yet assigned
+ffmpeg,CVE-2026-156395,not yet assigned
+ffmpeg,CVE-2026-156396,not yet assigned
+ffmpeg,CVE-2026-156397,not yet assigned
+ffmpeg,CVE-2026-156398,not yet assigned
+ffmpeg,CVE-2026-156399,not yet assigned
+ffmpeg,CVE-2026-156400,not yet assigned
+ffmpeg,CVE-2026-156401,not yet assigned
+ffmpeg,CVE-2026-156402,not yet assigned
+ffmpeg,CVE-2026-156403,not yet assigned
+ffmpeg,CVE-2026-156404,not yet assigned
+ffmpeg,CVE-2026-156405,not yet assigned
+ffmpeg,CVE-2026-156406,not yet assigned
+ffmpeg,CVE-2026-156407,not yet assigned
+ffmpeg,CVE-2026-156408,not yet assigned
+ffmpeg,CVE-2026-156410,not yet assigned
+ffmpeg,CVE-2026-156411,not yet assigned
+ffmpeg,CVE-2026-156412,not yet assigned
+ffmpeg,CVE-2026-156413,not yet assigned
+ffmpeg,CVE-2026-156414,not yet assigned
+ffmpeg,CVE-2026-156415,not yet assigned
+ffmpeg,CVE-2026-156416,not yet assigned
+ffmpeg,CVE-2026-30999,unimportant
+ffmpeg,CVE-2026-38350,not yet assigned
+ffmpeg,CVE-2026-90816,not yet assigned
+firefox-esr,CVE-2019-12383,unimportant
+firefox-esr,CVE-2023-5217,unimportant
+flac,CVE-2026-132199,not yet assigned
+flac,CVE-2026-132857,not yet assigned
+flac,CVE-2026-137081,unimportant
+gdk-pixbuf,CVE-2026-16768,not yet assigned
+gdk-pixbuf,CVE-2026-18090,not yet assigned
+gdk-pixbuf,CVE-2026-81893,not yet assigned
+giflib,CVE-2023-39742,unimportant
+giflib,CVE-2024-45993,unimportant
+giflib,CVE-2025-31344,unimportant
+glib2.0,CVE-2012-0039,unimportant
+glib2.0,CVE-2026-139844,not yet assigned
+glib2.0,CVE-2026-140063,not yet assigned
+glib2.0,CVE-2026-140124,not yet assigned
+glib2.0,CVE-2026-86469,not yet assigned
+glibc,CVE-2010-4756,unimportant
+glibc,CVE-2018-20796,unimportant
+glibc,CVE-2019-1010022,unimportant
+glibc,CVE-2019-1010023,unimportant
+glibc,CVE-2019-1010024,unimportant
+glibc,CVE-2019-1010025,unimportant
+glibc,CVE-2019-9192,unimportant
+glibc,CVE-2026-145112,not yet assigned
+glibc,CVE-2026-146837,not yet assigned
+glibc,CVE-2026-146838,not yet assigned
+glibc,CVE-2026-148716,not yet assigned
+gnupg2,CVE-2022-3219,unimportant
+gnupg2,CVE-2025-68972,not yet assigned
+gnupg2,CVE-2026-105712,not yet assigned
+gnupg2,CVE-2026-24882,not yet assigned
+gnupg2,CVE-2026-57062,not yet assigned
+gnutls28,CVE-2011-3389,unimportant
+gnutls28,CVE-2026-127039,not yet assigned
+gnutls28,CVE-2026-127040,not yet assigned
+gnutls28,CVE-2026-127231,not yet assigned
+gnutls28,CVE-2026-67693,unimportant
+gnutls28,CVE-2026-88647,unimportant
+gnutls28,CVE-2026-88648,unimportant
+gnutls28,CVE-2026-95184,unimportant
+gnutls28,CVE-2026-95210,unimportant
+groff,TEMP-0000000-096B8D,not yet assigned
+grub2,CVE-2024-56738,not yet assigned
+grub2,CVE-2025-4382,not yet assigned
+grub2,CVE-2026-103945,not yet assigned
+grub2,CVE-2026-112713,not yet assigned
+grub2,CVE-2026-112817,not yet assigned
+grub2,CVE-2026-113747,not yet assigned
+grub2,CVE-2026-115872,not yet assigned
+grub2,CVE-2026-128418,not yet assigned
+grub2,CVE-2026-128419,not yet assigned
+grub2,CVE-2026-128421,not yet assigned
+grub2,CVE-2026-128422,not yet assigned
+grub2,CVE-2026-13017,not yet assigned
+grub2,CVE-2026-136524,not yet assigned
+grub2,CVE-2026-136678,not yet assigned
+grub2,CVE-2026-138620,not yet assigned
+grub2,CVE-2026-138623,not yet assigned
+grub2,CVE-2026-138643,not yet assigned
+grub2,CVE-2026-92728,not yet assigned
+gvfs,CVE-2026-84267,not yet assigned
+gvfs,CVE-2026-84268,not yet assigned
+gvfs,CVE-2026-84269,not yet assigned
+gvfs,CVE-2026-84270,not yet assigned
+gvfs,CVE-2026-88924,not yet assigned
+initramfs-tools,CVE-2008-4996,unimportant
+jbigkit,CVE-2017-9937,unimportant
+jinja2,CVE-2019-8341,unimportant
+kbd,CVE-2026-72693,not yet assigned
+krb5,CVE-2018-5709,unimportant
+krb5,CVE-2024-26458,unimportant
+krb5,CVE-2024-26461,unimportant
+krb5,CVE-2026-107708,not yet assigned
+krb5,CVE-2026-107778,not yet assigned
+krb5,CVE-2026-131917,not yet assigned
+krb5,CVE-2026-131918,not yet assigned
+krb5,CVE-2026-137717,not yet assigned
+krb5,CVE-2026-138338,not yet assigned
+krb5,CVE-2026-144713,not yet assigned
+krb5,CVE-2026-144714,not yet assigned
+krb5,CVE-2026-144716,not yet assigned
+lcms2,CVE-2025-29070,unimportant
+libblockdev,CVE-2026-111581,not yet assigned
+libfontenc,CVE-2026-109908,not yet assigned
+libgcrypt20,CVE-2018-6829,unimportant
+libgcrypt20,CVE-2024-2236,unimportant
+libglvnd,CVE-2023-45924,unimportant
+libpcap,CVE-2025-11961,not yet assigned
+libpcap,CVE-2026-0799,not yet assigned
+libpcap,CVE-2026-18238,unimportant
+libpcap,CVE-2026-18313,unimportant
+libpcap,CVE-2026-31911,not yet assigned
+libpcap,CVE-2026-31912,not yet assigned
+libpcap,CVE-2026-6244,not yet assigned
+libpcap,CVE-2026-6554,not yet assigned
+libpng1.6,CVE-2021-4214,unimportant
+libpng1.6,CVE-2026-3713,unimportant
+libsndfile,CVE-2024-50613,not yet assigned
+libsndfile,CVE-2026-109828,unimportant
+libsndfile,CVE-2026-37555,not yet assigned
+libsndfile,CVE-2026-88372,not yet assigned
+libsndfile,CVE-2026-88386,not yet assigned
+libtheora,CVE-2026-5673,unimportant
+libusb-1.0,CVE-2026-23679,not yet assigned
+libusb-1.0,CVE-2026-47104,not yet assigned
+libvorbis,CVE-2026-137078,not yet assigned
+libvorbis,CVE-2026-137079,not yet assigned
+libx11,CVE-2026-88806,not yet assigned
+libx11,CVE-2026-94283,not yet assigned
+libx11,CVE-2026-94284,not yet assigned
+libx11,CVE-2026-94285,not yet assigned
+libxfont,CVE-2026-109909,not yet assigned
+libxfont,CVE-2026-109920,not yet assigned
+libxfont,CVE-2026-44950,unimportant
+libxfont,CVE-2026-59679,unimportant
+libxi,CVE-2026-109089,not yet assigned
+libxi,CVE-2026-109090,not yet assigned
+libxi,CVE-2026-93541,not yet assigned
+libxi,CVE-2026-93542,not yet assigned
+libxi,CVE-2026-93543,not yet assigned
+libxi,CVE-2026-93544,not yet assigned
+libxi,CVE-2026-93545,not yet assigned
+libxi,CVE-2026-94281,not yet assigned
+libxi,CVE-2026-94282,not yet assigned
+libxml2,CVE-2026-11979,unimportant
+libxml2,CVE-2026-137067,not yet assigned
+libxml2,CVE-2026-137068,not yet assigned
+libxml2,CVE-2026-137069,not yet assigned
+libxml2,CVE-2026-137072,not yet assigned
+libxml2,CVE-2026-137073,unimportant
+libxml2,CVE-2026-137074,unimportant
+libxml2,CVE-2026-137075,not yet assigned
+libxml2,CVE-2026-137082,not yet assigned
+libxml2,CVE-2026-156182,not yet assigned
+libxml2,CVE-2026-6653,not yet assigned
+libxml2,CVE-2026-74860,not yet assigned
+libxml2,CVE-2026-76781,not yet assigned
+libxml2,CVE-2026-86138,not yet assigned
+libxml2,CVE-2026-86140,not yet assigned
+libxml2,CVE-2026-86141,not yet assigned
+libxml2,CVE-2026-86142,not yet assigned
+libxml2,CVE-2026-86143,not yet assigned
+libxml2,CVE-2026-86144,not yet assigned
+libxpm,CVE-2026-94287,not yet assigned
+libxrender,CVE-2026-88807,not yet assigned
+libxslt,CVE-2015-9019,unimportant
+libxslt,CVE-2025-10911,not yet assigned
+libxslt,CVE-2025-11731,not yet assigned
+libxtst,CVE-2026-109088,not yet assigned
+libxtst,CVE-2026-94286,not yet assigned
+libyaml,CVE-2026-44842,not yet assigned
+linux,CVE-2004-0230,unimportant
+linux,CVE-2005-3660,unimportant
+linux,CVE-2007-3719,unimportant
+linux,CVE-2008-2544,unimportant
+linux,CVE-2008-4609,unimportant
+linux,CVE-2010-4563,unimportant
+linux,CVE-2010-5321,unimportant
+linux,CVE-2011-4915,unimportant
+linux,CVE-2011-4916,unimportant
+linux,CVE-2011-4917,unimportant
+linux,CVE-2012-4542,unimportant
+linux,CVE-2013-7445,not yet assigned
+linux,CVE-2014-9892,unimportant
+linux,CVE-2014-9900,unimportant
+linux,CVE-2015-2877,unimportant
+linux,CVE-2016-10723,unimportant
+linux,CVE-2016-8660,unimportant
+linux,CVE-2017-0630,unimportant
+linux,CVE-2017-13693,unimportant
+linux,CVE-2017-13694,unimportant
+linux,CVE-2018-1121,unimportant
+linux,CVE-2018-12928,low
+linux,CVE-2018-17977,unimportant
+linux,CVE-2019-11191,unimportant
+linux,CVE-2019-12378,unimportant
+linux,CVE-2019-12379,unimportant
+linux,CVE-2019-12380,unimportant
+linux,CVE-2019-12381,unimportant
+linux,CVE-2019-12382,unimportant
+linux,CVE-2019-12455,unimportant
+linux,CVE-2019-12456,unimportant
+linux,CVE-2019-15213,not yet assigned
+linux,CVE-2019-16089,not yet assigned
+linux,CVE-2019-16229,unimportant
+linux,CVE-2019-16230,unimportant
+linux,CVE-2019-16231,unimportant
+linux,CVE-2019-16232,unimportant
+linux,CVE-2019-16233,unimportant
+linux,CVE-2019-16234,unimportant
+linux,CVE-2019-19070,unimportant
+linux,CVE-2019-19378,unimportant
+linux,CVE-2019-19449,not yet assigned
+linux,CVE-2019-19814,not yet assigned
+linux,CVE-2019-20794,not yet assigned
+linux,CVE-2020-11725,unimportant
+linux,CVE-2020-14304,not yet assigned
+linux,CVE-2020-35501,unimportant
+linux,CVE-2020-36694,not yet assigned
+linux,CVE-2021-26934,unimportant
+linux,CVE-2021-3714,unimportant
+linux,CVE-2021-3847,not yet assigned
+linux,CVE-2021-3864,not yet assigned
+linux,CVE-2022-0400,unimportant
+linux,CVE-2022-1247,unimportant
+linux,CVE-2022-25265,unimportant
+linux,CVE-2022-2961,unimportant
+linux,CVE-2022-3238,unimportant
+linux,CVE-2022-41848,unimportant
+linux,CVE-2022-44032,unimportant
+linux,CVE-2022-44033,unimportant
+linux,CVE-2022-4543,unimportant
+linux,CVE-2022-45884,unimportant
+linux,CVE-2022-45885,unimportant
+linux,CVE-2023-23039,unimportant
+linux,CVE-2023-26242,unimportant
+linux,CVE-2023-31081,unimportant
+linux,CVE-2023-31082,not yet assigned
+linux,CVE-2023-31085,unimportant
+linux,CVE-2023-3397,not yet assigned
+linux,CVE-2023-3640,unimportant
+linux,CVE-2023-37454,not yet assigned
+linux,CVE-2023-6238,not yet assigned
+linux,CVE-2023-6240,not yet assigned
+linux,CVE-2024-0564,unimportant
+linux,CVE-2024-21803,not yet assigned
+linux,CVE-2024-2193,not yet assigned
+linux,CVE-2024-21963,not yet assigned
+linux,CVE-2024-24864,not yet assigned
+linux,CVE-2024-25740,not yet assigned
+linux,CVE-2024-58015,not yet assigned
+linux,CVE-2025-21752,not yet assigned
+linux,CVE-2025-21949,not yet assigned
+linux,CVE-2025-37880,not yet assigned
+linux,CVE-2025-38036,not yet assigned
+linux,CVE-2025-38311,not yet assigned
+linux,CVE-2025-39762,not yet assigned
+linux,CVE-2025-39822,not yet assigned
+linux,CVE-2025-40025,not yet assigned
+linux,CVE-2025-40146,not yet assigned
+linux,CVE-2025-40217,not yet assigned
+linux,CVE-2025-40247,not yet assigned
+linux,CVE-2025-68304,not yet assigned
+linux,CVE-2025-68751,not yet assigned
+linux,CVE-2025-71188,not yet assigned
+linux,CVE-2025-71202,not yet assigned
+linux,CVE-2025-71302,not yet assigned
+linux,CVE-2025-71315,not yet assigned
+linux,CVE-2026-0004,not yet assigned
+linux,CVE-2026-100007,not yet assigned
+linux,CVE-2026-100053,not yet assigned
+linux,CVE-2026-100085,not yet assigned
+linux,CVE-2026-138833,not yet assigned
+linux,CVE-2026-138922,not yet assigned
+linux,CVE-2026-138944,not yet assigned
+linux,CVE-2026-139055,not yet assigned
+linux,CVE-2026-139079,not yet assigned
+linux,CVE-2026-139080,not yet assigned
+linux,CVE-2026-139082,not yet assigned
+linux,CVE-2026-139085,not yet assigned
+linux,CVE-2026-139104,not yet assigned
+linux,CVE-2026-139120,not yet assigned
+linux,CVE-2026-139138,not yet assigned
+linux,CVE-2026-139165,not yet assigned
+linux,CVE-2026-139188,not yet assigned
+linux,CVE-2026-139192,not yet assigned
+linux,CVE-2026-139193,not yet assigned
+linux,CVE-2026-139204,not yet assigned
+linux,CVE-2026-139226,not yet assigned
+linux,CVE-2026-139235,not yet assigned
+linux,CVE-2026-139237,not yet assigned
+linux,CVE-2026-139239,not yet assigned
+linux,CVE-2026-139270,not yet assigned
+linux,CVE-2026-139296,not yet assigned
+linux,CVE-2026-139299,not yet assigned
+linux,CVE-2026-139304,not yet assigned
+linux,CVE-2026-139310,not yet assigned
+linux,CVE-2026-139311,not yet assigned
+linux,CVE-2026-139321,not yet assigned
+linux,CVE-2026-139325,not yet assigned
+linux,CVE-2026-139402,not yet assigned
+linux,CVE-2026-139403,not yet assigned
+linux,CVE-2026-139452,not yet assigned
+linux,CVE-2026-139453,not yet assigned
+linux,CVE-2026-139454,not yet assigned
+linux,CVE-2026-139455,not yet assigned
+linux,CVE-2026-139550,not yet assigned
+linux,CVE-2026-139555,not yet assigned
+linux,CVE-2026-139565,not yet assigned
+linux,CVE-2026-139566,not yet assigned
+linux,CVE-2026-139606,not yet assigned
+linux,CVE-2026-139615,not yet assigned
+linux,CVE-2026-139636,not yet assigned
+linux,CVE-2026-139706,not yet assigned
+linux,CVE-2026-139738,not yet assigned
+linux,CVE-2026-139795,not yet assigned
+linux,CVE-2026-142814,not yet assigned
+linux,CVE-2026-142815,not yet assigned
+linux,CVE-2026-142898,not yet assigned
+linux,CVE-2026-142928,not yet assigned
+linux,CVE-2026-142930,not yet assigned
+linux,CVE-2026-142947,not yet assigned
+linux,CVE-2026-143038,not yet assigned
+linux,CVE-2026-143060,not yet assigned
+linux,CVE-2026-143085,not yet assigned
+linux,CVE-2026-143109,not yet assigned
+linux,CVE-2026-143220,not yet assigned
+linux,CVE-2026-143233,not yet assigned
+linux,CVE-2026-143261,not yet assigned
+linux,CVE-2026-143279,not yet assigned
+linux,CVE-2026-143299,not yet assigned
+linux,CVE-2026-143400,not yet assigned
+linux,CVE-2026-143574,not yet assigned
+linux,CVE-2026-143655,not yet assigned
+linux,CVE-2026-145909,not yet assigned
+linux,CVE-2026-145929,not yet assigned
+linux,CVE-2026-145952,not yet assigned
+linux,CVE-2026-145970,not yet assigned
+linux,CVE-2026-145989,not yet assigned
+linux,CVE-2026-146005,not yet assigned
+linux,CVE-2026-146009,not yet assigned
+linux,CVE-2026-146019,not yet assigned
+linux,CVE-2026-146023,not yet assigned
+linux,CVE-2026-146025,not yet assigned
+linux,CVE-2026-146029,not yet assigned
+linux,CVE-2026-146030,not yet assigned
+linux,CVE-2026-146036,not yet assigned
+linux,CVE-2026-146038,not yet assigned
+linux,CVE-2026-146041,not yet assigned
+linux,CVE-2026-146042,not yet assigned
+linux,CVE-2026-146043,not yet assigned
+linux,CVE-2026-146052,not yet assigned
+linux,CVE-2026-146061,not yet assigned
+linux,CVE-2026-146063,not yet assigned
+linux,CVE-2026-146076,not yet assigned
+linux,CVE-2026-146078,not yet assigned
+linux,CVE-2026-146083,not yet assigned
+linux,CVE-2026-146085,not yet assigned
+linux,CVE-2026-146101,not yet assigned
+linux,CVE-2026-146115,not yet assigned
+linux,CVE-2026-146116,not yet assigned
+linux,CVE-2026-146120,not yet assigned
+linux,CVE-2026-146128,not yet assigned
+linux,CVE-2026-146136,not yet assigned
+linux,CVE-2026-146144,not yet assigned
+linux,CVE-2026-146151,not yet assigned
+linux,CVE-2026-146155,not yet assigned
+linux,CVE-2026-146163,not yet assigned
+linux,CVE-2026-146167,not yet assigned
+linux,CVE-2026-146168,not yet assigned
+linux,CVE-2026-146173,not yet assigned
+linux,CVE-2026-146178,not yet assigned
+linux,CVE-2026-146180,not yet assigned
+linux,CVE-2026-146181,not yet assigned
+linux,CVE-2026-146189,not yet assigned
+linux,CVE-2026-146191,not yet assigned
+linux,CVE-2026-146192,not yet assigned
+linux,CVE-2026-146193,not yet assigned
+linux,CVE-2026-146208,not yet assigned
+linux,CVE-2026-146212,not yet assigned
+linux,CVE-2026-146214,not yet assigned
+linux,CVE-2026-146219,not yet assigned
+linux,CVE-2026-146242,not yet assigned
+linux,CVE-2026-146243,not yet assigned
+linux,CVE-2026-146244,not yet assigned
+linux,CVE-2026-146245,not yet assigned
+linux,CVE-2026-146247,not yet assigned
+linux,CVE-2026-146248,not yet assigned
+linux,CVE-2026-146249,not yet assigned
+linux,CVE-2026-146250,not yet assigned
+linux,CVE-2026-146251,not yet assigned
+linux,CVE-2026-146252,not yet assigned
+linux,CVE-2026-146253,not yet assigned
+linux,CVE-2026-146254,not yet assigned
+linux,CVE-2026-146263,not yet assigned
+linux,CVE-2026-146266,not yet assigned
+linux,CVE-2026-146267,not yet assigned
+linux,CVE-2026-146270,not yet assigned
+linux,CVE-2026-146271,not yet assigned
+linux,CVE-2026-146272,not yet assigned
+linux,CVE-2026-146273,not yet assigned
+linux,CVE-2026-146275,not yet assigned
+linux,CVE-2026-146276,not yet assigned
+linux,CVE-2026-146277,not yet assigned
+linux,CVE-2026-146278,not yet assigned
+linux,CVE-2026-146279,not yet assigned
+linux,CVE-2026-146280,not yet assigned
+linux,CVE-2026-146282,not yet assigned
+linux,CVE-2026-146283,not yet assigned
+linux,CVE-2026-146284,not yet assigned
+linux,CVE-2026-146288,not yet assigned
+linux,CVE-2026-146289,not yet assigned
+linux,CVE-2026-146291,not yet assigned
+linux,CVE-2026-146292,not yet assigned
+linux,CVE-2026-146294,not yet assigned
+linux,CVE-2026-146295,not yet assigned
+linux,CVE-2026-146296,not yet assigned
+linux,CVE-2026-146297,not yet assigned
+linux,CVE-2026-146298,not yet assigned
+linux,CVE-2026-146299,not yet assigned
+linux,CVE-2026-146300,not yet assigned
+linux,CVE-2026-146301,not yet assigned
+linux,CVE-2026-146302,not yet assigned
+linux,CVE-2026-146303,not yet assigned
+linux,CVE-2026-146311,not yet assigned
+linux,CVE-2026-146312,not yet assigned
+linux,CVE-2026-146313,not yet assigned
+linux,CVE-2026-146314,not yet assigned
+linux,CVE-2026-146315,not yet assigned
+linux,CVE-2026-146316,not yet assigned
+linux,CVE-2026-146317,not yet assigned
+linux,CVE-2026-146318,not yet assigned
+linux,CVE-2026-146319,not yet assigned
+linux,CVE-2026-146320,not yet assigned
+linux,CVE-2026-146321,not yet assigned
+linux,CVE-2026-146322,not yet assigned
+linux,CVE-2026-146323,not yet assigned
+linux,CVE-2026-146324,not yet assigned
+linux,CVE-2026-146325,not yet assigned
+linux,CVE-2026-146326,not yet assigned
+linux,CVE-2026-146327,not yet assigned
+linux,CVE-2026-146328,not yet assigned
+linux,CVE-2026-146329,not yet assigned
+linux,CVE-2026-146330,not yet assigned
+linux,CVE-2026-146331,not yet assigned
+linux,CVE-2026-146332,not yet assigned
+linux,CVE-2026-146333,not yet assigned
+linux,CVE-2026-146334,not yet assigned
+linux,CVE-2026-146335,not yet assigned
+linux,CVE-2026-146336,not yet assigned
+linux,CVE-2026-146337,not yet assigned
+linux,CVE-2026-146338,not yet assigned
+linux,CVE-2026-146339,not yet assigned
+linux,CVE-2026-146340,not yet assigned
+linux,CVE-2026-146341,not yet assigned
+linux,CVE-2026-146342,not yet assigned
+linux,CVE-2026-146343,not yet assigned
+linux,CVE-2026-146345,not yet assigned
+linux,CVE-2026-146346,not yet assigned
+linux,CVE-2026-146347,not yet assigned
+linux,CVE-2026-146348,not yet assigned
+linux,CVE-2026-146349,not yet assigned
+linux,CVE-2026-146350,not yet assigned
+linux,CVE-2026-146351,not yet assigned
+linux,CVE-2026-146352,not yet assigned
+linux,CVE-2026-146353,not yet assigned
+linux,CVE-2026-146354,not yet assigned
+linux,CVE-2026-146355,not yet assigned
+linux,CVE-2026-146356,not yet assigned
+linux,CVE-2026-146357,not yet assigned
+linux,CVE-2026-146359,not yet assigned
+linux,CVE-2026-146360,not yet assigned
+linux,CVE-2026-146366,not yet assigned
+linux,CVE-2026-146368,not yet assigned
+linux,CVE-2026-146369,not yet assigned
+linux,CVE-2026-146370,not yet assigned
+linux,CVE-2026-146371,not yet assigned
+linux,CVE-2026-146372,not yet assigned
+linux,CVE-2026-146373,not yet assigned
+linux,CVE-2026-146374,not yet assigned
+linux,CVE-2026-146375,not yet assigned
+linux,CVE-2026-146376,not yet assigned
+linux,CVE-2026-146377,not yet assigned
+linux,CVE-2026-146378,not yet assigned
+linux,CVE-2026-146379,not yet assigned
+linux,CVE-2026-146380,not yet assigned
+linux,CVE-2026-146382,not yet assigned
+linux,CVE-2026-146383,not yet assigned
+linux,CVE-2026-146384,not yet assigned
+linux,CVE-2026-146385,not yet assigned
+linux,CVE-2026-146386,not yet assigned
+linux,CVE-2026-146387,not yet assigned
+linux,CVE-2026-146388,not yet assigned
+linux,CVE-2026-146389,not yet assigned
+linux,CVE-2026-146390,not yet assigned
+linux,CVE-2026-146391,not yet assigned
+linux,CVE-2026-146392,not yet assigned
+linux,CVE-2026-146393,not yet assigned
+linux,CVE-2026-146394,not yet assigned
+linux,CVE-2026-146395,not yet assigned
+linux,CVE-2026-156708,not yet assigned
+linux,CVE-2026-156709,not yet assigned
+linux,CVE-2026-156712,not yet assigned
+linux,CVE-2026-156715,not yet assigned
+linux,CVE-2026-156716,not yet assigned
+linux,CVE-2026-156717,not yet assigned
+linux,CVE-2026-156718,not yet assigned
+linux,CVE-2026-156719,not yet assigned
+linux,CVE-2026-156720,not yet assigned
+linux,CVE-2026-156721,not yet assigned
+linux,CVE-2026-156722,not yet assigned
+linux,CVE-2026-156723,not yet assigned
+linux,CVE-2026-156724,not yet assigned
+linux,CVE-2026-156725,not yet assigned
+linux,CVE-2026-156726,not yet assigned
+linux,CVE-2026-156727,not yet assigned
+linux,CVE-2026-156730,not yet assigned
+linux,CVE-2026-156732,not yet assigned
+linux,CVE-2026-156733,not yet assigned
+linux,CVE-2026-156734,not yet assigned
+linux,CVE-2026-156735,not yet assigned
+linux,CVE-2026-156736,not yet assigned
+linux,CVE-2026-156737,not yet assigned
+linux,CVE-2026-156738,not yet assigned
+linux,CVE-2026-156739,not yet assigned
+linux,CVE-2026-156740,not yet assigned
+linux,CVE-2026-156741,not yet assigned
+linux,CVE-2026-156742,not yet assigned
+linux,CVE-2026-156743,not yet assigned
+linux,CVE-2026-156744,not yet assigned
+linux,CVE-2026-156745,not yet assigned
+linux,CVE-2026-156746,not yet assigned
+linux,CVE-2026-156747,not yet assigned
+linux,CVE-2026-156748,not yet assigned
+linux,CVE-2026-156749,not yet assigned
+linux,CVE-2026-156750,not yet assigned
+linux,CVE-2026-156751,not yet assigned
+linux,CVE-2026-156752,not yet assigned
+linux,CVE-2026-156753,not yet assigned
+linux,CVE-2026-156754,not yet assigned
+linux,CVE-2026-156755,not yet assigned
+linux,CVE-2026-156756,not yet assigned
+linux,CVE-2026-157350,not yet assigned
+linux,CVE-2026-157351,not yet assigned
+linux,CVE-2026-157352,not yet assigned
+linux,CVE-2026-157353,not yet assigned
+linux,CVE-2026-157354,not yet assigned
+linux,CVE-2026-157355,not yet assigned
+linux,CVE-2026-157356,not yet assigned
+linux,CVE-2026-157357,not yet assigned
+linux,CVE-2026-157359,not yet assigned
+linux,CVE-2026-157362,not yet assigned
+linux,CVE-2026-157363,not yet assigned
+linux,CVE-2026-157365,not yet assigned
+linux,CVE-2026-157366,not yet assigned
+linux,CVE-2026-157367,not yet assigned
+linux,CVE-2026-157368,not yet assigned
+linux,CVE-2026-157370,not yet assigned
+linux,CVE-2026-157371,not yet assigned
+linux,CVE-2026-157372,not yet assigned
+linux,CVE-2026-157373,not yet assigned
+linux,CVE-2026-157374,not yet assigned
+linux,CVE-2026-157376,not yet assigned
+linux,CVE-2026-157377,not yet assigned
+linux,CVE-2026-157378,not yet assigned
+linux,CVE-2026-157379,not yet assigned
+linux,CVE-2026-157380,not yet assigned
+linux,CVE-2026-157382,not yet assigned
+linux,CVE-2026-157383,not yet assigned
+linux,CVE-2026-157384,not yet assigned
+linux,CVE-2026-157385,not yet assigned
+linux,CVE-2026-157387,not yet assigned
+linux,CVE-2026-157388,not yet assigned
+linux,CVE-2026-157391,not yet assigned
+linux,CVE-2026-157392,not yet assigned
+linux,CVE-2026-157396,not yet assigned
+linux,CVE-2026-157399,not yet assigned
+linux,CVE-2026-157400,not yet assigned
+linux,CVE-2026-157403,not yet assigned
+linux,CVE-2026-157404,not yet assigned
+linux,CVE-2026-157405,not yet assigned
+linux,CVE-2026-157407,not yet assigned
+linux,CVE-2026-157408,not yet assigned
+linux,CVE-2026-157409,not yet assigned
+linux,CVE-2026-157410,not yet assigned
+linux,CVE-2026-157411,not yet assigned
+linux,CVE-2026-157412,not yet assigned
+linux,CVE-2026-157413,not yet assigned
+linux,CVE-2026-157416,not yet assigned
+linux,CVE-2026-157417,not yet assigned
+linux,CVE-2026-157418,not yet assigned
+linux,CVE-2026-157419,not yet assigned
+linux,CVE-2026-157420,not yet assigned
+linux,CVE-2026-157425,not yet assigned
+linux,CVE-2026-157426,not yet assigned
+linux,CVE-2026-157427,not yet assigned
+linux,CVE-2026-157428,not yet assigned
+linux,CVE-2026-157430,not yet assigned
+linux,CVE-2026-157431,not yet assigned
+linux,CVE-2026-157432,not yet assigned
+linux,CVE-2026-157433,not yet assigned
+linux,CVE-2026-157434,not yet assigned
+linux,CVE-2026-157436,not yet assigned
+linux,CVE-2026-157437,not yet assigned
+linux,CVE-2026-157438,not yet assigned
+linux,CVE-2026-157440,not yet assigned
+linux,CVE-2026-157441,not yet assigned
+linux,CVE-2026-157442,not yet assigned
+linux,CVE-2026-157443,not yet assigned
+linux,CVE-2026-157444,not yet assigned
+linux,CVE-2026-157445,not yet assigned
+linux,CVE-2026-157446,not yet assigned
+linux,CVE-2026-157447,not yet assigned
+linux,CVE-2026-157448,not yet assigned
+linux,CVE-2026-157449,not yet assigned
+linux,CVE-2026-157451,not yet assigned
+linux,CVE-2026-157452,not yet assigned
+linux,CVE-2026-157453,not yet assigned
+linux,CVE-2026-157454,not yet assigned
+linux,CVE-2026-157455,not yet assigned
+linux,CVE-2026-157456,not yet assigned
+linux,CVE-2026-157457,not yet assigned
+linux,CVE-2026-157458,not yet assigned
+linux,CVE-2026-157459,not yet assigned
+linux,CVE-2026-157461,not yet assigned
+linux,CVE-2026-157463,not yet assigned
+linux,CVE-2026-157464,not yet assigned
+linux,CVE-2026-157465,not yet assigned
+linux,CVE-2026-157466,not yet assigned
+linux,CVE-2026-157468,not yet assigned
+linux,CVE-2026-157469,not yet assigned
+linux,CVE-2026-157474,not yet assigned
+linux,CVE-2026-157476,not yet assigned
+linux,CVE-2026-157478,not yet assigned
+linux,CVE-2026-157479,not yet assigned
+linux,CVE-2026-157480,not yet assigned
+linux,CVE-2026-157481,not yet assigned
+linux,CVE-2026-157482,not yet assigned
+linux,CVE-2026-157483,not yet assigned
+linux,CVE-2026-157484,not yet assigned
+linux,CVE-2026-157485,not yet assigned
+linux,CVE-2026-157486,not yet assigned
+linux,CVE-2026-157487,not yet assigned
+linux,CVE-2026-157488,not yet assigned
+linux,CVE-2026-157489,not yet assigned
+linux,CVE-2026-157490,not yet assigned
+linux,CVE-2026-157491,not yet assigned
+linux,CVE-2026-157492,not yet assigned
+linux,CVE-2026-157493,not yet assigned
+linux,CVE-2026-157494,not yet assigned
+linux,CVE-2026-157495,not yet assigned
+linux,CVE-2026-157498,not yet assigned
+linux,CVE-2026-157499,not yet assigned
+linux,CVE-2026-157500,not yet assigned
+linux,CVE-2026-157501,not yet assigned
+linux,CVE-2026-157502,not yet assigned
+linux,CVE-2026-157503,not yet assigned
+linux,CVE-2026-157504,not yet assigned
+linux,CVE-2026-157505,not yet assigned
+linux,CVE-2026-157506,not yet assigned
+linux,CVE-2026-157507,not yet assigned
+linux,CVE-2026-157508,not yet assigned
+linux,CVE-2026-157509,not yet assigned
+linux,CVE-2026-157510,not yet assigned
+linux,CVE-2026-157512,not yet assigned
+linux,CVE-2026-157513,not yet assigned
+linux,CVE-2026-157514,not yet assigned
+linux,CVE-2026-157515,not yet assigned
+linux,CVE-2026-157517,not yet assigned
+linux,CVE-2026-157518,not yet assigned
+linux,CVE-2026-157519,not yet assigned
+linux,CVE-2026-157521,not yet assigned
+linux,CVE-2026-157523,not yet assigned
+linux,CVE-2026-157524,not yet assigned
+linux,CVE-2026-157525,not yet assigned
+linux,CVE-2026-157526,not yet assigned
+linux,CVE-2026-157527,not yet assigned
+linux,CVE-2026-157528,not yet assigned
+linux,CVE-2026-157529,not yet assigned
+linux,CVE-2026-157530,not yet assigned
+linux,CVE-2026-157531,not yet assigned
+linux,CVE-2026-157532,not yet assigned
+linux,CVE-2026-157533,not yet assigned
+linux,CVE-2026-157536,not yet assigned
+linux,CVE-2026-157539,not yet assigned
+linux,CVE-2026-157540,not yet assigned
+linux,CVE-2026-157541,not yet assigned
+linux,CVE-2026-157544,not yet assigned
+linux,CVE-2026-157545,not yet assigned
+linux,CVE-2026-157546,not yet assigned
+linux,CVE-2026-157547,not yet assigned
+linux,CVE-2026-157548,not yet assigned
+linux,CVE-2026-157549,not yet assigned
+linux,CVE-2026-157550,not yet assigned
+linux,CVE-2026-157551,not yet assigned
+linux,CVE-2026-157552,not yet assigned
+linux,CVE-2026-157553,not yet assigned
+linux,CVE-2026-157554,not yet assigned
+linux,CVE-2026-157555,not yet assigned
+linux,CVE-2026-157556,not yet assigned
+linux,CVE-2026-157557,not yet assigned
+linux,CVE-2026-157558,not yet assigned
+linux,CVE-2026-157561,not yet assigned
+linux,CVE-2026-157562,not yet assigned
+linux,CVE-2026-157563,not yet assigned
+linux,CVE-2026-157564,not yet assigned
+linux,CVE-2026-157565,not yet assigned
+linux,CVE-2026-157566,not yet assigned
+linux,CVE-2026-157567,not yet assigned
+linux,CVE-2026-157568,not yet assigned
+linux,CVE-2026-157569,not yet assigned
+linux,CVE-2026-157572,not yet assigned
+linux,CVE-2026-157573,not yet assigned
+linux,CVE-2026-157574,not yet assigned
+linux,CVE-2026-157575,not yet assigned
+linux,CVE-2026-157576,not yet assigned
+linux,CVE-2026-157577,not yet assigned
+linux,CVE-2026-157578,not yet assigned
+linux,CVE-2026-157579,not yet assigned
+linux,CVE-2026-157580,not yet assigned
+linux,CVE-2026-157582,not yet assigned
+linux,CVE-2026-157583,not yet assigned
+linux,CVE-2026-157584,not yet assigned
+linux,CVE-2026-157585,not yet assigned
+linux,CVE-2026-157586,not yet assigned
+linux,CVE-2026-157587,not yet assigned
+linux,CVE-2026-157588,not yet assigned
+linux,CVE-2026-157589,not yet assigned
+linux,CVE-2026-157590,not yet assigned
+linux,CVE-2026-157591,not yet assigned
+linux,CVE-2026-157592,not yet assigned
+linux,CVE-2026-157593,not yet assigned
+linux,CVE-2026-157594,not yet assigned
+linux,CVE-2026-157596,not yet assigned
+linux,CVE-2026-157597,not yet assigned
+linux,CVE-2026-157598,not yet assigned
+linux,CVE-2026-157599,not yet assigned
+linux,CVE-2026-157600,not yet assigned
+linux,CVE-2026-157601,not yet assigned
+linux,CVE-2026-157602,not yet assigned
+linux,CVE-2026-157603,not yet assigned
+linux,CVE-2026-157604,not yet assigned
+linux,CVE-2026-157605,not yet assigned
+linux,CVE-2026-157606,not yet assigned
+linux,CVE-2026-157607,not yet assigned
+linux,CVE-2026-157608,not yet assigned
+linux,CVE-2026-157609,not yet assigned
+linux,CVE-2026-157611,not yet assigned
+linux,CVE-2026-157612,not yet assigned
+linux,CVE-2026-157613,not yet assigned
+linux,CVE-2026-157614,not yet assigned
+linux,CVE-2026-157615,not yet assigned
+linux,CVE-2026-157616,not yet assigned
+linux,CVE-2026-157617,not yet assigned
+linux,CVE-2026-157618,not yet assigned
+linux,CVE-2026-157620,not yet assigned
+linux,CVE-2026-157621,not yet assigned
+linux,CVE-2026-157622,not yet assigned
+linux,CVE-2026-157624,not yet assigned
+linux,CVE-2026-157625,not yet assigned
+linux,CVE-2026-157626,not yet assigned
+linux,CVE-2026-157627,not yet assigned
+linux,CVE-2026-157628,not yet assigned
+linux,CVE-2026-157629,not yet assigned
+linux,CVE-2026-157630,not yet assigned
+linux,CVE-2026-157631,not yet assigned
+linux,CVE-2026-157632,not yet assigned
+linux,CVE-2026-157633,not yet assigned
+linux,CVE-2026-157634,not yet assigned
+linux,CVE-2026-157635,not yet assigned
+linux,CVE-2026-157636,not yet assigned
+linux,CVE-2026-157637,not yet assigned
+linux,CVE-2026-157638,not yet assigned
+linux,CVE-2026-157639,not yet assigned
+linux,CVE-2026-157640,not yet assigned
+linux,CVE-2026-157641,not yet assigned
+linux,CVE-2026-157642,not yet assigned
+linux,CVE-2026-157643,not yet assigned
+linux,CVE-2026-157644,not yet assigned
+linux,CVE-2026-157647,not yet assigned
+linux,CVE-2026-157648,not yet assigned
+linux,CVE-2026-157649,not yet assigned
+linux,CVE-2026-157650,not yet assigned
+linux,CVE-2026-157651,not yet assigned
+linux,CVE-2026-157652,not yet assigned
+linux,CVE-2026-157653,not yet assigned
+linux,CVE-2026-157654,not yet assigned
+linux,CVE-2026-157655,not yet assigned
+linux,CVE-2026-157656,not yet assigned
+linux,CVE-2026-157659,not yet assigned
+linux,CVE-2026-157660,not yet assigned
+linux,CVE-2026-157661,not yet assigned
+linux,CVE-2026-157662,not yet assigned
+linux,CVE-2026-157663,not yet assigned
+linux,CVE-2026-157664,not yet assigned
+linux,CVE-2026-157665,not yet assigned
+linux,CVE-2026-157666,not yet assigned
+linux,CVE-2026-157667,not yet assigned
+linux,CVE-2026-157668,not yet assigned
+linux,CVE-2026-157669,not yet assigned
+linux,CVE-2026-157670,not yet assigned
+linux,CVE-2026-157671,not yet assigned
+linux,CVE-2026-157672,not yet assigned
+linux,CVE-2026-157673,not yet assigned
+linux,CVE-2026-157674,not yet assigned
+linux,CVE-2026-157675,not yet assigned
+linux,CVE-2026-157676,not yet assigned
+linux,CVE-2026-157677,not yet assigned
+linux,CVE-2026-157678,not yet assigned
+linux,CVE-2026-157680,not yet assigned
+linux,CVE-2026-157681,not yet assigned
+linux,CVE-2026-157682,not yet assigned
+linux,CVE-2026-157685,not yet assigned
+linux,CVE-2026-157689,not yet assigned
+linux,CVE-2026-157690,not yet assigned
+linux,CVE-2026-157691,not yet assigned
+linux,CVE-2026-157692,not yet assigned
+linux,CVE-2026-157693,not yet assigned
+linux,CVE-2026-23102,not yet assigned
+linux,CVE-2026-23152,not yet assigned
+linux,CVE-2026-23265,not yet assigned
+linux,CVE-2026-23348,not yet assigned
+linux,CVE-2026-31435,not yet assigned
+linux,CVE-2026-31536,not yet assigned
+linux,CVE-2026-31537,not yet assigned
+linux,CVE-2026-31568,not yet assigned
+linux,CVE-2026-31591,not yet assigned
+linux,CVE-2026-31692,not yet assigned
+linux,CVE-2026-31777,not yet assigned
+linux,CVE-2026-43029,not yet assigned
+linux,CVE-2026-43115,not yet assigned
+linux,CVE-2026-43301,not yet assigned
+linux,CVE-2026-43326,not yet assigned
+linux,CVE-2026-43416,not yet assigned
+linux,CVE-2026-46017,not yet assigned
+linux,CVE-2026-46096,not yet assigned
+linux,CVE-2026-46147,not yet assigned
+linux,CVE-2026-46153,not yet assigned
+linux,CVE-2026-46279,not yet assigned
+linux,CVE-2026-46314,not yet assigned
+linux,CVE-2026-46317,not yet assigned
+linux,CVE-2026-52953,not yet assigned
+linux,CVE-2026-52994,not yet assigned
+linux,CVE-2026-53106,not yet assigned
+linux,CVE-2026-53107,not yet assigned
+linux,CVE-2026-63819,not yet assigned
+linux,CVE-2026-63858,not yet assigned
+linux,CVE-2026-63941,not yet assigned
+linux,CVE-2026-64066,not yet assigned
+linux,CVE-2026-64067,not yet assigned
+linux,CVE-2026-64078,not yet assigned
+linux,CVE-2026-64160,not yet assigned
+linux,CVE-2026-64212,not yet assigned
+linux,CVE-2026-64255,not yet assigned
+linux,CVE-2026-64520,not yet assigned
+linux,CVE-2026-68086,not yet assigned
+linux,CVE-2026-68382,not yet assigned
+linux,CVE-2026-72042,not yet assigned
+linux,CVE-2026-72355,not yet assigned
+linux,CVE-2026-72365,not yet assigned
+linux,CVE-2026-72454,not yet assigned
+linux,CVE-2026-74314,not yet assigned
+linux,CVE-2026-74324,not yet assigned
+linux,CVE-2026-74337,not yet assigned
+linux,CVE-2026-74342,not yet assigned
+linux,CVE-2026-74354,not yet assigned
+linux,CVE-2026-74560,not yet assigned
+linux,CVE-2026-74638,not yet assigned
+linux,CVE-2026-80579,not yet assigned
+linux,CVE-2026-80580,not yet assigned
+linux,CVE-2026-80670,not yet assigned
+linux,CVE-2026-80721,not yet assigned
+linux,CVE-2026-80785,not yet assigned
+linux,CVE-2026-80872,not yet assigned
+linux,CVE-2026-80899,not yet assigned
+linux,CVE-2026-89610,not yet assigned
+linux,CVE-2026-89611,not yet assigned
+linux,CVE-2026-89632,not yet assigned
+linux,CVE-2026-89637,not yet assigned
+linux,CVE-2026-89639,not yet assigned
+linux,CVE-2026-89675,not yet assigned
+linux,CVE-2026-89722,not yet assigned
+linux,CVE-2026-89826,not yet assigned
+linux,CVE-2026-89862,not yet assigned
+linux,CVE-2026-90040,not yet assigned
+linux,CVE-2026-90098,not yet assigned
+linux,CVE-2026-90211,not yet assigned
+linux,CVE-2026-90261,not yet assigned
+linux,CVE-2026-90306,not yet assigned
+linux,CVE-2026-90315,not yet assigned
+linux,CVE-2026-90317,not yet assigned
+linux,CVE-2026-90379,not yet assigned
+linux,CVE-2026-90401,not yet assigned
+linux,CVE-2026-92493,not yet assigned
+linux,CVE-2026-92500,not yet assigned
+linux,CVE-2026-92518,not yet assigned
+linux,CVE-2026-93047,not yet assigned
+linux,CVE-2026-93099,not yet assigned
+linux,CVE-2026-93154,not yet assigned
+linux,CVE-2026-93237,not yet assigned
+linux,CVE-2026-93276,not yet assigned
+linux,CVE-2026-97499,not yet assigned
+linux,CVE-2026-97526,not yet assigned
+linux,CVE-2026-97563,not yet assigned
+linux,CVE-2026-97565,not yet assigned
+linux,CVE-2026-98087,not yet assigned
+linux,CVE-2026-98115,not yet assigned
+linux,CVE-2026-98118,not yet assigned
+linux,CVE-2026-98119,not yet assigned
+linux,CVE-2026-98125,not yet assigned
+linux,CVE-2026-98162,not yet assigned
+linux,CVE-2026-98273,not yet assigned
+linux,CVE-2026-98277,not yet assigned
+linux,CVE-2026-98279,not yet assigned
+linux,CVE-2026-98284,not yet assigned
+linux,CVE-2026-98285,not yet assigned
+linux,CVE-2026-98286,not yet assigned
+linux,CVE-2026-98288,not yet assigned
+linux,CVE-2026-98289,not yet assigned
+linux,CVE-2026-98292,not yet assigned
+linux,CVE-2026-98294,not yet assigned
+linux,CVE-2026-98296,not yet assigned
+linux,CVE-2026-98304,not yet assigned
+linux,CVE-2026-98313,not yet assigned
+linux,CVE-2026-98317,not yet assigned
+linux,CVE-2026-98321,not yet assigned
+linux,CVE-2026-98330,not yet assigned
+linux,CVE-2026-98332,not yet assigned
+linux,CVE-2026-98333,not yet assigned
+linux,CVE-2026-98338,not yet assigned
+linux,CVE-2026-98341,not yet assigned
+linux,CVE-2026-98355,not yet assigned
+linux,CVE-2026-98376,not yet assigned
+linux,CVE-2026-98389,not yet assigned
+linux,CVE-2026-98393,not yet assigned
+linux,CVE-2026-98420,not yet assigned
+linux,CVE-2026-98424,not yet assigned
+linux,CVE-2026-98431,not yet assigned
+linux,CVE-2026-98436,not yet assigned
+linux,CVE-2026-98444,not yet assigned
+linux,CVE-2026-98471,not yet assigned
+linux,CVE-2026-98551,not yet assigned
+linux,CVE-2026-98556,not yet assigned
+linux,CVE-2026-98558,not yet assigned
+linux,CVE-2026-98589,not yet assigned
+linux,CVE-2026-98599,not yet assigned
+linux,CVE-2026-98616,not yet assigned
+linux,CVE-2026-98628,not yet assigned
+linux,CVE-2026-98652,not yet assigned
+linux,CVE-2026-98740,not yet assigned
+linux,CVE-2026-98747,not yet assigned
+linux,CVE-2026-98789,not yet assigned
+linux,CVE-2026-98795,not yet assigned
+linux,CVE-2026-98799,not yet assigned
+linux,CVE-2026-98800,not yet assigned
+linux,CVE-2026-98802,not yet assigned
+linux,CVE-2026-98803,not yet assigned
+linux,CVE-2026-98810,not yet assigned
+linux,CVE-2026-98813,not yet assigned
+linux,CVE-2026-98814,not yet assigned
+linux,CVE-2026-98815,not yet assigned
+linux,CVE-2026-98816,not yet assigned
+linux,CVE-2026-98820,not yet assigned
+linux,CVE-2026-98824,not yet assigned
+linux,CVE-2026-98829,not yet assigned
+linux,CVE-2026-98839,not yet assigned
+linux,CVE-2026-98843,not yet assigned
+linux,CVE-2026-98874,not yet assigned
+linux,CVE-2026-98875,not yet assigned
+linux,CVE-2026-98878,not yet assigned
+linux,CVE-2026-98883,not yet assigned
+linux,CVE-2026-98894,not yet assigned
+linux,CVE-2026-98897,not yet assigned
+linux,CVE-2026-98914,not yet assigned
+linux,CVE-2026-98917,not yet assigned
+linux,CVE-2026-98924,not yet assigned
+linux,CVE-2026-98926,not yet assigned
+linux,CVE-2026-98929,not yet assigned
+linux,CVE-2026-98932,not yet assigned
+linux,CVE-2026-98942,not yet assigned
+linux,CVE-2026-98946,not yet assigned
+linux,CVE-2026-98951,not yet assigned
+linux,CVE-2026-98954,not yet assigned
+linux,CVE-2026-98958,not yet assigned
+linux,CVE-2026-98966,not yet assigned
+linux,CVE-2026-98972,not yet assigned
+linux,CVE-2026-98983,not yet assigned
+linux,CVE-2026-98999,not yet assigned
+linux,CVE-2026-99125,not yet assigned
+linux,CVE-2026-99189,not yet assigned
+linux,CVE-2026-99208,not yet assigned
+linux,CVE-2026-99209,not yet assigned
+linux,CVE-2026-99215,not yet assigned
+linux,CVE-2026-99369,not yet assigned
+linux,CVE-2026-99380,not yet assigned
+linux,CVE-2026-99381,not yet assigned
+linux,CVE-2026-99447,not yet assigned
+linux,CVE-2026-99472,not yet assigned
+linux,CVE-2026-99493,not yet assigned
+linux,CVE-2026-99586,not yet assigned
+linux,CVE-2026-99652,not yet assigned
+linux,CVE-2026-99664,not yet assigned
+linux,CVE-2026-99792,not yet assigned
+linux,CVE-2026-99860,not yet assigned
+linux,CVE-2026-99873,not yet assigned
+linux,CVE-2026-99906,not yet assigned
+linux,CVE-2026-99934,not yet assigned
+linux,CVE-2026-99975,not yet assigned
+linux,TEMP-0000000-F7A20F,unimportant
+live-boot,CVE-2026-89169,unimportant
+llvm-toolchain-19,CVE-2024-7883,not yet assigned
+llvm-toolchain-19,CVE-2026-13573,unimportant
+llvm-toolchain-19,CVE-2026-13574,unimportant
+lmdb,CVE-2019-16224,not yet assigned
+lmdb,CVE-2019-16225,not yet assigned
+lmdb,CVE-2019-16226,not yet assigned
+lmdb,CVE-2019-16227,not yet assigned
+lmdb,CVE-2019-16228,not yet assigned
+lmdb,CVE-2026-22185,not yet assigned
+lvm2,CVE-2026-19617,unimportant
+lxml,CVE-2026-41066,not yet assigned
+lxml,CVE-2026-49825,not yet assigned
+mesa,CVE-2023-45913,unimportant
+mesa,CVE-2023-45919,unimportant
+mesa,CVE-2023-45922,unimportant
+mesa,CVE-2023-45931,unimportant
+mistune,CVE-2026-115347,not yet assigned
+mistune,CVE-2026-115348,not yet assigned
+mistune,CVE-2026-115349,not yet assigned
+mistune,CVE-2026-115350,not yet assigned
+mistune,CVE-2026-115351,not yet assigned
+mistune,CVE-2026-115352,not yet assigned
+mistune,CVE-2026-115353,not yet assigned
+mistune,CVE-2026-115354,not yet assigned
+mistune,CVE-2026-115355,not yet assigned
+mistune,CVE-2026-121438,not yet assigned
+mistune,CVE-2026-150662,not yet assigned
+mistune,CVE-2026-33079,not yet assigned
+mistune,CVE-2026-44708,not yet assigned
+mistune,CVE-2026-44896,not yet assigned
+mistune,CVE-2026-44897,not yet assigned
+mistune,CVE-2026-44898,not yet assigned
+mistune,CVE-2026-44899,not yet assigned
+mistune,CVE-2026-49851,not yet assigned
+mistune,CVE-2026-59922,not yet assigned
+mistune,CVE-2026-59923,not yet assigned
+mistune,CVE-2026-59924,not yet assigned
+mistune,CVE-2026-59925,not yet assigned
+mistune,CVE-2026-59926,not yet assigned
+mistune,CVE-2026-59927,not yet assigned
+mistune,CVE-2026-59928,not yet assigned
+mistune,CVE-2026-59929,not yet assigned
+mistune,CVE-2026-59930,not yet assigned
+mistune,CVE-2026-76098,not yet assigned
+mistune,CVE-2026-97698,not yet assigned
+mistune,CVE-2026-97699,not yet assigned
+modemmanager,CVE-2026-155562,not yet assigned
+modemmanager,CVE-2026-156493,not yet assigned
+modemmanager,CVE-2026-95622,not yet assigned
+mtools,CVE-2026-118384,not yet assigned
+mtools,CVE-2026-137327,unimportant
+ncurses,CVE-2025-6141,not yet assigned
+ncurses,CVE-2025-69720,not yet assigned
+network-manager,CVE-2025-9615,not yet assigned
+network-manager,CVE-2026-10805,not yet assigned
+network-manager,CVE-2026-132787,not yet assigned
+network-manager,CVE-2026-135229,not yet assigned
+nmap,CVE-2018-15173,unimportant
+nmap,CVE-2026-137977,unimportant
+nmap,CVE-2026-137978,unimportant
+nmap,CVE-2026-137979,unimportant
+nmap,CVE-2026-58058,unimportant
+nmap,CVE-2026-72712,unimportant
+nmap,CVE-2026-81405,unimportant
+nmap,CVE-2026-81406,unimportant
+nmap,CVE-2026-81407,not yet assigned
+nmap,CVE-2026-81408,unimportant
+nmap,CVE-2026-81409,unimportant
+nmap,CVE-2026-81410,unimportant
+nmap,CVE-2026-81411,unimportant
+nmap,CVE-2026-81412,unimportant
+nmap,CVE-2026-81413,unimportant
+nmap,CVE-2026-81414,unimportant
+nmap,CVE-2026-81415,unimportant
+nmap,CVE-2026-81416,unimportant
+nmap,CVE-2026-81417,unimportant
+nmap,CVE-2026-81418,unimportant
+nmap,CVE-2026-81419,unimportant
+nss,CVE-2017-11695,unimportant
+nss,CVE-2017-11696,unimportant
+nss,CVE-2017-11697,unimportant
+nss,CVE-2017-11698,unimportant
+numpy,CVE-2021-34141,unimportant
+numpy,CVE-2021-41495,unimportant
+numpy,CVE-2021-41496,unimportant
+nvidia-graphics-drivers,CVE-2025-23279,not yet assigned
+nvidia-graphics-drivers,CVE-2025-23280,not yet assigned
+nvidia-graphics-drivers,CVE-2025-23282,not yet assigned
+nvidia-graphics-drivers,CVE-2025-23286,not yet assigned
+nvidia-graphics-drivers,CVE-2025-23300,not yet assigned
+nvidia-graphics-drivers,CVE-2025-23330,not yet assigned
+nvidia-graphics-drivers,CVE-2025-23332,not yet assigned
+nvidia-graphics-drivers,CVE-2025-23345,not yet assigned
+nvidia-graphics-drivers,CVE-2025-33219,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47489,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47491,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47492,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47494,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47496,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47500,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47501,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47503,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47504,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47506,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47507,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47508,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47509,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47510,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47511,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47512,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47513,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47514,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47515,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47516,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47517,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47518,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47522,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47523,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47524,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47525,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47526,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47527,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47528,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47529,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47530,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47531,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47532,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47533,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47534,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47537,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47538,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47540,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47542,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47543,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47545,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47546,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47547,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47548,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47549,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47551,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47552,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47553,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47554,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47555,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47556,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47557,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47558,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47559,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47560,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47561,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47562,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47563,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47565,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47566,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47567,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47568,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47569,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47586,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47587,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47588,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47589,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47590,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47591,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47592,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47594,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47595,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47596,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47597,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47598,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47599,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47600,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47601,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47602,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47603,not yet assigned
+nvidia-graphics-drivers,CVE-2026-47604,not yet assigned
+nvidia-graphics-drivers,CVE-2026-65152,not yet assigned
+openldap,CVE-2015-3276,unimportant
+openldap,CVE-2017-14159,unimportant
+openldap,CVE-2017-17740,unimportant
+openldap,CVE-2020-15719,unimportant
+openldap,CVE-2026-22185,unimportant
+openssh,CVE-2007-2243,unimportant
+openssh,CVE-2007-2768,unimportant
+openssh,CVE-2008-3234,unimportant
+openssh,CVE-2016-20012,unimportant
+openssh,CVE-2018-15919,unimportant
+openssh,CVE-2019-6110,unimportant
+openssh,CVE-2020-14145,unimportant
+openssh,CVE-2020-15778,unimportant
+openssh,CVE-2026-106552,not yet assigned
+openssh,CVE-2026-106553,not yet assigned
+openssh,CVE-2026-106555,not yet assigned
+openssh,CVE-2026-106582,not yet assigned
+openssh,CVE-2026-106583,not yet assigned
+openssh,CVE-2026-106584,unimportant
+openssh,CVE-2026-106585,not yet assigned
+openssh,CVE-2026-106586,not yet assigned
+openssh,CVE-2026-106587,not yet assigned
+openssh,CVE-2026-123158,unimportant
+openssh,CVE-2026-55654,not yet assigned
+openssh,CVE-2026-59995,not yet assigned
+openssh,CVE-2026-59996,not yet assigned
+openssh,CVE-2026-59997,not yet assigned
+openssh,CVE-2026-59998,not yet assigned
+openssh,CVE-2026-59999,not yet assigned
+openssh,CVE-2026-60000,not yet assigned
+openssh,CVE-2026-60001,not yet assigned
+openssh,CVE-2026-60002,not yet assigned
+openssh,CVE-2026-73281,not yet assigned
+openssh,CVE-2026-73282,not yet assigned
+openssh,CVE-2026-73283,not yet assigned
+openssl,CVE-2026-121481,not yet assigned
+openssl,CVE-2026-95690,not yet assigned
+p11-kit,CVE-2026-13757,not yet assigned
+p11-kit,CVE-2026-18938,not yet assigned
+pandas,CVE-2020-13091,unimportant
+pango1.0,CVE-2026-147322,not yet assigned
+pango1.0,CVE-2026-147323,not yet assigned
+perl,CVE-2011-4116,unimportant
+perl,CVE-2026-139841,not yet assigned
+perl,CVE-2026-139842,not yet assigned
+perl,CVE-2026-139843,not yet assigned
+perl,CVE-2026-139845,not yet assigned
+perl,CVE-2026-148636,not yet assigned
+perl,CVE-2026-151128,not yet assigned
+perl,CVE-2026-151129,not yet assigned
+perl,CVE-2026-15534,not yet assigned
+perl,CVE-2026-40558,not yet assigned
+perl,CVE-2026-82560,not yet assigned
+perl,CVE-2026-9538,not yet assigned
+pixman,CVE-2023-37769,unimportant
+policykit-1,CVE-2025-7519,unimportant
+policykit-1,CVE-2026-4897,not yet assigned
+python-apt,CVE-2025-6966,not yet assigned
+python-certifi,CVE-2026-144304,unimportant
+python-click,CVE-2026-7246,not yet assigned
+python-urllib3,CVE-2025-66471,not yet assigned
+python-urllib3,CVE-2026-97687,not yet assigned
+python-urllib3,CVE-2026-97689,not yet assigned
+python3.13,CVE-2025-12781,not yet assigned
+python3.13,CVE-2025-15366,not yet assigned
+python3.13,CVE-2025-15367,not yet assigned
+python3.13,CVE-2026-103995,not yet assigned
+python3.13,CVE-2026-114583,not yet assigned
+python3.13,CVE-2026-115557,unimportant
+python3.13,CVE-2026-115559,not yet assigned
+python3.13,CVE-2026-115791,not yet assigned
+python3.13,CVE-2026-116566,not yet assigned
+python3.13,CVE-2026-12003,unimportant
+python3.13,CVE-2026-12345,not yet assigned
+python3.13,CVE-2026-124249,not yet assigned
+python3.13,CVE-2026-147483,not yet assigned
+python3.13,CVE-2026-15308,not yet assigned
+python3.13,CVE-2026-15310,not yet assigned
+python3.13,CVE-2026-15806,not yet assigned
+python3.13,CVE-2026-16052,not yet assigned
+python3.13,CVE-2026-17084,not yet assigned
+python3.13,CVE-2026-18503,not yet assigned
+python3.13,CVE-2026-19445,not yet assigned
+python3.13,CVE-2026-19552,not yet assigned
+python3.13,CVE-2026-19553,not yet assigned
+python3.13,CVE-2026-19672,not yet assigned
+python3.13,CVE-2026-3479,unimportant
+python3.13,CVE-2026-7210,not yet assigned
+python3.13,CVE-2026-82049,not yet assigned
+python3.13,CVE-2026-87910,not yet assigned
+requests,CVE-2026-25645,not yet assigned
+ruby-json,CVE-2026-141523,not yet assigned
+ruby-json,CVE-2026-54696,not yet assigned
+ruby3.3,CVE-2025-43857,not yet assigned
+samba,CVE-2026-120376,not yet assigned
+samba,CVE-2026-125633,not yet assigned
+samba,CVE-2026-125634,not yet assigned
+samba,CVE-2026-135107,not yet assigned
+samba,CVE-2026-135109,not yet assigned
+shadow,CVE-2007-5686,unimportant
+shadow,CVE-2024-56433,not yet assigned
+shadow,TEMP-0628843-DBAD28,unimportant
+shim,CVE-2026-154626,not yet assigned
+shim,CVE-2026-155269,not yet assigned
+shim,CVE-2026-155352,not yet assigned
+shim,CVE-2026-19411,unimportant
+squashfs-tools,CVE-2026-150695,unimportant
+sudo,CVE-2005-1119,unimportant
+sudo,CVE-2026-82474,unimportant
+systemd,CVE-2013-4392,unimportant
+systemd,CVE-2023-31437,unimportant
+systemd,CVE-2023-31438,unimportant
+systemd,CVE-2023-31439,unimportant
+systemd,CVE-2026-15059,not yet assigned
+systemd,CVE-2026-16742,not yet assigned
+tcpdump,CVE-2018-19519,unimportant
+tcpdump,CVE-2019-1010220,unimportant
+thunar,CVE-2018-18398,unimportant
+thunar,TEMP-0517020-915121,unimportant
+tiff,CVE-2017-16232,unimportant
+tiff,CVE-2018-10126,unimportant
+tiff,CVE-2022-1210,unimportant
+tiff,CVE-2025-61143,unimportant
+tiff,CVE-2025-61144,unimportant
+tiff,CVE-2025-61145,unimportant
+tiff,CVE-2025-8176,unimportant
+tiff,CVE-2025-8177,unimportant
+tiff,CVE-2025-8534,unimportant
+tiff,CVE-2026-18495,not yet assigned
+tiff,CVE-2026-36849,not yet assigned
+tiff,CVE-2026-52490,not yet assigned
+tiff,CVE-2026-52491,unimportant
+tiff,CVE-2026-52492,unimportant
+udisks2,CVE-2026-19567,not yet assigned
+util-linux,CVE-2022-0563,unimportant
+util-linux,CVE-2026-3184,not yet assigned
+util-linux,CVE-2026-76642,not yet assigned
+util-linux,CVE-2026-78408,not yet assigned
+util-linux,CVE-2026-78409,not yet assigned
+util-linux,CVE-2026-78410,not yet assigned
+wget,CVE-2021-31879,not yet assigned
+wget,CVE-2026-15146,not yet assigned
+wget,CVE-2026-16599,unimportant
+wget,CVE-2026-58469,not yet assigned
+wget,CVE-2026-58470,not yet assigned
+wget,CVE-2026-58471,not yet assigned
+wget,CVE-2026-58472,not yet assigned
+x11-xkb-utils,CVE-2018-15853,unimportant
+x11-xkb-utils,CVE-2018-15859,unimportant
+x11-xkb-utils,CVE-2018-15861,unimportant
+x11-xkb-utils,CVE-2018-15863,unimportant
+xorg-server,CVE-2023-5574,not yet assigned
+xorg-server,CVE-2026-109091,not yet assigned
+xorg-server,CVE-2026-109092,not yet assigned
+xorg-server,CVE-2026-109093,not yet assigned
+xorg-server,CVE-2026-109094,not yet assigned
+xorg-server,CVE-2026-109095,not yet assigned
+xorg-server,CVE-2026-109096,not yet assigned
+xorg-server,CVE-2026-109903,not yet assigned
+xorg-server,CVE-2026-109904,not yet assigned
+xorg-server,CVE-2026-88812,not yet assigned
+xorg-server,CVE-2026-93515,not yet assigned
+xorg-server,CVE-2026-93516,not yet assigned
+xorg-server,CVE-2026-93517,not yet assigned
+xorg-server,CVE-2026-93518,not yet assigned
+xorg-server,CVE-2026-93519,not yet assigned
+xorg-server,CVE-2026-93520,not yet assigned
+xorg-server,CVE-2026-93521,not yet assigned
+xorg-server,CVE-2026-93523,not yet assigned
+xorg-server,CVE-2026-93524,not yet assigned
+xorg-server,CVE-2026-93536,not yet assigned
+xz-utils,TEMP-0000000-071C74,not yet assigned
+xz-utils,TEMP-0000000-6EAC3E,not yet assigned
+xz-utils,TEMP-0000000-BA0480,not yet assigned

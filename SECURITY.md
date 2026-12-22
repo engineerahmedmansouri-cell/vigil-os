@@ -25,27 +25,47 @@ What it found, in the order a user would meet it:
 
 ## The CVEs, honestly
 
-The number is large and it is not a scandal: it is what "Debian stable, as
-shipped today" looks like. Of those 1091:
+Two measurements of the same thing, six days apart. The audit's, on 16 December
+against image 1223 (598 packages), and today's against image `iso-20261222-1509`
+(658 packages), re-derived with `tools/qa/cve-report.py` from Debian's own Sources
+index and the security tracker:
 
-- **196** are marked `unimportant` by Debian, which means Debian will not fix
-  them (they need a configuration nobody runs, or a threat model the package does
-  not have).
-- **2** are `low`.
-- **893** are `not yet assigned`: a CVE exists, Debian has not triaged it.
-- **476** are the kernel, **83** the NVIDIA firmware blob.
+| | 16 December | today |
+|---|---|---|
+| packages in the image | 598 | 658 |
+| source packages mapped | 366 | 410 (56 unmapped) |
+| **open CVEs in trixie** | **1,091** | **1,649** |
+| of which `unimportant` | 196 | 236 |
+| of which `low` | 2 | 2 |
+| of which not yet triaged | 893 | 1,411 |
+| kernel | 476 | 838 |
+| **resolved CVEs on the same sources** | **28,887** | **30,882** |
 
-Against that, 28,887 CVEs on the same packages are **resolved** in trixie and
-this image carries the fixed versions, because it is built from the repository at
-build time and installs the newest candidate of every package. The image ships
-the newest kernel in `trixie-security`; the open kernel CVEs are the ones Debian
-has not fixed in stable.
+The open number went up and the build did not get worse. Debian's tracker listed
+558 more CVEs in those six days, almost all of them kernel, and 1,995 more CVEs on
+our sources are marked resolved than at the audit. The image installs the newest
+candidate of every package at build time, so every fix Debian has published is in
+it; what remains open is what Debian has not fixed in stable.
 
-What that means: **upgrading further does not remove these.** There is no newer
-kernel in trixie-security to move to, and no newer library in trixie than the one
-installed. The remaining exposure is closed by Debian's stable update stream,
-which the image follows automatically (`unattended-upgrades` is enabled for the
-security suite), or by running something other than stable.
+The largest remaining, by source package: linux 838, nvidia-graphics-drivers 91,
+ffmpeg 78, curl 52, busybox 42, cups 42, mistune 30, openssh 30, python3.13 27,
+bluez 22, nmap 21, xorg-server 20, libxml2 19, grub2 18, ettercap 14, tiff 14,
+expat 13. Every one of the 1,649 is listed, by package and CVE id, in
+`docs/remaining-cves.csv`.
+
+To re-derive it:
+
+```sh
+dpkg-query -W -f='${Package}\n' > /tmp/pkgs.txt     # on a running VIGIL
+tools/qa/cve-report.py --packages /tmp/pkgs.txt --csv /tmp/remaining.csv
+```
+
+The script fetches Debian's Sources index and the tracker itself, so the number is
+whatever is true the day it runs. It reports its own limits: binary packages that
+do not appear in the Sources index are counted as unmapped and contribute nothing
+(true for firmware blobs and our own tools, wrong for anything the index lists
+under another name), and the kernel and NVIDIA firmware are mapped by hand because
+their binary names differ from their source names.
 
 No CVE number in this repository was invented. Every one came from the tracker.
 The `TEMP-` identifiers in issue #2 are Debian's temporary bug numbers for issues
@@ -56,9 +76,9 @@ that are not CVEs yet, and are counted separately.
 - **No dynamic testing.** Nothing in the audit boots the image and attacks it: no
   exploitation attempt, no network scan, no fuzzing. It is tracker data, code
   reading, and measurements from boot tests.
-- **The numbers are from 16 December 2026** and were not re-measured after the
-  packages added since (`network-manager` and the tool catalogue). Treat them as
-  the shape of the problem, not as a current count.
+- **The numbers move without us.** They are Debian's tracker, not our build: a
+  package we did not touch can gain CVEs overnight. The date above is the date of
+  the measurement, and the script is in the tree so it can be repeated.
 - **No third-party review.** This is the project auditing itself.
 
 ## Reporting something
