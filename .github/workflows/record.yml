@@ -24,6 +24,10 @@ on:
         description: 'hard limit on the recording, in seconds'
         required: false
         default: '3000'
+      probe_input:
+        description: 'measure whether the guest receives keys and clicks (1 = yes)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -37,6 +41,7 @@ jobs:
       TAG: ${{ github.event.inputs.tag || '' }}
       STOP_AFTER: ${{ github.event.inputs.stop_after || 'tour' }}
       CAP_SECONDS: ${{ github.event.inputs.cap_seconds || '3000' }}
+      PROBE_INPUT: ${{ github.event.inputs.probe_input || '' }}
 
     steps:
       - uses: actions/checkout@v4
