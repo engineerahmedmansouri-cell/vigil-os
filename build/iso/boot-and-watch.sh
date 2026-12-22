@@ -36,6 +36,18 @@ ls -l flag.img
 # who is not root - cannot read it, and the marker has to be somewhere
 # any user can read. Both are set, and the guest says which it saw.
 # TCG, no KVM: -accel tcg. -no-reboot so a panic loop cannot run forever.
+# set before the array is built: with set -u, reading it inside the array before
+# it is assigned aborted the whole boot test at line 49, and the run failed before
+# qemu ever started.
+# One fw_cfg entry carries both requests. A second entry under the same directory
+# was passed to qemu - the argv proves it - and the guest could not see it, while
+# the hog test's own entry in the same boot was visible. Rather than spend another
+# hour proving which side is wrong, the soak rides in the file that is known to
+# arrive: "1" still means the hog test, and "soak=<seconds>" means the soak too.
+HOGTEST_FLAG="1"
+if [ -n "${SOAK_SECONDS:-}" ]; then
+  HOGTEST_FLAG="1;soak=${SOAK_SECONDS}"
+fi
 QEMU_ARGS=(
   -machine q35 -accel tcg -smp 2 -m 2048
   -cdrom "$ISO" -boot d
@@ -47,15 +59,6 @@ QEMU_ARGS=(
   -monitor unix:monitor.sock,server,nowait
   -no-reboot -net none
 )
-# One fw_cfg entry carries both requests. A second entry under the same directory
-# was passed to qemu - the argv proves it - and the guest could not see it, while
-# the hog test's own entry in the same boot was visible. Rather than spend another
-# hour proving which side is wrong, the soak rides in the file that is known to
-# arrive: "1" still means the hog test, and "soak=<seconds>" means the soak too.
-HOGTEST_FLAG="1"
-if [ -n "${SOAK_SECONDS:-}" ]; then
-  HOGTEST_FLAG="1;soak=${SOAK_SECONDS}"
-fi
 echo "qemu argv: ${QEMU_ARGS[*]}"
 qemu-system-x86_64 "${QEMU_ARGS[@]}" &
 QPID=$!
