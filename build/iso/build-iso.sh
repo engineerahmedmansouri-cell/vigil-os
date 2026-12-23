@@ -611,6 +611,13 @@ cp /opt/vigil/desktop/usr/share/xsessions/vigil.desktop /usr/share/xsessions/
 if [ -d /opt/vigil/desktop/etc/xdg/autostart ]; then
     cp /opt/vigil/desktop/etc/xdg/autostart/*.desktop /etc/xdg/autostart/ 2>/dev/null || true
 fi
+# xfce4-panel is not part of this image: the bar and the dock are our own
+# programs. It autostarts from /etc/xdg/autostart, and the user-level Hidden
+# override in the session was not enough - "ps ax" on iso-20261223-1139 still had
+# xfce4-panel running, and it drew an empty strip across the top of our bar, so
+# the first boot with the panel's layout emptied showed a bar with nothing in it.
+# Removing the autostart entry is the one place the decision sticks.
+rm -f /etc/xdg/autostart/xfce4-panel.desktop
 # the small session tools those entries run
 mkdir -p /usr/local/bin
 cp /opt/vigil/desktop/usr/local/bin/vigil-session \

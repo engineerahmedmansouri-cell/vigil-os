@@ -77,6 +77,11 @@ class BarAndDockShip(unittest.TestCase):
         self.assertLess(session.index("pgrep -x xfconfd"),
                         session.index("xfconf-query -c xfce4-panel -p /panels -r -R"))
 
+    def test_the_stock_panel_cannot_autostart(self):
+        # it was still running on iso-20261223-1139 and drew an empty strip across
+        # the top of our bar: the user-level Hidden override was not enough
+        self.assertIn("rm -f /etc/xdg/autostart/xfce4-panel.desktop", self.build)
+
     def test_the_session_looks_where_they_are_installed(self):
         with open(os.path.join(ROOT, "configs", "desktop", "usr", "local", "bin",
                                "vigil-session"), encoding="utf-8") as fh:
