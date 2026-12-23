@@ -105,16 +105,29 @@ echo "stock xfce4-panel suppressed for this user" >>"$SESSION_LOG"
 # A panel with no panels defined has nothing to draw, however often it restarts.
 # The shipped layout is untouched; this is the user's own channel, the same
 # trade-off as the autostart override above.
-if command -v xfconf-query >/dev/null 2>&1; then
-    if xfconf-query -c xfce4-panel -p /panels -r -R 2>/dev/null; then
-        echo "emptied the stock panel layout for this user" >>"$SESSION_LOG"
-    else
-        echo "could not empty the stock panel layout; it may draw beside our dock" \
-            >>"$SESSION_LOG"
-    fi
-fi
-( sleep 8
-  echo "panel check: $(pgrep -c xfce4-panel 2>/dev/null || echo 0) xfce4-panel processes, layout emptied" \
-      >>"$SESSION_LOG" ) &
+# It is done from a background job that waits for xfconfd, because this line used
+# to run before xfce4-session existed: xfconf-query had no daemon to talk to, the
+# empty never happened, and the boot test on iso-20261223-0714 photographed the
+# stock panel along the top and the bottom at the same time as our bar and our
+# dock. Two bars and two docks, ours underneath.
+( i=0
+  while [ "$i" -lt 60 ]; do pgrep -x xfconfd >/dev/null 2>&1 && break; i=$((i+1)); sleep 1; done
+  if command -v xfconf-query >/dev/null 2>&1; then
+      if xfconf-query -c xfce4-panel -p /panels -r -R 2>/dev/null; then
+          echo "emptied the stock panel layout for this user" >>"$SESSION_LOG"
+      else
+          echo "could not empty the stock panel layout; it may draw beside our dock" \
+              >>"$SESSION_LOG"
+      fi
+  fi
+  # Not killed: install test 60 killed it and the session manager restarted it
+  # nine times in thirty seconds. A panel with no panels defined has nothing to
+  # draw, so the empty is the whole fix, and this line says whether it took.
+  sleep 5
+  echo "panel check: $(pgrep -c xfce4-panel 2>/dev/null || echo 0) xfce4-panel processes after the empty" \
+      >>"$SESSION_LOG"
+  xfconf-query -c xfce4-panel -p /panels 2>/dev/null | head -3 \
+      | sed 's/^/panel layout: /' >>"$SESSION_LOG"
+) &
 
 exec xfce4-session

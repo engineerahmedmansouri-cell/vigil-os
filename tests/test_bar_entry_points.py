@@ -36,6 +36,21 @@ class BarAndDockShip(unittest.TestCase):
         self.assertIn('for b in vigil-bar vigil-dock; do', self.build)
         self.assertIn('install -m 0755 "/opt/vigil/py/$b" "/usr/local/bin/$b"', self.build)
 
+    def test_the_session_clears_the_stock_panel_after_xfconfd_is_up(self):
+        # on iso-20261223-0714 the stock panel and our bar were both on screen:
+        # the empty ran before xfce4-session existed, so xfconf-query had no daemon
+        # to talk to. The session waits for xfconfd now.
+        with open(os.path.join(ROOT, "configs", "desktop", "usr", "local", "bin",
+                               "vigil-session"), encoding="utf-8") as fh:
+            session = fh.read()
+        self.assertIn("pgrep -x xfconfd", session)
+        self.assertIn("xfconf-query -c xfce4-panel -p /panels -r -R", session)
+        # and not killed: killing it provoked a restart loop (install test 60)
+        self.assertNotIn("pkill -x xfce4-panel", session)
+        # the wait has to come before the empty, or the empty is what it was
+        self.assertLess(session.index("pgrep -x xfconfd"),
+                        session.index("xfconf-query -c xfce4-panel -p /panels -r -R"))
+
     def test_the_session_looks_where_they_are_installed(self):
         with open(os.path.join(ROOT, "configs", "desktop", "usr", "local", "bin",
                                "vigil-session"), encoding="utf-8") as fh:
