@@ -82,46 +82,54 @@ say() { printf '%s\n' "$*" >>"$OUT" 2>/dev/null; }
 
 meminfo() { awk -v k="$1" '$1 == k":" {print $2}' /proc/meminfo 2>/dev/null; }
 # The three processes are counted from /proc, by their command line, not by their
-# name. Two reasons, both learned the hard way:
+# name, and the matching happens in this shell rather than in grep:
 #
 #  - vigil-bar and vigil-dock are Python scripts run through their shebang, so the
 #    name the kernel reports for them is "python3". pgrep -x could never match, and
 #    the soak on iso-20261222-1844 called the session lost on every one of its
 #    twenty-one samples while the bar and the dock were drawn on the screen.
-#  - pgrep -f with a path in the pattern still found nothing on
-#    iso-20261222-2043, in a boot whose screenshot shows both of them. Reading
-#    /proc/<pid>/cmdline costs a few milliseconds per sample and leaves nothing
-#    between the question and the answer.
+#  - pgrep -f with a path in the pattern found nothing either, on
+#    iso-20261222-2043, in a boot whose screenshot shows both of them.
+#  - grep -q -- "$pattern" counts its own command line, which carries the pattern:
+#    the first version of this counted one bar more than existed, every time.
 #
-# A check that cannot succeed is the same lie pointing the other way: it turns a
-# healthy machine into a failure and teaches everyone to ignore the verdict.
+# One snapshot of the process list per sample, then plain shell matching on it.
+# Nothing between the question and the answer.
+snapshot() {
+    : >"$PROCS"
+    for d in /proc/[0-9]*; do
+        [ -r "$d/cmdline" ] || continue
+        tr '\0' ' ' <"$d/cmdline" 2>/dev/null >>"$PROCS"
+        printf '\n' >>"$PROCS"
+    done
+}
 count() {
     n=0
-    for d in /proc/[0-9]*; do
-        [ -r "$d/cmdline" ] || continue
-        if tr '\0' ' ' <"$d/cmdline" 2>/dev/null | grep -q -- "$1"; then
-            n=$((n + 1))
-        fi
-    done
+    while IFS= read -r line; do
+        case "$line" in
+            *"$1"*) n=$((n + 1)) ;;
+        esac
+    done <"$PROCS"
     printf '%s' "$n"
 }
-# What was found, once, at the start: the command lines the counts came from. A
-# verdict of "lost" with no process list is a verdict nobody can check.
+# What was running, once, when the session has had time to come up: the whole
+# process list. The first attempt printed only the processes it was looking for,
+# at t=0, before the session had started anything, so it printed nothing and
+# settled nothing. A verdict of "lost" has to be checkable from the log.
 cmdlines() {
-    for d in /proc/[0-9]*; do
-        [ -r "$d/cmdline" ] || continue
-        line=$(tr '\0' ' ' <"$d/cmdline" 2>/dev/null)
-        case "$line" in
-            *vigil-bar*|*vigil-dock*|*xfdesktop*) say "--- process: $line" ;;
-        esac
+    head -120 "$PROCS" | while IFS= read -r line; do
+        say "--- ps: $line"
     done
 }
 pct() { awk -v a="$1" -v b="$2" 'BEGIN { if (b > 0) printf "%d", (100*a)/b; else print "0" }'; }
 
+PROCS=$(mktemp "${TMPDIR:-/tmp}/vigil-soak-procs.XXXXXX" 2>/dev/null || echo /tmp/vigil-soak-procs.$$)
+trap 'rm -f "$PROCS"' EXIT INT TERM
 TOTAL=$(meminfo MemTotal); TOTAL=${TOTAL:-0}
 START=$(date +%s)
 MIN_AVAIL=$TOTAL
 LOST=""
+DUMPED=0
 
 say "=== soak start trigger=$trigger total_kb=$TOTAL sample_s=$SAMPLE duration_s=$DURATION"
 say "--- trigger: $trigger"
@@ -133,11 +141,15 @@ while :; do
     SWAP_F=$(meminfo SwapFree); SWAP_F=${SWAP_F:-0}
     SWAP_USED=$((SWAP_T - SWAP_F))
     LOAD=$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null)
-    BAR=$(count 'vigil-bar'); BAR=${BAR:-0}
-    DOCK=$(count 'vigil-dock'); DOCK=${DOCK:-0}
+    # both shapes: a script path (/usr/bin/vigil-bar) and a module
+    # (python3 -m vigil.bar) put different text in the command line, and the image
+    # may use either
+    snapshot
+    BAR=$(( $(count 'vigil-bar') + $(count 'vigil.bar') ))
+    DOCK=$(( $(count 'vigil-dock') + $(count 'vigil.dock') ))
     XFCE=$(count 'xfdesktop'); XFCE=${XFCE:-0}
     [ "$AVAIL" -lt "$MIN_AVAIL" ] 2>/dev/null && MIN_AVAIL=$AVAIL
-    [ "$ELAPSED" -eq 0 ] && cmdlines
+    if [ "$ELAPSED" -ge 40 ] && [ "$DUMPED" -eq 0 ]; then DUMPED=1; cmdlines; fi
     say "soak t=${ELAPSED}s avail_kb=$AVAIL avail_pct=$(pct "$AVAIL" "$TOTAL") swap_used_kb=$SWAP_USED load=$LOAD bar=$BAR dock=$DOCK xfdesktop=$XFCE"
     # a session that lost its own processes is the failure this is looking for
     if [ "$BAR" -eq 0 ] || [ "$XFCE" -eq 0 ]; then

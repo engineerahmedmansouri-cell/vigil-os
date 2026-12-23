@@ -100,6 +100,14 @@ class SoakVerdict(unittest.TestCase):
         self.assertIn("xfdesktop=1", text)
         self.assertIn("verdict=PASS", text)
 
+    def test_counts_the_module_shape_as_well_as_the_script_path(self):
+        # the image may start the bar as /usr/bin/vigil-bar or as
+        # python3 -m vigil.bar; the count has to see both
+        text = run_soak(self.armed, decoys=("vigil.bar", "vigil.dock", "xfdesktop"))
+        self.assertIn("bar=1", text)
+        self.assertIn("dock=1", text)
+        self.assertIn("verdict=PASS", text)
+
     def test_fails_when_the_bar_is_gone(self):
         text = run_soak(self.armed, decoys=("xfdesktop",))
         self.assertIn("bar=0", text)
