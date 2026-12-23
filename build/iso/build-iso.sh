@@ -383,6 +383,10 @@ cp "$KEYRING"   "$INCLUDES/etc/apt/keyrings/vigil-archive.gpg"
 # of step until the key is available. One file, named in the build log.
 mkdir -p "$INCLUDES/opt/vigil/py"
 cp "$KIT"/src/vigil/*.py "$INCLUDES/opt/vigil/py/"
+# the bar and the dock entry points travel the same way, for the same reason: the
+# package in build/out predates them, so the image takes them from the tree. They
+# go next to the package because the chroot hook has no path back to the checkout.
+cp "$KIT"/src/bin/vigil-bar "$KIT"/src/bin/vigil-dock "$INCLUDES/opt/vigil/py/"
 # the tool installer reads configs/desktop/packages-tools.txt and asks the archive
 # what it actually has; it runs in the chroot hook below, so it travels with the
 # image rather than being assumed to exist there
@@ -636,7 +640,7 @@ chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/loca
 # two entry points now as well, so a stale .deb cannot make the live image run
 # code nobody wrote.
 for b in vigil-bar vigil-dock; do
-    install -m 0755 "$KIT/src/bin/$b" "/usr/local/bin/$b"
+    install -m 0755 "/opt/vigil/py/$b" "/usr/local/bin/$b"
 done
 # --- memory: zram, one guard, one launch path -----------------------------
 # compressed swap first, so a 2 GB machine degrades before anything dies

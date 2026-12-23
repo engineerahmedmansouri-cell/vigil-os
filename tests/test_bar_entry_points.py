@@ -34,7 +34,7 @@ class BarAndDockShip(unittest.TestCase):
         # the loop copies from $KIT/src/bin into /usr/local/bin, which is the
         # first directory the session's find_bin looks in
         self.assertIn('for b in vigil-bar vigil-dock; do', self.build)
-        self.assertIn('install -m 0755 "$KIT/src/bin/$b" "/usr/local/bin/$b"', self.build)
+        self.assertIn('install -m 0755 "/opt/vigil/py/$b" "/usr/local/bin/$b"', self.build)
 
     def test_the_session_looks_where_they_are_installed(self):
         with open(os.path.join(ROOT, "configs", "desktop", "usr", "local", "bin",
