@@ -3,15 +3,14 @@
 <channel name="xfce4-panel" version="1.0">
   <property name="configver" type="int" value="2"/>
   <property name="panels" type="array">
-    <!-- No panels, on purpose. The bar and the dock in this image are our own
-         programs, started by vigil-session; this file used to define a top strip
-         and a bottom dock as well, and every boot test screenshot showed the
-         stock strip drawn on top of our bar with our bar underneath it. An empty
-         array is the one shape xfce4-panel reads as "no panels" instead of
-         falling back to a built-in default.
-         The plugin definitions below are kept so that bringing a stock panel
-         back is a one-line change, and so that the systemload settings are
-         already right if it ever is: cpu, mem, swap and net, all four. -->
+    <!-- One panel: the top bar. The dock down the left is our own program, and
+         the stock dock along the bottom was the second one in every screenshot.
+         An empty array does not work here - xfce4-panel reads it as "no panels
+         defined" and makes itself a default one, which on iso-20261223-1444 was
+         a 30-pixel strip of background covering our own bar. So the panel is the
+         bar, it is the thing that demonstrably draws, and the four readings are
+         its systemload plugin. -->
+    <value type="int" value="1"/>
     <property name="dark-mode" type="bool" value="true"/>
     <property name="panel-1" type="empty">
       <property name="position" type="string" value="p=6;x=0;y=0"/>

@@ -43,8 +43,10 @@ class TheSessionStartsOurSurfaces(unittest.TestCase):
         # killing it provoked a restart loop; emptying its layout does not
         self.assertNotIn("pkill -x xfce4-panel", self.session)
 
-    def test_the_bar_and_the_dock_are_started_from_here(self):
-        self.assertIn("for prog in vigil-bar vigil-dock", self.session)
+    def test_the_dock_is_started_from_here(self):
+        # the bar is the stock panel with our layout, which starts itself; a
+        # second bar window in the same 30 pixels is what made the top strip blank
+        self.assertIn("for prog in vigil-dock; do", self.session)
         self.assertIn('echo "started: $path"', self.session)
 
 

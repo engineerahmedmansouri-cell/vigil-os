@@ -30,11 +30,12 @@ class TheStockPanelDoesNotDrawOverOurBar(unittest.TestCase):
     def setUp(self):
         self.tree = ET.parse(PANEL_XML).getroot()
 
-    def test_the_shipped_layout_defines_no_panels(self):
+    def test_the_shipped_layout_defines_exactly_one_panel(self):
+        # two panels were the second dock; none at all made xfce4-panel invent a
+        # default one that covered our bar with a strip of background
         panels = self.tree.find("./property[@name='panels']")
         self.assertIsNotNone(panels)
-        self.assertEqual([v for v in panels.findall("value")], [],
-                         "the shipped layout still defines a panel; it will draw over our bar")
+        self.assertEqual([v.get("value") for v in panels.findall("value")], ["1"])
 
     def test_if_a_panel_is_ever_restored_it_shows_all_four_readouts(self):
         # cpu and mem were on, swap and net were off: the two the machine's state
@@ -86,7 +87,7 @@ class BarAndDockShip(unittest.TestCase):
         with open(os.path.join(ROOT, "configs", "desktop", "usr", "local", "bin",
                                "vigil-session"), encoding="utf-8") as fh:
             session = fh.read()
-        self.assertIn("for prog in vigil-bar vigil-dock; do", session)
+        self.assertIn("for prog in vigil-dock; do", session)
         self.assertIn("/usr/local/bin", session)
 
 

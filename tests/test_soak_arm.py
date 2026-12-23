@@ -46,6 +46,30 @@ def kill_stale(names):
     time.sleep(0.2)
 
 
+def seen(names):
+    """How many of these command-line fragments are on the machine right now."""
+    found = 0
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open("/proc/%s/cmdline" % entry, "rb") as fh:
+                line = fh.read().replace(b"\0", b" ").decode("utf-8", "replace")
+        except OSError:
+            continue
+        if line.startswith("sh -c sleep") and any(n in line for n in names):
+            found += 1
+    return found
+
+
+def wait_for(names, want, tries=50):
+    for _ in range(tries):
+        if seen(names) == want:
+            return True
+        time.sleep(0.1)
+    return False
+
+
 def run_soak(dmi_files, sample="1", duration=None, decoys=(), decoy_life=30):
     tmp = tempfile.mkdtemp(prefix="soak-")
     dmi = os.path.join(tmp, "dmi")
@@ -67,8 +91,12 @@ def run_soak(dmi_files, sample="1", duration=None, decoys=(), decoy_life=30):
     # stand-ins for the session's own processes, matched the way the soak matches
     # them: on the command line, because the real ones are python scripts whose
     # process name is "python3"
-    kill_stale(("vigil-bar", "vigil-dock", "xfdesktop", "vigil.bar", "vigil.dock"))
+    names = ("vigil-bar", "vigil-dock", "xfdesktop", "vigil.bar", "vigil.dock")
+    kill_stale(names)
+    wait_for(names, 0)
     running = [subprocess.Popen(["sh", "-c", "sleep %d" % decoy_life, name]) for name in decoys]
+    # the soak's first sample must not be a race against the decoys starting
+    wait_for(names, len(decoys))
     try:
         subprocess.run([SOAK], env=env, timeout=60, check=False)
     finally:
@@ -76,6 +104,7 @@ def run_soak(dmi_files, sample="1", duration=None, decoys=(), decoy_life=30):
             p.kill()
         for p in running:
             p.wait()
+        wait_for(names, 0)
     with open(out) as fh:
         return fh.read()
 

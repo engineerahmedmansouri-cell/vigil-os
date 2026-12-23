@@ -148,7 +148,8 @@ while :; do
     # (python3 -m vigil.bar) put different text in the command line, and the image
     # may use either
     snapshot
-    BAR=$(( $(count 'vigil-bar') + $(count 'vigil.bar') ))
+    # the top bar is xfce4-panel with our layout; the dock is our own program
+    BAR=$(( $(count 'xfce4-panel') + $(count 'vigil-bar') + $(count 'vigil.bar') ))
     DOCK=$(( $(count 'vigil-dock') + $(count 'vigil.dock') ))
     XFCE=$(count 'xfdesktop'); XFCE=${XFCE:-0}
     [ "$AVAIL" -lt "$MIN_AVAIL" ] 2>/dev/null && MIN_AVAIL=$AVAIL
