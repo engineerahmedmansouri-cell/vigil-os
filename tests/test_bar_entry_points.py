@@ -78,6 +78,17 @@ class BarAndDockShip(unittest.TestCase):
         self.assertLess(session.index("pgrep -x xfconfd"),
                         session.index("xfconf-query -c xfce4-panel -p /panels -r -R"))
 
+    def test_the_session_it_starts_does_not_include_the_panel(self):
+        # removing the autostart entry did nothing: the panel is in the session's
+        # own client list. The shipped session definition leaves it out.
+        path = os.path.join(ROOT, "configs", "desktop", "xdg", "xfce4", "xfconf",
+                            "xfce-perchannel-xml", "xfce4-session.xml")
+        text = open(path, encoding="utf-8").read()
+        self.assertNotIn("xfce4-panel", text.split("-->", 1)[-1],
+                         "the shipped session starts the stock panel")
+        for client in ("xfwm4", "xfdesktop", "xfsettingsd"):
+            self.assertIn(client, text)
+
     def test_the_stock_panel_cannot_autostart(self):
         # it was still running on iso-20261223-1139 and drew an empty strip across
         # the top of our bar: the user-level Hidden override was not enough
@@ -87,7 +98,7 @@ class BarAndDockShip(unittest.TestCase):
         with open(os.path.join(ROOT, "configs", "desktop", "usr", "local", "bin",
                                "vigil-session"), encoding="utf-8") as fh:
             session = fh.read()
-        self.assertIn("for prog in vigil-dock; do", session)
+        self.assertIn("for prog in vigil-bar vigil-dock; do", session)
         self.assertIn("/usr/local/bin", session)
 
 

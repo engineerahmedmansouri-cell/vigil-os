@@ -81,12 +81,11 @@ find_bin() {
     done
     return 1
 }
-# The top bar is the stock panel with our layout (see
-# configs/desktop/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml): our own
-# bar is a second window in the same 30 pixels, and on iso-20261223-1444 the
-# panel's background was drawn over it, so the screen showed an empty strip. One
-# bar, and it is the one that draws. The dock down the left is ours.
-for prog in vigil-dock; do
+# Both of ours. The stock panel is not started any more - see
+# configs/desktop/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-session.xml, which
+# defines the session without it - so these two are the only surfaces at the top
+# and the left edge.
+for prog in vigil-bar vigil-dock; do
     if path=$(find_bin "$prog"); then
         ( sleep 1; exec "$path" ) >>"$LOG_DIR/bar.log" 2>&1 &
         echo "started: $path" >>"$SESSION_LOG"

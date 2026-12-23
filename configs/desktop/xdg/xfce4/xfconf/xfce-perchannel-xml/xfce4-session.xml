@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  What the session starts.
+
+  The panel is deliberately absent. VIGIL's bar and dock are its own programs, and
+  the only way to give them the thirty pixels along the top is to not start
+  xfce4-panel at all: removing its autostart entry did nothing (it is in the
+  session's own client list), and an empty panels array made the panel invent a
+  default one that drew a strip of background over our bar.
+
+  Two sessions are defined, and neither starts the panel: Failsafe, which the
+  session manager uses when something has gone wrong, and Default, which it uses
+  on a fresh boot with no saved session - which is every boot of a live image.
+
+  If this is ignored and the panel starts anyway, the bar is under it again, and
+  that is the answer to the question rather than a thing to work around.
+-->
+<channel name="xfce4-session" version="1.0">
+  <property name="general" type="empty">
+    <property name="SessionName" type="string" value="Default"/>
+    <property name="SaveOnExit" type="bool" value="false"/>
+    <property name="AutoSave" type="bool" value="false"/>
+  </property>
+  <property name="sessions" type="empty">
+    <property name="Failsafe" type="empty">
+      <property name="IsFailsafe" type="bool" value="true"/>
+      <property name="Count" type="int" value="3"/>
+      <property name="Client0_Command" type="array">
+        <value type="string" value="xfwm4"/>
+      </property>
+      <property name="Client1_Command" type="array">
+        <value type="string" value="xfdesktop"/>
+      </property>
+      <property name="Client2_Command" type="array">
+        <value type="string" value="xfsettingsd"/>
+      </property>
+    </property>
+    <property name="Default" type="empty">
+      <property name="Count" type="int" value="3"/>
+      <property name="Client0_Command" type="array">
+        <value type="string" value="xfwm4"/>
+      </property>
+      <property name="Client1_Command" type="array">
+        <value type="string" value="xfdesktop"/>
+      </property>
+      <property name="Client2_Command" type="array">
+        <value type="string" value="xfsettingsd"/>
+      </property>
+    </property>
+  </property>
+</channel>
