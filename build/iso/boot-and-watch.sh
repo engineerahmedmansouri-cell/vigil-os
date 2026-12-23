@@ -174,6 +174,11 @@ if [ "$desk" -eq 1 ]; then
   type_text "ls /usr/bin/vigil*"
   sleep 4
   shoot tty2-vigil-binaries
+  # and what the bar itself said: it is started with its output in bar.log, and a
+  # window that draws nothing is either an exception or a theme it could not read
+  type_text "cat .cache/vigil/bar.log"
+  sleep 4
+  shoot tty2-bar-log
   mon 'sendkey ctrl-alt-f1'
 else
   echo "nothing was ever drawn on the screen"
