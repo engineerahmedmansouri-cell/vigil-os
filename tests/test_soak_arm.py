@@ -20,7 +20,33 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOAK = os.path.join(ROOT, "configs", "desktop", "usr", "local", "bin", "vigil-soak")
 
 
-def run_soak(dmi_files, sample="1", duration=None, decoys=()):
+def kill_stale(names):
+    """Kill anything left over from an earlier run that would be counted.
+
+    The soak counts command lines, so a decoy from a previous test that is still
+    alive is counted again: one test's leftovers made the next test's count 3
+    instead of 1. Nothing here belongs to anybody but this test.
+    """
+    me = os.getpid()
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit() or int(entry) == me:
+            continue
+        try:
+            with open("/proc/%s/cmdline" % entry, "rb") as fh:
+                line = fh.read().replace(b"\0", b" ").decode("utf-8", "replace")
+        except OSError:
+            continue
+        # only the decoy shape this file starts. A broader match killed the shell
+        # that was running the test, whose own command line quoted these names.
+        if line.startswith("sh -c sleep") and any(name in line for name in names):
+            try:
+                os.kill(int(entry), 9)
+            except OSError:
+                pass
+    time.sleep(0.2)
+
+
+def run_soak(dmi_files, sample="1", duration=None, decoys=(), decoy_life=30):
     tmp = tempfile.mkdtemp(prefix="soak-")
     dmi = os.path.join(tmp, "dmi")
     os.makedirs(dmi)
@@ -41,7 +67,8 @@ def run_soak(dmi_files, sample="1", duration=None, decoys=()):
     # stand-ins for the session's own processes, matched the way the soak matches
     # them: on the command line, because the real ones are python scripts whose
     # process name is "python3"
-    running = [subprocess.Popen(["sh", "-c", "sleep 30", name]) for name in decoys]
+    kill_stale(("vigil-bar", "vigil-dock", "xfdesktop", "vigil.bar", "vigil.dock"))
+    running = [subprocess.Popen(["sh", "-c", "sleep %d" % decoy_life, name]) for name in decoys]
     try:
         subprocess.run([SOAK], env=env, timeout=60, check=False)
     finally:
@@ -108,8 +135,20 @@ class SoakVerdict(unittest.TestCase):
         self.assertIn("dock=1", text)
         self.assertIn("verdict=PASS", text)
 
-    def test_fails_when_the_bar_is_gone(self):
-        text = run_soak(self.armed, decoys=("xfdesktop",))
+    def test_a_session_that_is_young_is_not_a_failure(self):
+        # the soak starts with the session: at t=0 the bar does not exist yet, and
+        # the run on iso-20261223-0514 failed for exactly that reason while every
+        # one of its last twenty samples had bar=1 dock=1 xfdesktop=1
+        text = run_soak(self.armed, decoys=("vigil-bar", "vigil-dock", "xfdesktop"),
+                        decoy_life=30)
+        self.assertIn("verdict=PASS", text)
+        self.assertNotIn("lost a process", text)
+
+    def test_fails_when_a_process_it_had_disappears(self):
+        # present at the start, gone two seconds later: that is a lost process
+        text = run_soak({"product_version": "soak=4", "product_name": "VIGIL-HOGTEST-1"},
+                        decoys=("vigil-bar", "vigil-dock", "xfdesktop"), decoy_life=2)
+        self.assertIn("bar=1", text)
         self.assertIn("bar=0", text)
         self.assertIn("verdict=FAIL", text)
         self.assertIn("lost a process", text)

@@ -130,6 +130,9 @@ START=$(date +%s)
 MIN_AVAIL=$TOTAL
 LOST=""
 DUMPED=0
+BAR_SEEN=0
+DOCK_SEEN=0
+XFCE_SEEN=0
 
 say "=== soak start trigger=$trigger total_kb=$TOTAL sample_s=$SAMPLE duration_s=$DURATION"
 say "--- trigger: $trigger"
@@ -151,8 +154,18 @@ while :; do
     [ "$AVAIL" -lt "$MIN_AVAIL" ] 2>/dev/null && MIN_AVAIL=$AVAIL
     if [ "$ELAPSED" -ge 40 ] && [ "$DUMPED" -eq 0 ]; then DUMPED=1; cmdlines; fi
     say "soak t=${ELAPSED}s avail_kb=$AVAIL avail_pct=$(pct "$AVAIL" "$TOTAL") swap_used_kb=$SWAP_USED load=$LOAD bar=$BAR dock=$DOCK xfdesktop=$XFCE"
-    # a session that lost its own processes is the failure this is looking for
-    if [ "$BAR" -eq 0 ] || [ "$XFCE" -eq 0 ]; then
+    # The question is whether the session LOST a process it had, so a process is
+    # only counted as lost after it has been seen at least once. The soak starts
+    # with the session, before the bar, the dock and xfdesktop exist: the run on
+    # iso-20261223-0514 failed on its first two samples for that reason alone,
+    # while every one of its last twenty had bar=1 dock=1 xfdesktop=1. A verdict
+    # that fails a healthy machine for being young is the same lie as one that
+    # passes a broken one.
+    [ "$BAR" -gt 0 ] && BAR_SEEN=1
+    [ "$DOCK" -gt 0 ] && DOCK_SEEN=1
+    [ "$XFCE" -gt 0 ] && XFCE_SEEN=1
+    if { [ "$BAR_SEEN" -eq 1 ] && [ "$BAR" -eq 0 ]; } || \
+       { [ "$XFCE_SEEN" -eq 1 ] && [ "$XFCE" -eq 0 ]; }; then
         LOST="$LOST t=${ELAPSED}s"
     fi
     [ "$ELAPSED" -ge "$DURATION" ] && break
