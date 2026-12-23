@@ -3,8 +3,15 @@
 <channel name="xfce4-panel" version="1.0">
   <property name="configver" type="int" value="2"/>
   <property name="panels" type="array">
-    <value type="int" value="1"/>
-    <value type="int" value="2"/>
+    <!-- No panels, on purpose. The bar and the dock in this image are our own
+         programs, started by vigil-session; this file used to define a top strip
+         and a bottom dock as well, and every boot test screenshot showed the
+         stock strip drawn on top of our bar with our bar underneath it. An empty
+         array is the one shape xfce4-panel reads as "no panels" instead of
+         falling back to a built-in default.
+         The plugin definitions below are kept so that bringing a stock panel
+         back is a one-line change, and so that the systemload settings are
+         already right if it ever is: cpu, mem, swap and net, all four. -->
     <property name="dark-mode" type="bool" value="true"/>
     <property name="panel-1" type="empty">
       <property name="position" type="string" value="p=6;x=0;y=0"/>
@@ -80,10 +87,16 @@
     <property name="plugin-5" type="string" value="systemload">
       <property name="uptime" type="bool" value="false"/>
       <property name="loadavg" type="bool" value="false"/>
+      <!-- all four, because the top bar is where the machine's state is read at
+           a glance and swap is the one that matters on a 2 GB machine: the
+           boot test's own soak logs swap_used_kb on every sample, and until now
+           the bar had no way to show it. net is the second: a security
+           workstation that cannot show whether it is talking to anything is
+           showing a number that looks like information and is not. -->
       <property name="cpu" type="bool" value="true"/>
       <property name="mem" type="bool" value="true"/>
-      <property name="swap" type="bool" value="false"/>
-      <property name="net" type="bool" value="false"/>
+      <property name="swap" type="bool" value="true"/>
+      <property name="net" type="bool" value="true"/>
       <property name="update-interval" type="uint" value="3"/>
       <property name="color" type="string" value="#ff6a00"/>
     </property>

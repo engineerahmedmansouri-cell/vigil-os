@@ -13,10 +13,36 @@ bar.
 """
 import os
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.path.join(ROOT, "build", "iso", "build-iso.sh")
 BIN = os.path.join(ROOT, "src", "bin")
+
+
+PANEL_XML = os.path.join(ROOT, "configs", "desktop", "xdg", "xfce4", "xfconf",
+                         "xfce-perchannel-xml", "xfce4-panel.xml")
+
+
+class TheStockPanelDoesNotDrawOverOurBar(unittest.TestCase):
+    """Two bars and two docks were on screen in every boot test until now."""
+
+    def setUp(self):
+        self.tree = ET.parse(PANEL_XML).getroot()
+
+    def test_the_shipped_layout_defines_no_panels(self):
+        panels = self.tree.find("./property[@name='panels']")
+        self.assertIsNotNone(panels)
+        self.assertEqual([v for v in panels.findall("value")], [],
+                         "the shipped layout still defines a panel; it will draw over our bar")
+
+    def test_if_a_panel_is_ever_restored_it_shows_all_four_readouts(self):
+        # cpu and mem were on, swap and net were off: the two the machine's state
+        # actually depends on at 2 GB were the two that were not shown
+        props = {p.get("name"): p.get("value")
+                 for p in self.tree.iter("property")}
+        for key in ("cpu", "mem", "swap", "net"):
+            self.assertEqual(props.get(key), "true", "systemload %s is off" % key)
 
 
 class BarAndDockShip(unittest.TestCase):
