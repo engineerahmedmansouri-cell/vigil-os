@@ -144,15 +144,36 @@ if [ "$desk" -eq 1 ]; then
   sleep 6
   shoot tty2-login
 
-  # And then ask the machine itself what it is running. Three attempts at
-  # counting the bar and the dock from inside the soak failed while both were
-  # drawn on the screen, so the question is settled here, from a shell a person
-  # could open: the command lines of everything with "vigil" in them. Typed as
-  # keysyms because that is all the monitor offers, and photographed because the
-  # serial console does not belong to this login.
-  for k in p g r e p spc minus a f spc v i g i l ret; do mon "sendkey $k"; sleep 1; done
+  # And then ask the machine itself what it is running. Three counts inside the
+  # soak said the bar and the dock were gone while the screenshot of the same
+  # boot showed a bar and a dock; "pgrep -af vigil" then showed no such process at
+  # all, so the next question is the plain one: the whole process list, and
+  # whether the binaries are even there. Typed as keysyms because that is all the
+  # monitor offers, and photographed because the serial console does not belong
+  # to this login.
+  type_text() {
+    local text="$1" ch key
+    for (( i=0; i<${#text}; i++ )); do
+      ch="${text:$i:1}"
+      case "$ch" in
+        " ") key=spc ;;
+        ".") key=dot ;;
+        "/") key=slash ;;
+        "-") key=minus ;;
+        "*") key=asterisk ;;
+        *)   key="$ch" ;;
+      esac
+      mon "sendkey $key"
+      sleep 0.4
+    done
+    mon 'sendkey ret'
+  }
+  type_text "ps ax"
+  sleep 5
+  shoot tty2-processes
+  type_text "ls /usr/bin/vigil*"
   sleep 4
-  shoot tty2-vigil-processes
+  shoot tty2-vigil-binaries
   mon 'sendkey ctrl-alt-f1'
 else
   echo "nothing was ever drawn on the screen"
