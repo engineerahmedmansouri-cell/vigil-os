@@ -143,6 +143,16 @@ if [ "$desk" -eq 1 ]; then
   mon 'sendkey ret'
   sleep 6
   shoot tty2-login
+
+  # And then ask the machine itself what it is running. Three attempts at
+  # counting the bar and the dock from inside the soak failed while both were
+  # drawn on the screen, so the question is settled here, from a shell a person
+  # could open: the command lines of everything with "vigil" in them. Typed as
+  # keysyms because that is all the monitor offers, and photographed because the
+  # serial console does not belong to this login.
+  for k in p g r e p spc minus a f spc v i g i l ret; do mon "sendkey $k"; sleep 1; done
+  sleep 4
+  shoot tty2-vigil-processes
   mon 'sendkey ctrl-alt-f1'
 else
   echo "nothing was ever drawn on the screen"
