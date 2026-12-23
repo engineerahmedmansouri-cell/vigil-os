@@ -1,0 +1,48 @@
+"""The image has to ship a bar and a dock of its own.
+
+For five builds the live image had neither. The only place vigil-bar and
+vigil-dock were installed from was the vigil-toolctl package in build/out, which
+was built before either of them existed, so the session's find_bin never found
+them and the screen showed the stock xfce4-panel wearing VIGIL's layout instead.
+Three soak verdicts called the session lost and were right; a screenshot looked
+like a desktop and was not.
+
+This test reads the image build for the two entry points and the files behind
+them, so the next build cannot quietly go back to a bar that is a picture of a
+bar.
+"""
+import os
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BUILD = os.path.join(ROOT, "build", "iso", "build-iso.sh")
+BIN = os.path.join(ROOT, "src", "bin")
+
+
+class BarAndDockShip(unittest.TestCase):
+    def setUp(self):
+        with open(BUILD, encoding="utf-8") as fh:
+            self.build = fh.read()
+
+    def test_the_image_installs_both_entry_points_from_the_tree(self):
+        for name in ("vigil-bar", "vigil-dock"):
+            self.assertIn(name, self.build, "%s is not installed by the image build" % name)
+            self.assertTrue(os.path.isfile(os.path.join(BIN, name)),
+                            "src/bin/%s does not exist" % name)
+
+    def test_the_install_loop_is_the_one_that_runs(self):
+        # the loop copies from $KIT/src/bin into /usr/local/bin, which is the
+        # first directory the session's find_bin looks in
+        self.assertIn('for b in vigil-bar vigil-dock; do', self.build)
+        self.assertIn('install -m 0755 "$KIT/src/bin/$b" "/usr/local/bin/$b"', self.build)
+
+    def test_the_session_looks_where_they_are_installed(self):
+        with open(os.path.join(ROOT, "configs", "desktop", "usr", "local", "bin",
+                               "vigil-session"), encoding="utf-8") as fh:
+            session = fh.read()
+        self.assertIn("for prog in vigil-bar vigil-dock; do", session)
+        self.assertIn("/usr/local/bin", session)
+
+
+if __name__ == "__main__":
+    unittest.main()

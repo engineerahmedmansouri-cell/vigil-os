@@ -626,6 +626,18 @@ chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/loca
            /usr/local/bin/vigil-panel-settings /usr/local/bin/vigil-guard \
            /usr/local/bin/vigil-hog /usr/local/bin/vigil-hogtest \
            /usr/local/bin/vigil-soak /usr/local/bin/vigil-zram-setup
+# The bar and the dock are the two entry points that only ever lived in the
+# vigil-toolctl package, and the package in build/out is older than this tree: it
+# was built before either of them existed. The image has therefore never had a
+# bar or a dock of its own - what a screenshot of it shows along the top and the
+# bottom is the stock xfce4-panel wearing our layout, which is why the guest's own
+# "pgrep -af vigil" lists neither of them while the screen shows both. The tree is
+# the source for the image's python package already; it is the source for these
+# two entry points now as well, so a stale .deb cannot make the live image run
+# code nobody wrote.
+for b in vigil-bar vigil-dock; do
+    install -m 0755 "$KIT/src/bin/$b" "/usr/local/bin/$b"
+done
 # --- memory: zram, one guard, one launch path -----------------------------
 # compressed swap first, so a 2 GB machine degrades before anything dies
 # zram is set up by our own oneshot service, not by systemd-zram-generator:
