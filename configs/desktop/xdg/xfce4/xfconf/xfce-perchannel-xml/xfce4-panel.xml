@@ -34,6 +34,7 @@
         <value type="int" value="6"/>
         <value type="int" value="7"/>
         <value type="int" value="8"/>
+        <value type="int" value="9"/>
       </property>
     </property>
     <property name="panel-2" type="empty">
@@ -107,6 +108,16 @@
       <property name="digital-time-format" type="string" value="%H:%M"/>
       <property name="digital-date-format" type="string" value="%a %d %b"/>
       <property name="digital-time-font" type="string" value="JetBrains Mono 9"/>
+    </property>
+    <!-- The four readings as numbers, not only as four small graphs: cpu and mem
+         fill their tracks, and swap and net sit empty because swap is untouched
+         and the link is idle, which reads the same as "not working". This runs
+         the meter the session already ships, on the same /proc measurements, and
+         prints load, mem, swap and the network rate. -->
+    <property name="plugin-9" type="string" value="genmon">
+      <property name="command" type="string" value="/usr/local/bin/vigil-meter"/>
+      <property name="update-interval" type="uint" value="3"/>
+      <property name="use-label" type="bool" value="false"/>
     </property>
     <property name="plugin-8" type="string" value="separator">
       <property name="expand" type="bool" value="true"/>

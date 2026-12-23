@@ -2,8 +2,13 @@
 # One line for the panel. Every number here is measured from /proc on this
 # machine; anything that cannot be measured says so instead of showing a blank.
 #
-# net is deliberately absent: a rate needs a time window and a stored previous
-# sample, and a number that is wrong on the first tick is worse than no number.
+# net used to be absent on the grounds that a rate needs a time window and a
+# stored previous sample. That is true, and it is also the one reading a security
+# workstation is expected to show: whether this machine is talking to anything.
+# The previous sample is kept in a small file beside the session's own logs, and
+# the first call after a boot says "net --" rather than inventing a rate from
+# nothing.
+STATE="${VIGIL_METER_STATE:-${XDG_RUNTIME_DIR:-/tmp}/vigil-meter.state}"
 
 load=$(awk '{print $1}' /proc/loadavg 2>/dev/null)
 mem=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if (t>0) printf "%d%%", (t-a)*100/t; else print "UNKNOWN"}' /proc/meminfo 2>/dev/null)
@@ -13,4 +18,24 @@ swap=$(awk '/^SwapTotal:/{t=$2} /^SwapFree:/{f=$2} END{if (t>0) printf "%d%%", (
 [ -n "$mem" ]  || mem=UNKNOWN
 [ -n "$swap" ] || swap=UNKNOWN
 
-printf 'load %s · mem %s · swap %s\n' "$load" "$mem" "$swap"
+# every interface that is not loopback, added up
+bytes=$(awk -F'[: ]+' 'NR>2 && $2 != "lo" {s += $3} END {if (s == "") print ""; else printf "%d", s}' \
+        /proc/net/dev 2>/dev/null)
+now=$(date +%s)
+net="--"
+if [ -n "$bytes" ] && [ -r "$STATE" ]; then
+    read -r prev_bytes prev_ts <"$STATE" 2>/dev/null || prev_bytes="" prev_ts=""
+    case "$prev_bytes" in
+        ''|*[!0-9]*) prev_bytes="" ;;
+    esac
+    if [ -n "$prev_bytes" ] && [ -n "$prev_ts" ] && [ "$now" -gt "$prev_ts" ] 2>/dev/null; then
+        net=$(awk -v a="$bytes" -v b="$prev_bytes" -v t="$now" -v p="$prev_ts" \
+              'BEGIN { d = a - b; if (d < 0) d = 0; r = d / (t - p) / 1024;
+                       if (r < 10) printf "%.1fK/s", r; else printf "%dK/s", r }')
+    fi
+fi
+if [ -n "$bytes" ]; then
+    printf '%s %s\n' "$bytes" "$now" >"$STATE" 2>/dev/null || true
+fi
+
+printf 'load %s · mem %s · swap %s · net %s\n' "$load" "$mem" "$swap" "$net"
