@@ -308,11 +308,27 @@ for tool in cat["tools"]:
         missing.append(tool["name"])
 print("TOOLS-PRESENT: %d of %d" % (len(present), len(cat["tools"])))
 if missing:
-    print("  not on this disk: %s" % ", ".join(sorted(missing)[:12]))
+    print("  not on this disk (%d): %s" % (len(missing), ", ".join(sorted(missing))))
 PYC
                   echo "--- what the image recorded about tools it could not install:"
+                  # The reasons, not the first sixty lines of the record: the
+                  # installed list alone is longer than that, so head -60 printed
+                  # the names it did install and cut off every reason it could
+                  # not. A record whose interesting half is truncated is a record
+                  # that says nothing.
                   sudo cat /mnt/vigil-greeter/usr/lib/vigil/vigil/data/tools-unavailable.json 2>/dev/null \
-                      | head -60 || echo "  (no record)"
+                      | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("  (no record, or not JSON)")
+    raise SystemExit(0)
+u = d.get("unavailable", [])
+print("  recorded unavailable: %d" % len(u))
+for item in u:
+    print("  - %s: %s" % (item.get("package"), item.get("reason")))
+' || echo "  (no record)"
                   echo "--- the desktop layout the session reads:"
                   sudo ls /mnt/vigil-greeter/etc/xdg/xfce4/xfconf/xfce-perchannel-xml 2>/dev/null \
                       || echo "  (no /etc/xdg/xfce4/xfconf/xfce-perchannel-xml)"
