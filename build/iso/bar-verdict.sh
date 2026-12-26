@@ -47,7 +47,11 @@ if ! grep -q '=== bar state' serial.log 2>/dev/null; then
     fail=1
 else
     sed -n '/=== bar state/,/=== end bar state/p' serial.log | sed 's/^/    /'
-    STATE=$(sed -n '/=== bar state/,/=== end bar state/p' serial.log | grep -m1 'mapped=')
+    # The state file is a timeline and its first line is written before the
+    # window exists, so it always says mapped=0. The question is what the window
+    # was doing by the end: the last line is the answer. This gate read the first
+    # line on iso-20261226-1806 and failed a boot whose bar was on the screen.
+    STATE=$(sed -n '/=== bar state/,/=== end bar state/p' serial.log | grep 'mapped=' | tail -1)
     if [ -z "$STATE" ]; then
         echo "::error::the bar's state block carries no mapped= line: it never wrote bar-state.txt"
         fail=1

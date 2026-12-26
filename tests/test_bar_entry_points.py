@@ -154,5 +154,11 @@ class TheBootTestFailsOnABarThatIsNotDrawn(unittest.TestCase):
         self.assertIn("mapped=1", self.gate)
         self.assertIn("exit 1", self.gate)
 
+    def test_the_gate_reads_the_last_line_of_the_timeline(self):
+        # bar-state.txt is a timeline whose first line is written before the
+        # window exists, so it always says mapped=0. iso-20261226-1806 had the
+        # bar on the screen and this gate failed it for reading line one.
+        self.assertIn("grep 'mapped=' | tail -1", self.gate)
+
     def test_the_boot_test_runs_the_gate(self):
         self.assertIn("bar-verdict.sh", self.workflow)
