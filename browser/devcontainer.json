@@ -1,0 +1,15 @@
+{
+  "name": "VIGIL desktop in the browser",
+  "image": "mcr.microsoft.com/devcontainers/base:debian-12",
+  "containerEnv": { "VIGIL_SKIP_INSTALL": "0" },
+  "postCreateCommand": "sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb x11vnc novnc websockify xfce4-session xfce4-panel xfwm4 xfdesktop4 xfce4-terminal xfce4-systemload-plugin thunar mousepad greybird-gtk-theme elementary-xfce-icon-theme dbus-x11",
+  "postStartCommand": "sudo -E bash browser/start-desktop.sh 6080",
+  "forwardPorts": [6080],
+  "portsAttributes": {
+    "6080": {
+      "label": "VIGIL desktop",
+      "visibility": "public",
+      "onAutoForward": "openBrowser"
+    }
+  }
+}
