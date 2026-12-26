@@ -155,3 +155,64 @@ E: The following information from --solver 3.0 may provide additional context:
             "x", "E: Unable to locate package nosuchtool\n", 100, installed={})
         self.assertEqual(state, "refused")
         self.assertIn("Unable to locate package", why)
+
+
+class ARootOnlyToolIsNotAMissingTool(unittest.TestCase):
+    """iso-20261226-2257: seven installed tools said NOT INSTALLED.
+
+    john, lynis, cryptsetup, arp-scan, netdiscover, hping3 and chkrootkit were
+    all on the image. Debian puts their binaries in /usr/sbin, which is not on a
+    normal user's PATH, so the menu - which asked PATH and nothing else - called
+    them missing. A tool that needs root should say so.
+    """
+
+    def setUp(self):
+        import tempfile
+        from vigil import toolctl
+        self.toolctl = toolctl
+        self.dir = tempfile.mkdtemp()
+        self.sbin = os.path.join(self.dir, "usr", "sbin")
+        os.makedirs(self.sbin)
+        self.bin = os.path.join(self.dir, "usr", "bin")
+        os.makedirs(self.bin)
+        for name in ("john", "lynis"):
+            p = os.path.join(self.sbin, name)
+            with open(p, "w") as fh:
+                fh.write("#!/bin/sh\n")
+            os.chmod(p, 0o755)
+        p = os.path.join(self.bin, "nmap")
+        with open(p, "w") as fh:
+            fh.write("#!/bin/sh\n")
+        os.chmod(p, 0o755)
+        self._old = toolctl.ROOT_DIRS
+        toolctl.ROOT_DIRS = (self.sbin,)
+        self._path = os.environ.get("PATH", "")
+        os.environ["PATH"] = self.bin
+
+    def tearDown(self):
+        self.toolctl.ROOT_DIRS = self._old
+        os.environ["PATH"] = self._path
+
+    def test_a_tool_in_the_user_path_is_ready(self):
+        t = {"name": "nmap", "command": "nmap"}
+        self.assertTrue(self.toolctl.installed(t))
+        self.assertFalse(self.toolctl.needs_root(t))
+        self.assertEqual(self.toolctl.binary(t), os.path.join(self.bin, "nmap"))
+
+    def test_a_tool_only_in_sbin_is_root_only_not_missing(self):
+        t = {"name": "john", "command": "john"}
+        self.assertFalse(self.toolctl.installed(t),
+                         "installed() is the PATH question and must stay that way")
+        self.assertTrue(self.toolctl.needs_root(t))
+        self.assertEqual(self.toolctl.binary(t), os.path.join(self.sbin, "john"))
+
+    def test_a_tool_that_is_nowhere_is_missing(self):
+        t = {"name": "metasploit-framework", "command": "msfconsole"}
+        self.assertFalse(self.toolctl.needs_root(t))
+        self.assertIsNone(self.toolctl.binary(t))
+
+    def test_the_launcher_has_a_state_for_it(self):
+        with open(os.path.join(ROOT, "src", "vigil", "launcher.py"), encoding="utf-8") as fh:
+            launcher = fh.read()
+        self.assertIn('label="ROOT"', launcher)
+        self.assertIn("toolctl.needs_root", launcher)

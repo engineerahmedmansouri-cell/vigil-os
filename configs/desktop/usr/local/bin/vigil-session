@@ -169,9 +169,14 @@ for path in ("/usr/lib/vigil", "/usr/local/lib/vigil"):
     sys.path.insert(0, path)
 from vigil import toolctl
 cat = toolctl.catalog()
-not_ready = [t["name"] for t in cat["tools"] if not toolctl.installed(t)]
-print("%d of %d (not ready: %s)" % (len(cat["tools"]) - len(not_ready),
-                                    len(cat["tools"]), ", ".join(not_ready)))
+ready = [t["name"] for t in cat["tools"] if toolctl.installed(t)]
+root = [t["name"] for t in cat["tools"]
+        if toolctl.needs_root(t)]
+missing = [t["name"] for t in cat["tools"]
+           if not toolctl.binary(t)]
+print("%d of %d runnable, %d root-only, %d missing (root-only: %s) (missing: %s)"
+      % (len(ready), len(cat["tools"]), len(root), len(missing),
+         ", ".join(root), ", ".join(missing)))
 PYX
 )"
   echo "=== end bar state"

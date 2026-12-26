@@ -23,7 +23,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk  # noqa: E402
 
-from . import diag, ui  # noqa: E402
+from . import diag, toolctl, ui  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "tools.json")
 ICONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "tool-icons.json")
@@ -92,6 +92,7 @@ button.toolbtn:hover .cmd { color: #FF6A00; }
 .pill { font-family: "JetBrains Mono", monospace; font-size: 9px; letter-spacing: 1.1px; padding: 3px 7px; border-radius: 5px; }
 .pill.ready { color: #3DDC84; background-color: #0E1A13; }
 .pill.missing { color: #6E7683; background-color: #161B24; }
+.pill.root { color: #FFB020; background-color: #1E1608; }
 .launch-foot { padding: 10px 18px; border-top: 1px solid #2A3240; font-size: 10px; color: #6E7683; }
 .markbtn { background-image: none; background-color: transparent; border: none; padding: 0; }
 .markbtn:hover { background-color: #14181F; border-radius: 8px; }
@@ -646,11 +647,26 @@ class Launcher(Gtk.Popover):
             left.pack_start(meta, False, False, 0)
         row.pack_start(left, True, True, 0)
 
-        pill = Gtk.Label(label="READY" if ready else "NOT INSTALLED")
-        pill.get_style_context().add_class("pill")
-        pill.get_style_context().add_class("ready" if ready else "missing")
+        # Three states, because there are three: on the user's PATH and runnable
+        # here; installed where only root can reach it; not on the machine.
+        root_only = toolctl.needs_root(t)
+        if root_only:
+            pill = Gtk.Label(label="ROOT")
+            pill.get_style_context().add_class("pill")
+            pill.get_style_context().add_class("root")
+        else:
+            pill = Gtk.Label(label="READY" if ready else "NOT INSTALLED")
+            pill.get_style_context().add_class("pill")
+            pill.get_style_context().add_class("ready" if ready else "missing")
         pill.set_valign(Gtk.Align.CENTER)
         row.pack_end(pill, False, False, 0)
+
+        if root_only:
+            row.set_tooltip_text(
+                "%s is installed at %s. It needs root, so the menu does not run "
+                "it with your own privileges: run it in a terminal with sudo."
+                % (t.get("command") or t["name"], toolctl.binary(t)))
+            return row
 
         if not ready:
             row.set_tooltip_text("%s is not installed on this machine (package %s). Nothing to run."
