@@ -1,0 +1,31 @@
+name: build-nvec-arm
+on: [workflow_dispatch, push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-linux-gnueabihf bc flex bison libssl-dev libelf-dev
+      - name: source
+        run: git clone --depth 1 https://github.com/torvalds/linux linux && cd linux && git log -1 --format=%H
+      - name: apply patch
+        run: cd linux && git apply --verbose "$GITHUB_WORKSPACE/0001-staging-nvec-power-fix-off-by-one-in-battery-strings.patch"
+      - name: configure
+        run: cd linux && make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- tegra_defconfig
+      - name: build
+        run: cd linux && make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- drivers/staging/nvec/ -j"$(nproc)" 2>&1 | tee build.log
+      - name: result
+        run: |
+          cd linux
+          ls -l drivers/staging/nvec/nvec_power.o
+          arm-linux-gnueabihf-gcc --version | head -1
+          git log -1 --format=%H
+          grep -Ei "warning|error" build.log || echo "no warnings or errors"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nvec-build
+          path: |
+            linux/drivers/staging/nvec/nvec_power.o
+            linux/build.log

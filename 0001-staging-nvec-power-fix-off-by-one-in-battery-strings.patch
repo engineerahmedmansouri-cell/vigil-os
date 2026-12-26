@@ -1,0 +1,82 @@
+From ea73d04ae0320f8a1d04d6a1e5a91fb65233df83 Mon Sep 17 00:00:00 2001
+From: Ahmed Karam Abdel-Fadil El-Sayed Al-Mansari
+ <engineerahmedmansouri@gmail.com>
+Date: Sat, 26 Dec 2026 23:13:25 +0200
+Subject: [PATCH] staging: nvec: power: fix off-by-one in battery strings
+
+The embedded controller reports the message length in res->length, and
+the receive path accepts messages of up to NVEC_MSG_SIZE (34) bytes, so
+the payload handled for MANUFACTURER, MODEL and TYPE can be 30 bytes.
+
+memcpy() copies res->length - 2 bytes into bat_manu[30], bat_model[30]
+and bat_type[30], and the terminating NUL is then written at index
+res->length - 2. For a maximum-size message that index is 30, one past
+the end of the array: a full-length manufacturer string clears
+bat_model[0], a full-length model string clears bat_type[0], and a
+full-length type string is written past the last member of the struct.
+
+A res->length below 2 turns res->length - 2 into a negative count that
+memcpy() takes as a huge size_t, so the same code also reads and writes
+far out of bounds.
+
+Copy at most size - 1 bytes in a helper shared by the three strings and
+treat a length without a payload as an empty string.
+
+Found by code review.
+
+Signed-off-by: Ahmed Karam Abdel-Fadil El-Sayed Al-Mansari <engineerahmedmansouri@gmail.com>
+---
+ drivers/staging/nvec/nvec_power.c | 26 ++++++++++++++++++++------
+ 1 file changed, 20 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/staging/nvec/nvec_power.c b/drivers/staging/nvec/nvec_power.c
+index c9173a0..30e34a0 100644
+--- a/drivers/staging/nvec/nvec_power.c
++++ b/drivers/staging/nvec/nvec_power.c
+@@ -81,6 +81,20 @@ struct bat_response {
+ static struct power_supply *nvec_bat_psy;
+ static struct power_supply *nvec_psy;
+ 
++static void nvec_power_copy_string(char *dst, size_t size,
++				   const struct bat_response *res)
++{
++	size_t len = 0;
++
++	if (res->length > 2)
++		len = res->length - 2;
++	if (len > size - 1)
++		len = size - 1;
++
++	memcpy(dst, res->plc, len);
++	dst[len] = '\0';
++}
++
+ static int nvec_power_notifier(struct notifier_block *nb,
+ 			       unsigned long event_type, void *data)
+ {
+@@ -193,16 +207,16 @@ static int nvec_power_bat_notifier(struct notifier_block *nb,
+ 		power->bat_temperature = res->plu - 2732;
+ 		break;
+ 	case MANUFACTURER:
+-		memcpy(power->bat_manu, &res->plc, res->length - 2);
+-		power->bat_manu[res->length - 2] = '\0';
++		nvec_power_copy_string(power->bat_manu, sizeof(power->bat_manu),
++				       res);
+ 		break;
+ 	case MODEL:
+-		memcpy(power->bat_model, &res->plc, res->length - 2);
+-		power->bat_model[res->length - 2] = '\0';
++		nvec_power_copy_string(power->bat_model, sizeof(power->bat_model),
++				       res);
+ 		break;
+ 	case TYPE:
+-		memcpy(power->bat_type, &res->plc, res->length - 2);
+-		power->bat_type[res->length - 2] = '\0';
++		nvec_power_copy_string(power->bat_type, sizeof(power->bat_type),
++				       res);
+ 		/*
+ 		 * This differs a little from the spec fill in more if you find
+ 		 * some.
+-- 
+2.34.1
+
