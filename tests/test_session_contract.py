@@ -60,11 +60,21 @@ class TheSessionStartsOurSurfaces(unittest.TestCase):
         self.assertNotIn(': "${XDG_CONFIG_DIRS:=/etc/xdg}"', self.session,
                          "an empty-only default is what failed on iso-20261223-2009")
 
-    def test_a_window_manager_is_started_when_the_session_manager_does_not(self):
-        # that boot ran with no xfwm4 at all: no titlebars, and a dock-type
-        # window whose position nobody owns
-        self.assertIn("pgrep -x xfwm4", self.session)
-        self.assertIn("xfwm4 >>\"$LOG_DIR/xfwm4.log\"", self.session)
+    def test_the_session_starts_the_desktop_itself(self):
+        # iso-20261226-1806 put "Session Manager Error / Unable to load a
+        # failsafe session" in the middle of the screen, with our bar drawing
+        # above it and no desktop behind it: xfce4-session could not read the
+        # session definition and started nothing. The three programs that are
+        # the desktop are started here now.
+        self.assertIn("for prog in xfwm4 xfsettingsd xfdesktop; do", self.session)
+        self.assertIn('wait "$WM_PID"', self.session)
+
+    def test_it_does_not_hand_the_session_to_xfce4_session(self):
+        self.assertNotIn("exec xfce4-session", self.session,
+                         "the session manager is what failed; it is not started")
+
+    def test_a_session_with_no_window_manager_says_so(self):
+        self.assertIn("no window manager could be started", self.session)
 
     def test_the_bar_state_goes_to_the_serial_console(self):
         # the boot test can only grep the serial log; a screenshot of the top

@@ -74,6 +74,51 @@ SESSION_LOG="$LOG_DIR/session.log"
 # and the soak, which is the same question asked over time instead of at once
 /usr/local/bin/vigil-soak >/dev/null 2>&1 &
 
+# The desktop, started here, and no session manager.
+#
+# xfce4-session has put "Session Manager Error / Unable to load a failsafe
+# session" in the middle of the screen on iso-20261223-2009 and again on
+# iso-20261226-1806, and started nothing: no window manager, no desktop, no
+# wallpaper. The session definition it cannot read is a file we replaced, and
+# chasing it has cost more builds than the thing it provides is worth. What a
+# session manager adds to a live image is a saved session and a logout dialog.
+# What it costs is the desktop. So the three programs that are the desktop are
+# started from here, where nothing can decline to run them.
+#
+# xfwm4 is started first and waited on at the end: lightdm treats the session as
+# over when this script exits, so the window manager is the thing this script
+# lives for.
+find_bin() {
+    if p=$(command -v "$1" 2>/dev/null); then printf '%s' "$p"; return 0; fi
+    for d in /usr/bin /usr/local/bin; do
+        if [ -x "$d/$1" ]; then printf '%s' "$d/$1"; return 0; fi
+    done
+    return 1
+}
+
+WM_PID=""
+for prog in xfwm4 xfsettingsd xfdesktop; do
+    if path=$(find_bin "$prog"); then
+        if [ "$prog" = xfwm4 ]; then
+            "$path" >>"$LOG_DIR/xfwm4.log" 2>&1 &
+            WM_PID=$!
+        else
+            ( sleep 1; exec "$path" ) >>"$LOG_DIR/$prog.log" 2>&1 &
+        fi
+        echo "started: $path" >>"$SESSION_LOG"
+    else
+        echo "NOT started: $prog (no launcher in /usr/bin or /usr/local/bin)" >>"$SESSION_LOG"
+    fi
+done
+
+if [ -z "$WM_PID" ]; then
+    # a session with no window manager is not a session; say so on the serial
+    # console, where the boot test will read it, and stay alive rather than
+    # bouncing straight back to the greeter
+    echo "session: no window manager could be started" >>/dev/ttyS0 2>/dev/null || true
+    exec sleep 3600
+fi
+
 # The bar and the dock are ours, and they are started from here for the same
 # reason the wallpaper is: this script cannot be skipped, and an autostart entry
 # is a request the session's autostart mechanism has already declined twice. One
@@ -82,13 +127,6 @@ SESSION_LOG="$LOG_DIR/session.log"
 # The build decides where bins go (this tree says /usr/local/bin, the deb says
 # /usr/bin), so the launcher is resolved rather than assumed: a bar that failed to
 # start because of a directory would look exactly like a bar nobody wired.
-find_bin() {
-    if p=$(command -v "$1" 2>/dev/null); then printf '%s' "$p"; return 0; fi
-    for d in /usr/bin /usr/local/bin; do
-        if [ -x "$d/$1" ]; then printf '%s' "$d/$1"; return 0; fi
-    done
-    return 1
-}
 # Both of ours. The stock panel is not started any more - see
 # configs/desktop/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-session.xml, which
 # defines the session without it - so these two are the only surfaces at the top
@@ -116,6 +154,10 @@ done
   echo "--- bar processes: $(pgrep -c -f 'vigil-bar' 2>/dev/null || echo 0)"
   echo "--- xfwm4: $(pgrep -c -x xfwm4 2>/dev/null || echo 0)"
   echo "--- xfce4-panel: $(pgrep -c -x xfce4-panel 2>/dev/null || echo 0)"
+  echo "--- xfdesktop: $(pgrep -c -x xfdesktop 2>/dev/null || echo 0)"
+  echo "--- xfsettingsd: $(pgrep -c -x xfsettingsd 2>/dev/null || echo 0)"
+  echo "--- xfce4-session: $(pgrep -c -x xfce4-session 2>/dev/null || echo 0)"
+  echo "--- wallpaper: $(tail -2 "$LOG_DIR/wallpaper.log" 2>/dev/null | tr '\n' ' ')"
   echo "=== end bar state"
 ) >>/dev/ttyS0 2>/dev/null &
 
@@ -159,23 +201,7 @@ echo "stock xfce4-panel suppressed for this user" >>"$SESSION_LOG"
       | sed 's/^/panel layout: /' >>"$SESSION_LOG"
 ) &
 
-# A window manager is not a decoration. Without one nothing has a titlebar,
-# dialogs come up unstyled, and a dock-type window's position is nobody's job.
-# On iso-20261223-2009 xfce4-session failed to load its session and xfwm4 never
-# ran: this waits for the session manager to start it, and starts it itself when
-# the session manager did not. The log says which of the two happened.
-( i=0
-  while [ "$i" -lt 30 ]; do
-      pgrep -x xfwm4 >/dev/null 2>&1 && exit 0
-      i=$((i+1)); sleep 1
-  done
-  echo "xfwm4 was not running 30s into the session; starting it here" >>"$SESSION_LOG"
-  if command -v xfwm4 >/dev/null 2>&1; then
-      xfwm4 >>"$LOG_DIR/xfwm4.log" 2>&1 &
-      echo "started: $(command -v xfwm4)" >>"$SESSION_LOG"
-  else
-      echo "NOT started: xfwm4 (not installed)" >>"$SESSION_LOG"
-  fi
-) &
-
-exec xfce4-session
+# The session lives as long as the window manager does: lightdm treats this
+# script's exit as the end of the session, so waiting here is what keeps the
+# desktop on the screen instead of bouncing back to the greeter.
+wait "$WM_PID"

@@ -83,8 +83,26 @@ else
     fi
     XFWM=$(sed -n '/=== bar state/,/=== end bar state/p' serial.log | sed -n 's/^--- xfwm4: *//p' | head -1)
     if [ "${XFWM:-0}" = "0" ]; then
-        echo "::warning::no window manager is running; windows have no titlebars and the session manager may have failed to load"
+        echo "::error::no window manager is running: nothing has a titlebar and a dock-type window's position is nobody's job"
+        fail=1
     fi
+    # The desktop itself: iso-20261226-1806 had the bar drawn above a black
+    # screen with a "Session Manager Error" dialog in the middle of it, because
+    # xfce4-session started nothing. A bar over an empty screen is not a desktop.
+    XFDS=$(sed -n '/=== bar state/,/=== end bar state/p' serial.log | sed -n 's/^--- xfdesktop: *//p' | head -1)
+    if [ "${XFDS:-0}" = "0" ]; then
+        echo "::error::no desktop process (xfdesktop) is running: there is nothing to draw the wallpaper or the desktop, and the screen is a bar over black"
+        fail=1
+    fi
+    XFSESS=$(sed -n '/=== bar state/,/=== end bar state/p' serial.log | sed -n 's/^--- xfce4-session: *//p' | head -1)
+    if [ "${XFSESS:-0}" != "0" ]; then
+        echo "::warning::xfce4-session is running; it is the program that could not load a session, and the desktop is not started by it any more"
+    fi
+    WALL=$(sed -n '/=== bar state/,/=== end bar state/p' serial.log | sed -n 's/^--- wallpaper: *//p' | head -1)
+    echo "--- wallpaper log: ${WALL:-nothing}"
+    case "$WALL" in
+        *"could not"*) echo "::error::the wallpaper was not set: ${WALL}"; fail=1 ;;
+    esac
 fi
 
 if [ "$fail" -ne 0 ]; then

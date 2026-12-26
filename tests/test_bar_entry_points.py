@@ -160,5 +160,11 @@ class TheBootTestFailsOnABarThatIsNotDrawn(unittest.TestCase):
         # bar on the screen and this gate failed it for reading line one.
         self.assertIn("grep 'mapped=' | tail -1", self.gate)
 
+    def test_the_gate_also_requires_a_desktop_under_the_bar(self):
+        # a bar over a black screen with a session-manager error dialog is what
+        # iso-20261226-1806 photographed
+        self.assertIn("--- xfdesktop:", self.gate)
+        self.assertIn("no desktop process (xfdesktop) is running", self.gate)
+
     def test_the_boot_test_runs_the_gate(self):
         self.assertIn("bar-verdict.sh", self.workflow)
