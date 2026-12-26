@@ -151,7 +151,7 @@ class TheBootTestFailsOnABarThatIsNotDrawn(unittest.TestCase):
 
     def test_the_gate_judges_the_pixels_and_the_window(self):
         self.assertIn("distinct colours", self.gate)
-        self.assertIn("mapped=1", self.gate)
+        self.assertIn("*mapped=1*", self.gate)
         self.assertIn("exit 1", self.gate)
 
     def test_the_gate_reads_the_last_line_of_the_timeline(self):

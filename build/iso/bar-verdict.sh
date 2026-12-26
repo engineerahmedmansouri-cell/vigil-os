@@ -56,8 +56,10 @@ else
         echo "::error::the bar's state block carries no mapped= line: it never wrote bar-state.txt"
         fail=1
     else
+        # the line is a timeline entry: a time, the event, then the fields, so
+        # the match cannot be anchored at the start of the line
         case "$STATE" in
-            mapped=1*) echo "--- the bar's window says it is mapped" ;;
+            *mapped=1*) echo "--- the bar's window says it is mapped" ;;
             *) echo "::error::the bar's window is not mapped ($STATE)"; fail=1 ;;
         esac
         GEOM=$(printf '%s' "$STATE" | sed -n 's/.*geom=\([0-9]*x[0-9]*+[0-9]*+[0-9]*\).*/\1/p')
