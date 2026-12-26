@@ -66,7 +66,7 @@ sudo dd if=vigil-os-<tag>.iso of=/dev/sdX bs=4M status=progress oflag=sync
 
 `/dev/sdX` هي الفلاشة نفسها، مش الپارتيشن. الصورة هجينة: بتقلع من USB ومن DVD، و balenaEtcher بيكتبها برضه. شغّل الفلاشة والجلسة الحيّة بتيجي لوحدها، والمستخدم الحيّ من غير باسورد.
 
-اللي الصورة بتعمله معروف ومكتوب معاه الدليل: `docs/BUILD-STATUS.md`، واختبار الإقلاع اللي طلعت منه صور الشاشة هنا هو [workflow](https://github.com/engineerahmedmansouri-cell/vigil-os/actions/workflows/boot-test.yml) والـ artifacts بتاعته هي سجل الـ serial والصور.
+اللي الصورة بتعمله معروف ومكتوب معاه الدليل: `BUILD-STATUS.md`، واختبار الإقلاع اللي طلعت منه صور الشاشة هنا هو [workflow](https://github.com/engineerahmedmansouri-cell/vigil-os/actions/workflows/boot-test.yml) والـ artifacts بتاعته هي سجل الـ serial والصور.
 
 
 ## بناء الصورة
@@ -101,7 +101,7 @@ docs/           التصميم، القرارات، المثبّت، الاخت�
 
 شغّال عليه: مسارات التثبيت على أجهزة حقيقية، وباقي أدوات الكتالوج، ولوحة شبكة جوه النظام، وتحديث أساس النظام لتقليل الثغرات المفتوحة.
 
-`docs/BUILD-STATUS.md` و `docs/HANDOVER.md` مكتوبين للي هيكمّل بعدي: إيه اللي اتقاس، وإيه الدليل، وإيه اللي لسه ناقص. وأي حاجة مش مدعومة بتشغيل حقيقي، الملف بيقول كده.
+`BUILD-STATUS.md` و `HANDOVER.md` مكتوبين للي هيكمّل بعدي: إيه اللي اتقاس، وإيه الدليل، وإيه اللي لسه ناقص. وأي حاجة مش مدعومة بتشغيل حقيقي، الملف بيقول كده.
 
 ## الترخيص
 

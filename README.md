@@ -66,7 +66,7 @@ sudo dd if=vigil-os-<tag>.iso of=/dev/sdX bs=4M status=progress oflag=sync
 
 `/dev/sdX` is the stick, not a partition. The image is hybrid: it boots from USB and from a DVD, and balenaEtcher writes it just as well. Boot the stick and the live session comes up by itself; the live user has no password.
 
-What the image is known to do is written down with the evidence behind it: `docs/BUILD-STATUS.md`, and the boot test that produced the screenshots in this README is [a workflow run](https://github.com/engineerahmedmansouri-cell/vigil-os/actions/workflows/boot-test.yml) whose artifacts are the serial log and the photographs.
+What the image is known to do is written down with the evidence behind it: `BUILD-STATUS.md`, and the boot test that produced the screenshots in this README is [a workflow run](https://github.com/engineerahmedmansouri-cell/vigil-os/actions/workflows/boot-test.yml) whose artifacts are the serial log and the photographs.
 
 
 ## Build it
@@ -101,7 +101,7 @@ Working today: the live image boots, and the top of the screen is our own bar - 
 
 In progress: the installer paths against real hardware, the remaining catalogue tools, a network panel inside the system, and moving the base packages forward to cut open CVEs.
 
-`docs/BUILD-STATUS.md` and `docs/HANDOVER.md` are written to be read by whoever picks the project up next: what was measured, with what evidence, and what is still missing. Where a claim is not backed by a run, the file says so.
+`BUILD-STATUS.md` and `HANDOVER.md` are written to be read by whoever picks the project up next: what was measured, with what evidence, and what is still missing. Where a claim is not backed by a run, the file says so.
 
 ## License
 
