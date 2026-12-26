@@ -37,7 +37,8 @@
 |---|---|
 | المثبّت على جهاز حقيقي (مش قرص صورة) | اللي فوق اتقاس على قرص صورة جوه QEMU. جهاز حقيقي لسه ما اتجربش |
 | الواي فاي | مش ممكن يتقاس في QEMU؛ محتاج جهاز حقيقي |
-| عدد أدوات الكتالوج المثبتة | 96 في الكتالوج، **78 موجودة** على القرص المتثبت (قياس 26 ديسمبر، run 52003633296). الناقص بالاسم: amass, beef-xss, bulk-extractor, cherrytree, exploitdb, feroxbuster, impacket, kismet, metasploit-framework, msfvenom, netexec, nikto — معظمها مش في Debian أصلاً ومسارها tier 3 (تعليمات تثبيت بس) |
+| عدد أدوات الكتالوج المثبتة | 96 في الكتالوج، **78 موجودة** على القرص المتثبت (قياس 26 ديسمبر، run 52003633296). الناقص بالاسم: amass, beef-xss, bulk-extractor, cherrytree, exploitdb, feroxbuster, impacket, kismet, metasploit-framework, msfvenom, netexec, nikto |
+| تناقض في cherrytree | الكتالوج بيقول tier 0 (موجودة في Debian trixie، وده صح — `1.2.0+dfsg-1`)، واسمها مكتوب في `configs/desktop/packages-tools.txt`، ومع ذلك مش على القرص. يعني خطوة تثبيت الأدوات مش بتثبتها. محتاج سجل البناء، مش تخمين |
 | لوحة شبكة جوه النظام | مش موجودة |
 | تحديث الأساس لتقليل الثغرات | شغّال عليه |
 | مدير جلسات | اتشال عن قصد: `xfce4-session` كان بيفشل في تحميل الجلسة ويحط رسالة خطأ في نص الشاشة ومايبدأش حاجة. الجلسة عندنا بتبدأ `xfwm4` و`xfsettingsd` و`xfdesktop`. النتيجة: مفيش دايلوج خروج من مدير الجلسات |
