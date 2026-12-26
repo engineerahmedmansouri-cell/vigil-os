@@ -6,6 +6,8 @@
 
 ![VIGIL OS live session](docs/screenshot-desktop.png)
 
+*The live image `iso-20261226-1949`, photographed by the boot test itself ([run 52001331276](https://github.com/engineerahmedmansouri-cell/vigil-os/actions/runs/52001331276)): our bar across the top, our wallpaper, our dock at the left edge. Nothing in this page is a mock-up.*
+
 VIGIL OS is a security Linux distribution. Debian 13 (trixie) is the base; everything a person sees and touches is built on top of it: a top bar with RECON, WEB, LAB and REPORT workspaces and live cpu / mem / net / swap readings, a dock, a tool launcher driven by a catalogue file, a security panel that measures six things and refuses to guess, an installer with three install paths, and a `vigil` command that ties the pieces together. The image ships as a live USB system and is published as GitHub releases.
 
 I set the requirements and the design, review every build, and publish the images. The repository is the whole system: base configuration, desktop code, packages, ISO build, and the tests that pin the behaviour.
@@ -18,6 +20,8 @@ Most security distributions are a tool collection with a desktop bolted on. Two 
 2. **The tool menu should describe the machine, not a wish list.** A tool shows as READY only when `which()` finds it at the moment the launcher opens. Everything else says NOT INSTALLED and names the missing package, and cannot be clicked. A READY row opens the tool in your own terminal, with your own privileges, with no sudo and no pkexec prompt in the middle.
 
 ![Security panel and first-run chooser](docs/screenshot-firstrun.png)
+
+*The first-run chooser, same boot: it says what the machine is and what it could not measure, and it does not guess.*
 
 ## The parts
 

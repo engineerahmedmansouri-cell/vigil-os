@@ -94,7 +94,10 @@ else
         echo "::error::no desktop process (xfdesktop) is running: there is nothing to draw the wallpaper or the desktop, and the screen is a bar over black"
         fail=1
     fi
-    XFSESS=$(sed -n '/=== bar state/,/=== end bar state/p' serial.log | sed -n 's/^--- xfce4-session: *//p' | head -1)
+    # pgrep -c prints 0 and exits non-zero, so the line can carry a second "0"
+    # from the fallback echo: take the first field and nothing else
+    XFSESS=$(sed -n '/=== bar state/,/=== end bar state/p' serial.log | sed -n 's/^--- xfce4-session: *//p' | head -1 | awk '{print $1}')
+    case "${XFSESS:-0}" in ''|0|0*) XFSESS=0 ;; esac
     if [ "${XFSESS:-0}" != "0" ]; then
         echo "::warning::xfce4-session is running; it is the program that could not load a session, and the desktop is not started by it any more"
     fi
