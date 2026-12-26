@@ -40,6 +40,8 @@
 | عدد الأدوات اللي القائمة بتقول عليها READY | **72 من 96** على `iso-20261226-2211` — ده الرقم اللي المستخدم بيشوفه، ومقاس على المكنة بـ`toolctl.installed` (نفس الاستدعاء اللي القائمة بتستخدمه) |
 | عدد الأدوات الموجودة على القرص المتثبت | 78 من 96 (run 52010862321 على `iso-20261226-2059`) |
 | الفرق بين الرقمين | الفحصين بيسألوا سؤالين مختلفين: القائمة بتسأل «الأمر ده على PATH بتاع المستخدم؟»، وفحص التثبيت بيسأل «فيه ملف بالاسم ده في usr/bin أو usr/sbin أو bin أو sbin أو usr/local/bin أو usr/local/sbin أو usr/games أو usr/share/executables؟». أداة في `sbin` تبقى على القرص ومش على PATH لمستخدم عادي — يعني القائمة بتقول الحقيقة عن اللي المستخدم يقدر يشغّله |
+| الـ24 اللي القائمة مش بتقول عليهم READY | amass, arp-scan, beef-xss, bulk-extractor, chkrootkit, cryptsetup, exploitdb, feroxbuster, hping3, impacket, john, kismet, lynis, metasploit-framework, msfvenom, netdiscover, netexec, nikto, radare2, responder, spiderfoot, theharvester, wifite, wpscan |
+| سبعة منهم مثبتين فعلاً | arp-scan, chkrootkit, cryptsetup, hping3, john, lynis, netdiscover — Debian بيحطّهم في `/usr/sbin` (اتأكدت من `john` و`lynis` في قائمة ملفات trixie)، و`/usr/sbin` مش على PATH لمستخدم عادي، فالقائمة بتقول عليهم NOT INSTALLED وهم موجودين. ده عيب في تسمية القائمة، مش أدوات ناقصة |
 | سجل التثبيت مش دقيق | سجل `tools-unavailable.json` على 2059 قال إن cherrytree «مفيش ليها candidate»، و`apt-cache policy` جوه نفس الصورة قال `Installed: 1.2.0+dfsg-1`. يعني الاستعلام وقت البناء سبق تحديث فهارس apt. الرقم الموثوق هو اللي القائمة بتقيسه على المكنة |
 | لوحة شبكة جوه النظام | مش موجودة |
 | تحديث الأساس لتقليل الثغرات | شغّال عليه |
