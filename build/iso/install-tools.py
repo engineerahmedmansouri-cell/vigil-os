@@ -117,13 +117,29 @@ def main(argv):
         else:
             installed = list(available)
 
+    # Why a name was not installed, asked rather than assumed. "The archive has
+    # no package by that name" was the reason recorded for every miss, and it was
+    # wrong for cherrytree: Debian trixie has it at 1.2.0+dfsg-1, the image's list
+    # names it, and the record still said the archive did not. A reason that is a
+    # constant is not a reason; these are the two things apt can tell us.
+    def why(package):
+        policy = (run(["apt-cache", "policy", package], root).stdout or "").strip()
+        shown = (run(["apt-cache", "show", package], root).stdout or "").strip()
+        if not shown:
+            return "apt-cache show has no such package in this image's sources"
+        cand = [ln.strip() for ln in policy.splitlines() if ln.strip().startswith("Candidate:")]
+        if cand and cand[0].split(":", 1)[1].strip() in ("", "(none)"):
+            return ("apt knows the name but has no candidate to install: %s"
+                    % " ".join(policy.splitlines()[:4]).replace("\n", " ")[:300])
+        return "the package is known and has a candidate but the install refused: %s" % (
+            policy.splitlines()[0][:200] if policy else "no apt output")
+
     record = {
         "note": ("The catalogue's tools this machine could not install, and why. "
                  "Written by build/iso/install-tools.py; the launcher measures "
                  "which binaries exist every time the menu opens."),
         "installed": sorted(installed),
-        "unavailable": [{"package": p, "tool": t,
-                         "reason": "the archive has no package by that name"}
+        "unavailable": [{"package": p, "tool": t, "reason": why(p)}
                         for p, t in sorted(missing)],
     }
     target = os.path.join(root.rstrip("/"), RECORD) if root != "/" else "/" + RECORD
