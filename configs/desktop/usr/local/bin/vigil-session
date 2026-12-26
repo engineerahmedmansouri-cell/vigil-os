@@ -158,6 +158,21 @@ done
   echo "--- xfsettingsd: $(pgrep -c -x xfsettingsd 2>/dev/null || echo 0)"
   echo "--- xfce4-session: $(pgrep -c -x xfce4-session 2>/dev/null || echo 0)"
   echo "--- wallpaper: $(tail -2 "$LOG_DIR/wallpaper.log" 2>/dev/null | tr '\n' ' ')"
+  # The catalogue counted the way the menu counts it: the binary is there now,
+  # or the tool is not ready. The install record is a different question ("did
+  # the archive have the package at build time"), and on iso-20261226-2059 the
+  # two disagreed - the record called cherrytree unavailable while apt on the
+  # same image said Installed: 1.2.0+dfsg-1.
+  echo "--- tools ready: $(python3 - <<'PYX' 2>/dev/null || echo "could not count"
+import sys
+for path in ("/usr/lib/vigil", "/usr/local/lib/vigil"):
+    sys.path.insert(0, path)
+from vigil import toolctl
+cat = toolctl.catalog()
+ready = sum(1 for t in cat["tools"] if toolctl.installed(t))
+print("%d of %d" % (ready, len(cat["tools"])))
+PYX
+)"
   echo "=== end bar state"
 ) >>/dev/ttyS0 2>/dev/null &
 
