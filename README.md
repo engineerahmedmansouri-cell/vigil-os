@@ -1,12 +1,12 @@
 # VIGIL OS
 
-**A Debian 13 security workstation with its own desktop, its own panel, and a launcher that tells you what is actually installed.**
+**A Debian 13 security workstation with its own desktop, its own top bar, and a launcher that tells you what is actually installed.**
 
 [![unit tests](https://github.com/engineerahmedmansouri-cell/vigil-os/actions/workflows/tests.yml/badge.svg)](https://github.com/engineerahmedmansouri-cell/vigil-os/actions/workflows/tests.yml)
 
 ![VIGIL OS live session](docs/screenshot-desktop.png)
 
-VIGIL OS is a security Linux distribution. Debian 13 (trixie) is the base; everything a person sees and touches is built on top of it: a top panel with RECON, WEB, LAB and REPORT workspaces and live cpu / mem / net / swap readings, a dock, a tool launcher driven by a catalogue file, a security panel that measures six things and refuses to guess, an installer with three install paths, and a `vigil` command that ties the pieces together. The image ships as a live USB system and is published as GitHub releases.
+VIGIL OS is a security Linux distribution. Debian 13 (trixie) is the base; everything a person sees and touches is built on top of it: a top bar with RECON, WEB, LAB and REPORT workspaces and live cpu / mem / net / swap readings, a dock, a tool launcher driven by a catalogue file, a security panel that measures six things and refuses to guess, an installer with three install paths, and a `vigil` command that ties the pieces together. The image ships as a live USB system and is published as GitHub releases.
 
 I set the requirements and the design, review every build, and publish the images. The repository is the whole system: base configuration, desktop code, packages, ISO build, and the tests that pin the behaviour.
 
@@ -23,7 +23,7 @@ Most security distributions are a tool collection with a desktop bolted on. Two 
 
 | Part | What it does |
 | --- | --- |
-| Panel | RECON / WEB / LAB / REPORT workspaces, clock, and live cpu / mem / net / swap readings |
+| Top bar | Our own program, not the stock XFCE panel: the mark, RECON / WEB / LAB / REPORT, the clock, and live cpu / mem / swap / net readings |
 | Launcher | Built from one catalogue file: 96 tools in 10 sections, availability from `which()` at open time |
 | Security panel | Six measured checks: disk encryption, firewall, Tor routing, MAC randomisation, listening ports, security updates. Every state is `ok`, `warn`, `fail` or `unknown`, and every non-ok state carries its reason |
 | Installer | Three paths (main system, flash persistence, virtual machine). It shows the exact commands it will run before it runs any of them, and an installed system never autologins |
@@ -48,9 +48,26 @@ Every tool carries an entry path, so the build knows how it reaches the image:
 ## Numbers
 
 - 96 tools catalogued, in 10 sections
-- 167 test methods across 22 test files, run by CI on every push and every pull request
+- 170 test methods across 22 test files, run by CI on every push and every pull request
 - 3 `.deb` packages in a signed repository, signature checked with `gpgv` before any image is built
 - 6 measured security checks, with `unknown` counted as not a pass
+
+## Get it
+
+The newest image is on the [releases page](https://github.com/engineerahmedmansouri-cell/vigil-os/releases). It is published split into parts, because GitHub refuses a single asset over 2 GB:
+
+```bash
+TAG=<tag>                      # any tag from the releases page, e.g. iso-20261226-1806
+gh release download "$TAG" --repo engineerahmedmansouri-cell/vigil-os \
+   --pattern 'part-*' --pattern 'PARTS.sha256' --pattern 'join-parts.sh'
+bash join-parts.sh             # writes vigil-os-<tag>.iso and checks it against PARTS.sha256
+sudo dd if=vigil-os-<tag>.iso of=/dev/sdX bs=4M status=progress oflag=sync
+```
+
+`/dev/sdX` is the stick, not a partition. The image is hybrid: it boots from USB and from a DVD, and balenaEtcher writes it just as well. Boot the stick and the live session comes up by itself; the live user has no password.
+
+What the image is known to do is written down with the evidence behind it: `docs/BUILD-STATUS.md`, and the boot test that produced the screenshots in this README is [a workflow run](https://github.com/engineerahmedmansouri-cell/vigil-os/actions/workflows/boot-test.yml) whose artifacts are the serial log and the photographs.
+
 
 ## Build it
 
@@ -80,7 +97,7 @@ docs/           architecture, decisions, installer, testing, and the screenshots
 
 ## Status
 
-Working today: the live image boots to the desktop, the panel and dock are ours, the launcher opens from the logo and runs tools, the security panel reports real measurements, the packages build and the repository verifies, and the unit suite runs in CI.
+Working today: the live image boots, and the top of the screen is our own bar - the mark, four workspaces, the clock, live cpu / mem / swap / net readings and the security state - with our dock at the left edge. The boot test fails a run where the top thirty pixels are one flat colour, where the bar's own window does not say it is mapped, or where there is no desktop under it, so this is a claim a machine checks rather than a photograph to be trusted. The launcher opens from the logo and runs tools, the security panel reports real measurements, the packages build and the repository verifies, and the unit suite runs in CI.
 
 In progress: the installer paths against real hardware, the remaining catalogue tools, a network panel inside the system, and moving the base packages forward to cut open CVEs.
 
