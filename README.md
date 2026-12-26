@@ -103,7 +103,9 @@ docs/           architecture, decisions, installer, testing, and the screenshots
 
 Working today: the live image boots, and the top of the screen is our own bar - the mark, four workspaces, the clock, live cpu / mem / swap / net readings and the security state - with our dock at the left edge. The boot test fails a run where the top thirty pixels are one flat colour, where the bar's own window does not say it is mapped, or where there is no desktop under it, so this is a claim a machine checks rather than a photograph to be trusted. The launcher opens from the logo and runs tools, the security panel reports real measurements, the packages build and the repository verifies, and the unit suite runs in CI.
 
-In progress: the installer paths against real hardware, the remaining catalogue tools, a network panel inside the system, and moving the base packages forward to cut open CVEs.
+In progress: the installer on a real machine (it is measured end to end on a disk image inside QEMU, not on hardware), the remaining catalogue tools, a network panel inside the system, and moving the base packages forward to cut open CVEs.
+
+Not measured at all: Wi-Fi. There is no wireless card here and QEMU does not emulate one, so the Wi-Fi path has never been run against real hardware. It says so here rather than showing a tick it did not earn.
 
 `BUILD-STATUS.md` and `HANDOVER.md` are written to be read by whoever picks the project up next: what was measured, with what evidence, and what is still missing. Where a claim is not backed by a run, the file says so.
 
