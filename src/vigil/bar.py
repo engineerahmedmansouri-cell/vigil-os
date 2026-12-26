@@ -13,6 +13,7 @@ Everything it prints is measured here and now, or it prints UNKNOWN.
 import os
 import subprocess
 import sys
+import threading
 import time
 
 import gi
@@ -145,49 +146,70 @@ class Bar(Gtk.Window):
             os.path.expanduser("~"), ".cache")
         return os.path.join(base, "vigil", "bar-state.txt")
 
-    def _write_state(self):
+    def _write_state(self, event="tick"):
         """Say, in a file, what the bar's own window is doing.
 
         The boot test can only photograph the screen and read the process list,
         and both of those said the bar was fine on a boot where the top of the
-        screen was black. A bar that is running is not a bar that is drawn: this
-        writes the window's geometry and whether X says it is mapped, so the
-        next boot test has the bar's own answer instead of an inference from a
-        process table.
+        screen was black. A bar that is running is not a bar that is drawn.
+
+        Appended, with the time and the event that caused it, and never more than
+        forty lines: iso-20261226-1712 wrote this file once, at the tick before
+        the window existed, and then stopped writing it at all, which said the
+        process had stopped iterating its main loop without saying where. A
+        timeline says where.
         """
         geom = "none"
         mapped = 0
         try:
             win = self.get_window()
             if win is not None:
-                g = win.get_geometry()
                 # is_viewable() rather than the MAPPED flag: this PyGObject does
                 # not expose Gdk.WindowState.MAPPED at all, and a check that
                 # raises is a check that says nothing
                 mapped = 1 if win.is_viewable() else 0
+                g = win.get_geometry()
                 geom = "%dx%d+%d+%d" % (g.width, g.height, g.x, g.y)
         except Exception as exc:                     # noqa: BLE001
             diag.warn("vigil-bar", "could not read its own window geometry", exc)
+        screen = Gdk.Screen.get_default()
         path = self._state_path()
+        line = "%s %s mapped=%d geom=%s screen=%s ticks=%d\n" % (
+            time.strftime("%H:%M:%S"), event, mapped, geom,
+            "%dx%d" % (screen.get_width(), screen.get_height()) if screen else "none",
+            getattr(self, "_ticks", 0))
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
+            lines = []
+            try:
+                with open(path) as fh:
+                    lines = fh.readlines()[-39:]
+            except OSError:
+                lines = []
             with open(path, "w") as fh:
-                fh.write("mapped=%d geom=%s screen=%dx%d ticks=%d\n" % (
-                    mapped, geom,
-                    Gdk.Screen.get_default().get_width() if Gdk.Screen.get_default() else 0,
-                    Gdk.Screen.get_default().get_height() if Gdk.Screen.get_default() else 0,
-                    getattr(self, "_ticks", 0)))
+                fh.writelines(lines + [line])
         except OSError as exc:
             diag.warn("vigil-bar", "could not write %s" % path, exc)
 
     def _on_map(self, _widget, _event):
         win = self.get_window()
         if win is not None:
-            win.move(0, 0)
             g = win.get_geometry()
             diag.warn("vigil-bar", "mapped at %dx%d+%d+%d" % (
                 g.width, g.height, g.x, g.y))
-        self._write_state()
+            # the move is put on the idle queue: a map handler that talks to X
+            # while the window is being mapped is a handler that can wait for a
+            # window manager that is not there yet
+            GLib.idle_add(self._settle, win)
+        self._write_state("map")
+        return False
+
+    def _settle(self, win):
+        try:
+            win.move(0, 0)
+        except Exception as exc:                     # noqa: BLE001
+            diag.warn("vigil-bar", "could not move its window to the top edge", exc)
+        self._write_state("settle")
         return False
 
     # -- measurement -------------------------------------------------------
@@ -269,18 +291,35 @@ class Bar(Gtk.Window):
         return 100.0 * (total - avail) / total
 
     def _checks(self):
+        """Start the security readout, and never on the drawing thread.
+
+        The six checks shell out (apt, nft, the firewall record). On an emulated
+        machine they are seconds of work, and a bar whose main loop is inside
+        them is a bar that is not drawing - which is indistinguishable, on a
+        photograph, from a bar that is not there. One at a time, in the
+        background, with the answer put back on the drawing thread.
+        """
+        if getattr(self, "_checking", False):
+            return True
+        self._checking = True
+        threading.Thread(target=self._checks_work, daemon=True).start()
+        return True
+
+    def _checks_work(self):
         try:
             s = summary.summarise(checks.run_all())
         except (OSError, ValueError, KeyError) as exc:
             # the bar keeps drawing; the readout says it could not measure rather
             # than showing a stale or invented state
             diag.warn("vigil-bar", "could not read the security summary", exc)
-            self.readouts["watch"].set_text("WATCH ?")
-            return True
-        colour = s.get("colour") or DIM
-        self.readouts["watch"].set_markup(
-            'WATCH <span foreground="%s">%s</span>' % (colour, s.get("text", "")))
-        return True
+            GLib.idle_add(self.readouts["watch"].set_text, "WATCH ?")
+        else:
+            colour = s.get("colour") or DIM
+            GLib.idle_add(self.readouts["watch"].set_markup,
+                          'WATCH <span foreground="%s">%s</span>'
+                          % (colour, s.get("text", "")))
+        finally:
+            self._checking = False
 
     @staticmethod
     def _workspace_names(count):
@@ -319,8 +358,8 @@ class Bar(Gtk.Window):
 
     def _tick(self):
         self._ticks = getattr(self, "_ticks", 0) + 1
-        if self._ticks % 5 == 1:
-            self._write_state()
+        if self._ticks <= 3 or self._ticks % 10 == 0:
+            self._write_state("tick")
         cpu = self._cpu_load()
         self.readouts["cpu"].set_markup(
             'CPU <span foreground="#EDF1F6">%s</span>'
@@ -358,6 +397,16 @@ class Bar(Gtk.Window):
 
 
 def main(argv=None):
+    # A stack, forty-five seconds in, whether or not anything is wrong. The boot
+    # of iso-20261226-1712 mapped the bar's window and then never ran another
+    # tick, and there was no way to tell from the log whether it was waiting on
+    # X, on a font, or on a check that shells out.
+    try:
+        import faulthandler
+        faulthandler.enable()
+        faulthandler.dump_traceback_later(45, exit=False)
+    except Exception:                                # noqa: BLE001
+        pass
     argv = list(sys.argv[1:] if argv is None else argv)
     width, height = 1920, 30
     if "--size" in argv:
