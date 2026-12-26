@@ -22,7 +22,7 @@
 | الحاجز بيمنع الكذب | اختبار الإقلاع بيفشل لو أعلى 30 بكسل لون واحد، أو نافذة الشريط مش mapped، أو مفيش `xfdesktop`، أو الخلفية قالت "could not" | `build/iso/bar-verdict.sh` |
 | الحارس بيوقف أداة شرسة | `HOGTEST PASS` | نفس التشغيل |
 | السكون 10 دقايق على 2 جيجا | `verdict=PASS ran_s=620 min_avail_kb=1163180 total_kb=2020940` | نفس التشغيل |
-| اختبارات الوحدة | 170 اختبار في 22 ملف، خضراء في CI | `tests` workflow |
+| اختبارات الوحدة | 171 اختبار في 22 ملف، خضراء في CI | `tests` workflow |
 | المستودع الموقّع | التوقيع بيتحقق بـ `gpgv` قبل أي بناء | `build/iso/build-iso.sh` |
 
 الصور في README (`docs/screenshot-desktop.png` و `docs/screenshot-firstrun.png`)

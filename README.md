@@ -52,7 +52,7 @@ Every tool carries an entry path, so the build knows how it reaches the image:
 ## Numbers
 
 - 96 tools catalogued, in 10 sections
-- 170 test methods across 22 test files, run by CI on every push and every pull request
+- 171 test methods across 22 test files, run by CI on every push and every pull request
 - 3 `.deb` packages in a signed repository, signature checked with `gpgv` before any image is built
 - 6 measured security checks, with `unknown` counted as not a pass
 
