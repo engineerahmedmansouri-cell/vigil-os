@@ -104,3 +104,55 @@ class BarAndDockShip(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheBarProvesItIsOnTheScreen(unittest.TestCase):
+    """iso-20261223-2009 ran vigil-bar and drew nothing along the top.
+
+    Every count in that boot said the bar was there, because every count asked
+    the process table. A process is not a window, and a photograph of a black
+    strip is not a bar. These pin the three things that make the difference
+    visible: the window is moved after it exists, it reports its own geometry,
+    and the boot test fails when the top of the screen is one flat colour.
+    """
+
+    def setUp(self):
+        with open(os.path.join(ROOT, "src", "vigil", "bar.py"), encoding="utf-8") as fh:
+            self.bar = fh.read()
+
+    def test_the_window_is_moved_after_it_is_shown(self):
+        # a dock-type window moved before it exists is a request to a window
+        # manager, and that boot had none: the dock moves after show and has
+        # always been on screen, the bar moved before and never was
+        self.assertLess(self.bar.index("bar.show_all()"),
+                        self.bar.index("bar.move(0, 0)"),
+                        "the bar is moved before it is shown")
+
+    def test_the_bar_writes_what_its_own_window_is_doing(self):
+        self.assertIn("bar-state.txt", self.bar)
+        self.assertIn("is_viewable()", self.bar)
+        self.assertIn("map-event", self.bar)
+
+    def test_the_entry_point_opens_the_display_before_it_measures_it(self):
+        # without this the screen is None and the bar is built 1920 wide on a
+        # 1280 screen
+        with open(os.path.join(BIN, "vigil-bar"), encoding="utf-8") as fh:
+            entry = fh.read()
+        self.assertIn("Gtk.init_check", entry)
+        self.assertLess(entry.index("Gtk.init_check"), entry.index("get_width"))
+
+
+class TheBootTestFailsOnABarThatIsNotDrawn(unittest.TestCase):
+    def setUp(self):
+        with open(os.path.join(ROOT, "build", "iso", "bar-verdict.sh"), encoding="utf-8") as fh:
+            self.gate = fh.read()
+        with open(os.path.join(ROOT, ".github", "workflows", "boot-test.yml"), encoding="utf-8") as fh:
+            self.workflow = fh.read()
+
+    def test_the_gate_judges_the_pixels_and_the_window(self):
+        self.assertIn("distinct colours", self.gate)
+        self.assertIn("mapped=1", self.gate)
+        self.assertIn("exit 1", self.gate)
+
+    def test_the_boot_test_runs_the_gate(self):
+        self.assertIn("bar-verdict.sh", self.workflow)

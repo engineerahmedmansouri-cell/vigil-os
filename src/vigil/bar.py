@@ -60,7 +60,13 @@ class Bar(Gtk.Window):
         self.set_skip_taskbar_hint(True)
         self.set_accept_focus(False)
         self.set_default_size(width, height)
+        self.set_resizable(False)
         self.move(0, 0)
+        # The window is moved again after it is shown (see main), because a
+        # DOCK window moved before it exists is a request to a window manager,
+        # and the live image has had boots where nothing was running to honour
+        # it. This is the direct one, applied to the X window once it is mapped.
+        self.connect("map-event", self._on_map)
         self.get_style_context().add_class("vigilbar")
         self.icons = icons or {}
         self.prev_net = self._net_bytes()
@@ -132,6 +138,57 @@ class Bar(Gtk.Window):
         self._tick()
         GLib.timeout_add_seconds(2, self._tick)
         GLib.timeout_add_seconds(3, self._checks)
+
+    # -- what the machine can check ----------------------------------------
+    def _state_path(self):
+        base = os.environ.get("XDG_CACHE_HOME") or os.path.join(
+            os.path.expanduser("~"), ".cache")
+        return os.path.join(base, "vigil", "bar-state.txt")
+
+    def _write_state(self):
+        """Say, in a file, what the bar's own window is doing.
+
+        The boot test can only photograph the screen and read the process list,
+        and both of those said the bar was fine on a boot where the top of the
+        screen was black. A bar that is running is not a bar that is drawn: this
+        writes the window's geometry and whether X says it is mapped, so the
+        next boot test has the bar's own answer instead of an inference from a
+        process table.
+        """
+        geom = "none"
+        mapped = 0
+        try:
+            win = self.get_window()
+            if win is not None:
+                g = win.get_geometry()
+                # is_viewable() rather than the MAPPED flag: this PyGObject does
+                # not expose Gdk.WindowState.MAPPED at all, and a check that
+                # raises is a check that says nothing
+                mapped = 1 if win.is_viewable() else 0
+                geom = "%dx%d+%d+%d" % (g.width, g.height, g.x, g.y)
+        except Exception as exc:                     # noqa: BLE001
+            diag.warn("vigil-bar", "could not read its own window geometry", exc)
+        path = self._state_path()
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as fh:
+                fh.write("mapped=%d geom=%s screen=%dx%d ticks=%d\n" % (
+                    mapped, geom,
+                    Gdk.Screen.get_default().get_width() if Gdk.Screen.get_default() else 0,
+                    Gdk.Screen.get_default().get_height() if Gdk.Screen.get_default() else 0,
+                    getattr(self, "_ticks", 0)))
+        except OSError as exc:
+            diag.warn("vigil-bar", "could not write %s" % path, exc)
+
+    def _on_map(self, _widget, _event):
+        win = self.get_window()
+        if win is not None:
+            win.move(0, 0)
+            g = win.get_geometry()
+            diag.warn("vigil-bar", "mapped at %dx%d+%d+%d" % (
+                g.width, g.height, g.x, g.y))
+        self._write_state()
+        return False
 
     # -- measurement -------------------------------------------------------
     def _net_bytes(self):
@@ -261,6 +318,9 @@ class Bar(Gtk.Window):
         return True
 
     def _tick(self):
+        self._ticks = getattr(self, "_ticks", 0) + 1
+        if self._ticks % 5 == 1:
+            self._write_state()
         cpu = self._cpu_load()
         self.readouts["cpu"].set_markup(
             'CPU <span foreground="#EDF1F6">%s</span>'
@@ -310,13 +370,22 @@ def main(argv=None):
                 argv[argv.index("--mark") + 1], 18, 18, True)
         except (OSError, ValueError) as exc:
             diag.warn("vigil-bar", "could not load the mark at %r" % (argv[argv.index("--mark") + 1],), exc)
+    screen = Gdk.Screen.get_default()
+    if screen is None:
+        # no display: say so in one line instead of dying inside GTK, where the
+        # traceback names a stylesheet and not the thing that is missing
+        print("vigil-bar: no display to draw on", file=sys.stderr)
+        return 1
     provider = Gtk.CssProvider()
     provider.load_from_data(CSS.encode())
     Gtk.StyleContext.add_provider_for_screen(
-        Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     bar = Bar(width=width, height=height, icons=icons)
     bar.connect("destroy", Gtk.main_quit)
     bar.show_all()
+    # After the window exists, not before: see the note in Bar.__init__. The dock
+    # has always done it this way and has always been on screen.
+    bar.move(0, 0)
     Gtk.main()
     return 0
 

@@ -16,7 +16,15 @@
 # that filters on the desktop name, including OnlyShowIn=XFCE autostart entries,
 # then does nothing at all. Set them here so the session is a normal XFCE
 # session no matter how it was started.
-: "${XDG_CONFIG_DIRS:=/etc/xdg}"
+# /etc/xdg has to be in it whatever lightdm passed. xfce4-session reads
+# its session definitions from there, and on the boot of iso-20261223-2009 it
+# put "Unable to load a failsafe session ... $XDG_CONFIG_DIRS is set incorrectly
+# (must include /etc)" in the middle of the screen and started no session at
+# all. Setting the variable only when it was empty was not enough.
+case ":${XDG_CONFIG_DIRS}:" in
+    *:/etc/xdg:*) ;;
+    *) XDG_CONFIG_DIRS="/etc/xdg${XDG_CONFIG_DIRS:+:$XDG_CONFIG_DIRS}" ;;
+esac
 : "${XDG_DATA_DIRS:=/usr/local/share:/usr/share}"
 : "${XDG_CURRENT_DESKTOP:=XFCE}"
 export XDG_CONFIG_DIRS XDG_DATA_DIRS XDG_CURRENT_DESKTOP
@@ -94,6 +102,23 @@ for prog in vigil-bar vigil-dock; do
     fi
 done
 
+# The bar's own account of itself, on the serial console, where the boot test can
+# read it. The process table said the bar was running on a boot whose top thirty
+# pixels were black; a process is not a window, so this prints what the window
+# itself reports: geometry, mapped or not, and how many ticks it has drawn.
+( sleep 45
+  echo "=== bar state"
+  if [ -f "$LOG_DIR/bar-state.txt" ]; then
+      cat "$LOG_DIR/bar-state.txt"
+  else
+      echo "no bar-state.txt: the bar never wrote one"
+  fi
+  echo "--- bar processes: $(pgrep -c -f 'vigil-bar' 2>/dev/null || echo 0)"
+  echo "--- xfwm4: $(pgrep -c -x xfwm4 2>/dev/null || echo 0)"
+  echo "--- xfce4-panel: $(pgrep -c -x xfce4-panel 2>/dev/null || echo 0)"
+  echo "=== end bar state"
+) >>/dev/ttyS0 2>/dev/null &
+
 # The bar replaces the stock XFCE panel rather than sitting on top of it. The
 # override lives in the user's own autostart directory, so the packaged panel
 # config is untouched and deleting this one file brings the panel back.
@@ -132,6 +157,25 @@ echo "stock xfce4-panel suppressed for this user" >>"$SESSION_LOG"
       >>"$SESSION_LOG"
   xfconf-query -c xfce4-panel -p /panels 2>/dev/null | head -3 \
       | sed 's/^/panel layout: /' >>"$SESSION_LOG"
+) &
+
+# A window manager is not a decoration. Without one nothing has a titlebar,
+# dialogs come up unstyled, and a dock-type window's position is nobody's job.
+# On iso-20261223-2009 xfce4-session failed to load its session and xfwm4 never
+# ran: this waits for the session manager to start it, and starts it itself when
+# the session manager did not. The log says which of the two happened.
+( i=0
+  while [ "$i" -lt 30 ]; do
+      pgrep -x xfwm4 >/dev/null 2>&1 && exit 0
+      i=$((i+1)); sleep 1
+  done
+  echo "xfwm4 was not running 30s into the session; starting it here" >>"$SESSION_LOG"
+  if command -v xfwm4 >/dev/null 2>&1; then
+      xfwm4 >>"$LOG_DIR/xfwm4.log" 2>&1 &
+      echo "started: $(command -v xfwm4)" >>"$SESSION_LOG"
+  else
+      echo "NOT started: xfwm4 (not installed)" >>"$SESSION_LOG"
+  fi
 ) &
 
 exec xfce4-session

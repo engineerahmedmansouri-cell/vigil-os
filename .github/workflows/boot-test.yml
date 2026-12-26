@@ -179,6 +179,13 @@ jobs:
       # of ordinary desktop at the smallest size we ship". It must report its own
       # verdict; a run where the soak never started proves nothing and is failed
       # here rather than counted as a pass.
+      # A bar in the process list is not a bar on the screen: iso-20261223-2009
+      # booted with vigil-bar running and a black strip along the top, and every
+      # count in the soak called it present. This asks the window and the pixels.
+      - name: Bar verdict
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/build/iso/bar-verdict.sh" "${RUNNER_TEMP:-/tmp}/boot-test"
+
       - name: Soak verdict
         if: ${{ env.SOAK_SECONDS != '' }}
         shell: bash

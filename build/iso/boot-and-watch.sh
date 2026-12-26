@@ -179,6 +179,11 @@ if [ "$desk" -eq 1 ]; then
   type_text "cat .cache/vigil/bar.log"
   sleep 4
   shoot tty2-bar-log
+  # and what the bar says its own window is doing, which is a different claim
+  # from "the process is running"
+  type_text "cat .cache/vigil/bar-state.txt"
+  sleep 4
+  shoot tty2-bar-state
   mon 'sendkey ctrl-alt-f1'
 else
   echo "nothing was ever drawn on the screen"

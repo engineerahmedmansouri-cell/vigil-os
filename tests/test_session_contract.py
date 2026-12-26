@@ -49,6 +49,30 @@ class TheSessionStartsOurSurfaces(unittest.TestCase):
         self.assertIn("for prog in vigil-bar vigil-dock; do", self.session)
         self.assertIn('echo "started: $path"', self.session)
 
+    def test_etc_xdg_is_always_in_the_config_dirs(self):
+        # iso-20261223-2009 put "Unable to load a failsafe session ... must
+        # include /etc" in the middle of the screen and started no session:
+        # setting XDG_CONFIG_DIRS only when it was empty was not enough, because
+        # lightdm passed a value without /etc in it.
+        self.assertIn("/etc/xdg", self.session)
+        self.assertIn('*:/etc/xdg:*)', self.session,
+                      "the session does not check that /etc/xdg is in XDG_CONFIG_DIRS")
+        self.assertNotIn(': "${XDG_CONFIG_DIRS:=/etc/xdg}"', self.session,
+                         "an empty-only default is what failed on iso-20261223-2009")
+
+    def test_a_window_manager_is_started_when_the_session_manager_does_not(self):
+        # that boot ran with no xfwm4 at all: no titlebars, and a dock-type
+        # window whose position nobody owns
+        self.assertIn("pgrep -x xfwm4", self.session)
+        self.assertIn("xfwm4 >>\"$LOG_DIR/xfwm4.log\"", self.session)
+
+    def test_the_bar_state_goes_to_the_serial_console(self):
+        # the boot test can only grep the serial log; a screenshot of the top
+        # strip proved nothing while the strip was black
+        self.assertIn("=== bar state", self.session)
+        self.assertIn("bar-state.txt", self.session)
+
+
 
 class TheWallpaperIsCheckedNotAssumed(unittest.TestCase):
     def setUp(self):

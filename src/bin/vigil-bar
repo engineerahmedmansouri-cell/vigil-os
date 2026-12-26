@@ -29,7 +29,15 @@ def screen():
     try:
         import gi
         gi.require_version("Gdk", "3.0")
-        from gi.repository import Gdk
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gdk, Gtk
+        # Without this the screen is None and the bar is built 1920 wide on a
+        # 1280 screen: the width was read before GTK had opened the display.
+        started = Gtk.init_check([])
+        if isinstance(started, tuple):
+            started = started[0]
+        if not started:
+            return 1920, 1080
         s = Gdk.Screen.get_default()
         if s:
             return s.get_width(), s.get_height()
