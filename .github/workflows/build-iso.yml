@@ -219,12 +219,20 @@ jobs:
           ./join-parts.sh in the same folder: it concatenates the parts and checks
           the result against ISO.sha256. PARTS.sha256 checks the parts themselves."
           fi
+          # --target pins the tag to the commit this image was built from. Without
+          # it, gh tags the default branch's head at the moment of publishing, so
+          # iso-20261226-1949 pointed at a README commit that came after the tree
+          # the ISO was built from: the tag named a commit the image never saw.
           gh release create "$tag" \
+            --target "$GITHUB_SHA" \
             "${assets[@]}" \
             --title "VIGIL OS image $tag" \
             --notes "Built from $GITHUB_SHA on $(date -u +%Y-%m-%dT%H:%M:%SZ).
 
-          The ISO has not been booted. It was built by build/iso/build-iso.sh on a
+          The ISO has not been booted by the time this release is written. The
+          boot-test workflow runs on this release and keeps its serial log and
+          photographs as artifacts; the run's verdict, not this sentence, is what
+          says whether the image works. Built by build/iso/build-iso.sh on a
           GitHub runner; verify the hash before use.${join_note}" \
             --prerelease
           echo "release: $(gh release view "$tag" --json url -q .url)"
