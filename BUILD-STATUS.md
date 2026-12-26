@@ -37,8 +37,10 @@
 |---|---|
 | المثبّت على جهاز حقيقي (مش قرص صورة) | اللي فوق اتقاس على قرص صورة جوه QEMU. جهاز حقيقي لسه ما اتجربش |
 | الواي فاي | **مش متقاس.** محتاج جهاز حقيقي بشبكة لاسلكية؛ مفيش واحد متاح، و QEMU مابيقلّدش كارت واي فاي |
-| عدد أدوات الكتالوج المثبتة | 96 في الكتالوج، **78 موجودة** على القرص المتثبت (قياس 26 ديسمبر، run 52003633296). الناقص بالاسم: amass, beef-xss, bulk-extractor, cherrytree, exploitdb, feroxbuster, impacket, kismet, metasploit-framework, msfvenom, netexec, nikto |
-| تناقض في cherrytree | الكتالوج بيقول tier 0 (موجودة في Debian trixie، وده صح — `1.2.0+dfsg-1`)، واسمها مكتوب في `configs/desktop/packages-tools.txt`، وسجل التثبيت بيقول `catalogue tools the archive does not have: 17 (... cherrytree ...)`. يعني استعلام الأرشيف عند التثبيت مش شايف باكدج موجودة فعلاً. العيب في الاستعلام، مش في الترخيص |
+| عدد أدوات الكتالوج المثبتة | **78 من 96** على القرص المتثبت (قياس 26 ديسمبر، run 52010862321 على `iso-20261226-2059`) |
+| الـ 18 الناقصة | amass, beef-xss, bulk-extractor, cherrytree, exploitdb, feroxbuster, impacket, kismet, metasploit-framework, msfvenom, netexec, nikto, radare2, spiderfoot, sslscan, theharvester, volatility3, wpscan |
+| سبب النقص (مسجّل من apt نفسه) | 15 منهم: `apt-cache show` مالقاش الاسم في مصادر الصورة. واتنين — **cherrytree و sslscan** — apt عارف الاسم بس مفيش candidate (جدول الإصدارات فاضي)، مع إن الاتنين موجودين في Debian trixie (`1.2.0+dfsg-1` و`2.1.5-1`). يعني حالة apt في الـ chroot وقت التثبيت، مش الترخيص ولا الاسم |
+| الخطوة الجاية | نشوف `apt-cache policy cherrytree sslscan` جوه الصورة نفسها (مش في الـ chroot) — ده اللي يقول مصادرها إيه |
 | لوحة شبكة جوه النظام | مش موجودة |
 | تحديث الأساس لتقليل الثغرات | شغّال عليه |
 | مدير جلسات | اتشال عن قصد: `xfce4-session` كان بيفشل في تحميل الجلسة ويحط رسالة خطأ في نص الشاشة ومايبدأش حاجة. الجلسة عندنا بتبدأ `xfwm4` و`xfsettingsd` و`xfdesktop`. النتيجة: مفيش دايلوج خروج من مدير الجلسات |
