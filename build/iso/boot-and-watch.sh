@@ -184,6 +184,15 @@ if [ "$desk" -eq 1 ]; then
   type_text "cat .cache/vigil/bar-state.txt"
   sleep 4
   shoot tty2-bar-state
+  # Why a tool that Debian trixie has is recorded as "no candidate": the answer
+  # is the image's own sources and their priorities, asked on the image itself
+  # rather than in the build chroot where the install ran.
+  type_text "apt-cache policy"
+  sleep 6
+  shoot tty2-apt-policy
+  type_text "apt-cache policy cherrytree"
+  sleep 6
+  shoot tty2-apt-cherrytree
   mon 'sendkey ctrl-alt-f1'
 else
   echo "nothing was ever drawn on the screen"
