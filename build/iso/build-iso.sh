@@ -451,8 +451,8 @@ else
     done
     if ! kali_key_ok; then
         rm -f "$KALI_KEY"
-        if [ -s "$KIT/build/iso/vendor/kali-archive-keyring.gpg" ]; then
-            cp "$KIT/build/iso/vendor/kali-archive-keyring.gpg" "$KALI_KEY"
+        if [ -s "$KIT/build/iso/vendor/kali-archive-keyring.asc" ]; then
+            gpg --dearmor < "$KIT/build/iso/vendor/kali-archive-keyring.asc" > "$KALI_KEY" 2>/dev/null || true
             echo "vigil: Kali's archive was unreachable; used the key kept in the kit"
         fi
     fi
