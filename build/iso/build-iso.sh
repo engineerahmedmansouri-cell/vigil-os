@@ -646,6 +646,9 @@ chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/loca
 # the source for the image's python package already; it is the source for these
 # two entry points now as well, so a stale .deb cannot make the live image run
 # code nobody wrote.
+# The HexStrike check is a session tool, not a catalogue entry: it starts the
+# server, proves it is on the loopback and stops it.
+install -m 0755 "$KIT"/src/bin/vigil-hexstrike-check /usr/local/bin/vigil-hexstrike-check 2>/dev/null || true
 for b in vigil-bar vigil-dock; do
     install -m 0755 "/opt/vigil/py/$b" "/usr/local/bin/$b"
 done

@@ -46,9 +46,14 @@
    "order": 8
   },
   {
+   "name": "Automation",
+   "note": "Letting a model drive the tools you already have",
+   "order": 9
+  },
+  {
    "name": "Report",
    "note": "Turning findings into something you can hand over",
-   "order": 9
+   "order": 10
   }
  ],
  "tools": [
@@ -937,6 +942,15 @@
    "tier": 3,
    "tier_basis": "NOT in Debian at all: no trixie package, upstream last release 2011. Would be a source build we maintain ourselves.",
    "glyph": "radar"
+  },
+  {
+   "name": "hexstrike-ai",
+   "category": "Automation",
+   "package": "hexstrike-ai",
+   "command": "hexstrike_server",
+   "description": "MCP server that hands the tool set to an AI client. Loopback only, and only against hosts you are allowed to test.",
+   "tier": 2,
+   "tier_basis": "Kali package, architecture all: repackage unchanged. Needs python3-mcp, which Debian trixie does not carry"
   }
  ]
 }

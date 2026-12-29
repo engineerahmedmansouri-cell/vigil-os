@@ -32,7 +32,7 @@ ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
 # Sections in the order they are shown. All of these come from the catalogue.
 ORDER = ["Recon", "Network", "Web", "Wireless", "Access",
-         "Forensics", "Reversing", "Protection", "Report"]
+         "Forensics", "Reversing", "Protection", "Defence", "Automation", "Report"]
 
 # One plain sentence per section, shown under the name in the rail. A person who
 # does not know the jargon should be able to pick the right section from it.

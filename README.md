@@ -28,7 +28,7 @@ Most security distributions are a tool collection with a desktop bolted on. Two 
 | Part | What it does |
 | --- | --- |
 | Top bar | Our own program, not the stock XFCE panel: the mark, RECON / WEB / LAB / REPORT, the clock, and live cpu / mem / swap / net readings |
-| Launcher | Built from one catalogue file: 96 tools in 10 sections, availability from `which()` at open time |
+| Launcher | Built from one catalogue file: 97 tools in 11 sections, availability from `which()` at open time |
 | Security panel | Six measured checks: disk encryption, firewall, Tor routing, MAC randomisation, listening ports, security updates. Every state is `ok`, `warn`, `fail` or `unknown`, and every non-ok state carries its reason |
 | Installer | Three paths (main system, flash persistence, virtual machine). It shows the exact commands it will run before it runs any of them, and an installed system never autologins |
 | `vigil` command | `vigil status`, `vigil tools info <name>`, and the system state in one place |
@@ -36,7 +36,7 @@ Most security distributions are a tool collection with a desktop bolted on. Two 
 
 ## The tool catalogue
 
-96 tools across ten sections: Recon, Network, Web, Wireless, Access, Forensics, Reversing, Protection, Defence, Report.
+97 tools across eleven sections: Recon, Network, Web, Wireless, Access, Forensics, Reversing, Protection, Defence, Automation, Report.
 
 Every tool carries an entry path, so the build knows how it reaches the image:
 

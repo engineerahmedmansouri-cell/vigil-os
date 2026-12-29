@@ -1,0 +1,92 @@
+#!/bin/sh
+# Is HexStrike here, and does it stay on this machine?
+#
+# Two questions, and the second one is the reason this file exists. The package
+# defaults to 127.0.0.1, but it reads HEXSTRIKE_HOST from the environment, so a
+# single exported variable is all it takes to put a tool runner on the network
+# for anyone to reach. This starts the server, reads the listening sockets, and
+# fails if anything is listening on a non-loopback address - then stops it, so
+# nothing is left running.
+#
+# usage:
+#   vigil-hexstrike-check            start it, prove it is loopback, stop it
+#   vigil-hexstrike-check --status   only say whether it is here
+set -u
+
+PORT="${HEXSTRIKE_PORT:-8888}"
+server="$(command -v hexstrike_server 2>/dev/null || true)"
+
+if [ -z "$server" ]; then
+    echo "hexstrike: NOT INSTALLED (no hexstrike_server on this machine)"
+    [ "${1:-}" = "--status" ] && exit 2
+    echo "hexstrike: nothing to test"
+    exit 2
+fi
+
+if [ -n "${HEXSTRIKE_HOST:-}" ]; then
+    echo "hexstrike: FAIL - HEXSTRIKE_HOST is set to '${HEXSTRIKE_HOST}'. Unset it;"
+    echo "hexstrike: this server belongs on the loopback and nowhere else."
+    exit 1
+fi
+
+if [ "${1:-}" = "--status" ]; then
+    echo "hexstrike: installed at $server (HEXSTRIKE_HOST not set, port $PORT)"
+    exit 0
+fi
+
+log="$(mktemp)"
+# No HEXSTRIKE_HOST in the environment of the server itself either.
+env -u HEXSTRIKE_HOST "$server" >"$log" 2>&1 &
+pid=$!
+cleanup() {
+    kill "$pid" 2>/dev/null
+    wait "$pid" 2>/dev/null
+    rm -f "$log"
+}
+trap cleanup EXIT INT TERM
+
+# Wait for the port, not for a fixed sleep: the server imports selenium and
+# flask and takes a few seconds even on a fast machine.
+i=0
+listening=""
+while [ "$i" -lt 40 ]; do
+    listening="$(ss -ltnH 2>/dev/null | awk -v p=":$PORT" '$4 ~ p"$" {print $4}')"
+    [ -n "$listening" ] && break
+    i=$((i + 1))
+    sleep 1
+done
+
+if [ -z "$listening" ]; then
+    echo "hexstrike: FAIL - nothing listened on port $PORT within 40 seconds"
+    echo "--- what the server said:"
+    tail -20 "$log" | sed 's/^/    /'
+    exit 1
+fi
+
+echo "hexstrike: listening on:"
+printf '%s\n' "$listening" | sed 's/^/    /'
+
+bad=0
+for addr in $listening; do
+    case "$addr" in
+        127.0.0.1:*|\[::1\]:*) ;;
+        *) bad=1 ;;
+    esac
+done
+if [ "$bad" -ne 0 ]; then
+    echo "hexstrike: FAIL - the server is listening on an address that is not the loopback"
+    exit 1
+fi
+
+# And it answers, which is a different claim from "the port is open".
+if command -v curl >/dev/null 2>&1; then
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1:$PORT/health" || echo 000)"
+    echo "hexstrike: GET /health -> $code"
+    case "$code" in
+        2*|3*|4*) ;;
+        *) echo "hexstrike: FAIL - the server did not answer on the loopback"; exit 1 ;;
+    esac
+fi
+
+echo "hexstrike: PASS - installed, on the loopback only, and it answers. Stopped now."
+exit 0

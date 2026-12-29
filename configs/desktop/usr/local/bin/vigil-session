@@ -163,6 +163,7 @@ done
   # the archive have the package at build time"), and on iso-20261226-2059 the
   # two disagreed - the record called cherrytree unavailable while apt on the
   # same image said Installed: 1.2.0+dfsg-1.
+  echo "--- hexstrike: $(vigil-hexstrike-check --status 2>&1 | head -1)"
   echo "--- tools ready: $(python3 - <<'PYX' 2>/dev/null || echo "could not count"
 import sys
 for path in ("/usr/lib/vigil", "/usr/local/lib/vigil"):
