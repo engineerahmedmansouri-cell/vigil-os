@@ -63,6 +63,28 @@ Point your client's config file at that and the model sees HexStrike's tools. Th
 model still needs a key of its own for whatever client you use; VIGIL does not
 carry one and does not talk to any model service by itself.
 
+## Where it comes from, and why that is safe
+
+Kali's repository is in the image, and it is pinned to 100:
+
+```
+Package: *
+Pin: origin http.kali.org
+Pin-Priority: 100
+```
+
+A pin of 100 means apt takes a package from Kali only when no other source on the
+machine has that name. Debian's sources sit at 500, so Debian wins every
+comparison it takes part in: nothing from kali-rolling can upgrade, or be offered
+as an upgrade for, a package Debian provides. Kali supplies what Debian does not
+have and nothing else.
+
+If a future `apt upgrade` ever proposes a Kali version of a Debian package, the
+pin has been removed or overridden - put it back, and read
+`/usr/lib/vigil/vigil/data/tools-from-kali.json`, which records every package this
+image took from Kali, its version, and that reason. `apt-cache policy <name>`
+answers the same question for one package at a time.
+
 ## What is installed, and what is not
 
 `hexstrike-ai` is a Kali package and VIGIL's base is Debian 13 (trixie), which
@@ -70,20 +92,19 @@ does not carry it. Its dependency list includes `python3-mcp`, which trixie does
 not carry either — it exists in Debian sid only, and it pulls further packages
 that are not in trixie.
 
-So on the current image the menu shows it **NOT INSTALLED**, and the record says
-why. There are two honest ways to change that, and both are a decision rather
-than a detail:
+It is installed from Kali, by name, with the pin above deciding every dependency
+it pulls. `python3-mcp`, `mitmproxy`, `python3-httpx2`,
+`python3-opentelemetry-api` and `python3-typing-inspection` come from Kali for the
+same reason and are recorded with it.
 
-1. **Add Kali's repository to the image.** One line in the sources list, and the
-   package installs with its dependencies. The cost is real: a Debian stable base
-   with a rolling repository beside it is how a machine ends up with half of one
-   distribution and half of another, and the next `apt upgrade` is when it shows.
-2. **Vendor it.** Take the Kali package's upstream source (the same commit the
-   package is built from), put it under `/opt/hexstrike`, and install its Python
-   dependencies into a virtual environment of its own. Nothing from another
-   distribution enters the system packages, and the cost is that it is not an
-   apt package any more: it does not update with the system and it has to be
-   rebuilt when its dependencies move.
+The alternative, recorded here because it was a real choice and not a detail:
+vendor it. Take the Kali package's upstream source, put it under `/opt/hexstrike`,
+and install its Python dependencies into a virtual environment of its own. Nothing
+from another distribution enters the system packages, and the cost is that it is
+no longer an apt package: it does not update with the system, and it has to be
+rebuilt whenever its dependencies move.
 
-Until one of those is chosen, this page describes what the tool is and how it
-must behave, not something the image does today.
+The pinned Kali source was chosen instead, because the base decision of 16
+December already says Kali is where tools Debian does not carry come from, and
+because a pin is a rule a machine enforces while a vendored tree is a rule
+someone has to remember.

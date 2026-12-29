@@ -34,6 +34,45 @@ if [ "${1:-}" = "--status" ]; then
     exit 0
 fi
 
+# Which of the tools HexStrike's own table names does this machine actually have?
+# HexStrike is a bridge: what it can do is exactly what is underneath it, so the
+# useful number is not "hexstrike is installed" but "N of its M tools are here".
+if [ "${1:-}" = "--tools" ]; then
+    python3 - "$PORT" <<'PYX'
+import os, re, shutil, sys
+
+src = "/usr/share/hexstrike-ai/hexstrike_server.py"
+try:
+    text = open(src, encoding="utf-8", errors="replace").read()
+except OSError:
+    print("hexstrike: cannot read %s, so its tool table is unknown" % src)
+    raise SystemExit(2)
+
+start = text.find("self.category_tools")
+if start < 0:
+    print("hexstrike: no category_tools table in the installed source")
+    raise SystemExit(2)
+block = text[start:start + 20000]
+end = block.find("self.", 20)
+if end > 0:
+    block = block[:end]
+names = sorted({m for m in re.findall(r'"([A-Za-z0-9_.+-]{2,24})"', block)})
+dirs = ("/usr/local/sbin", "/usr/sbin", "/sbin")
+
+def here(name):
+    if shutil.which(name):
+        return True
+    return any(os.access(os.path.join(d, name), os.X_OK) for d in dirs)
+
+present = [n for n in names if here(n)]
+missing = [n for n in names if n not in present]
+print("hexstrike tools present: %d of %d names in its own table" % (len(present), len(names)))
+print("  present: %s" % ", ".join(present))
+print("  absent: %s" % ", ".join(missing))
+PYX
+    exit 0
+fi
+
 log="$(mktemp)"
 # No HEXSTRIKE_HOST in the environment of the server itself either.
 env -u HEXSTRIKE_HOST "$server" >"$log" 2>&1 &

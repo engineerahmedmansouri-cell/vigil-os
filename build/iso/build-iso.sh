@@ -392,6 +392,7 @@ cp "$KIT"/src/bin/vigil-bar "$KIT"/src/bin/vigil-dock "$INCLUDES/opt/vigil/py/"
 # image rather than being assumed to exist there
 mkdir -p "$INCLUDES/opt/vigil/iso"
 cp "$KIT"/build/iso/install-tools.py "$INCLUDES/opt/vigil/iso/"
+cp "$KIT"/src/bin/vigil-hexstrike-check "$INCLUDES/opt/vigil/iso/"
 
 # Files both profiles need, not only the desktop one: the firewall policy, the
 # two live-config components that give the session a password and take NOPASSWD
@@ -417,12 +418,49 @@ deb http://deb.debian.org/debian $SUITE-updates main contrib non-free-firmware
 deb http://security.debian.org/debian-security $SUITE-security main contrib non-free-firmware
 EOF
 
+# Kali's archive key, fetched here because the keyring package is inside the
+# repository it signs. Written into the image so the source below can be verified.
+mkdir -p "$INCLUDES/usr/share/keyrings"
+if [ -n "${VIGIL_SKIP_KALI:-}" ]; then
+    echo "vigil: Kali's key not fetched (VIGIL_SKIP_KALI set)"
+elif curl -fsSL --max-time 60 https://archive.kali.org/archive-key.asc \
+        | gpg --dearmor > "$INCLUDES/usr/share/keyrings/kali-archive-keyring.gpg" 2>/dev/null; then
+    echo "vigil: Kali archive key installed"
+else
+    rm -f "$INCLUDES/usr/share/keyrings/kali-archive-keyring.gpg"
+    echo "vigil: WARNING - Kali's key could not be fetched; the Kali source will be left out"
+fi
+
 # our own repository, signed-by the keyring we just installed
 cat > "$INCLUDES/etc/apt/sources.list.d/vigil.list" <<EOF
 # Our own repository is not hosted anywhere yet, and apt must never be pointed at
 # a host that does not resolve: the packages are installed from the .deb files in
 # /opt/vigil instead. Uncomment this line the day a real host exists.
 # deb [signed-by=/etc/apt/keyrings/vigil-archive.gpg] https://repo.example.invalid/ stable main
+EOF
+
+# Kali's repository, for the tools Debian does not carry. This is the base
+# decision of 16 December: Debian stable is the base, Kali is where tools Debian
+# does not have come from, and Debian is never replaced by it.
+if [ -f "$INCLUDES/usr/share/keyrings/kali-archive-keyring.gpg" ]; then
+    cat > "$INCLUDES/etc/apt/sources.list.d/kali.list" <<EOF
+deb [signed-by=/usr/share/keyrings/kali-archive-keyring.gpg] http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware
+EOF
+fi
+
+# ...and pinned to 100, which is the whole safety of it. A pin of 100 means a
+# package is taken from Kali only when no other source on this machine has it:
+# it can never upgrade, or even offer to upgrade, something Debian already
+# provides. Every Debian source here sits at 500, so the stable base wins every
+# comparison it takes part in.
+cat > "$INCLUDES/etc/apt/preferences.d/kali" <<'EOF'
+Package: *
+Pin: origin http.kali.org
+Pin-Priority: 100
+
+Package: *
+Pin: origin archive.kali.org
+Pin-Priority: 100
 EOF
 
 # pin: our packages never outrank Debian's (docs/BASE.md §3)
@@ -579,6 +617,77 @@ if [ ! -f /opt/vigil/iso/install-tools.py ]; then
     exit 1
 fi
 python3 /opt/vigil/iso/install-tools.py --root /
+
+# ---------------------------------------------------------------- HexStrike AI
+# The one catalogue tool that has to come from Kali: Debian trixie has neither
+# the package nor five of its dependencies (python3-mcp, mitmproxy,
+# python3-httpx2, python3-opentelemetry-api, python3-typing-inspection). Installed
+# by name, never as part of an upgrade, so the pin above decides every package
+# it pulls: Kali supplies only what Debian does not have.
+if [ -f /etc/apt/sources.list.d/kali.list ]; then
+    echo "VIGIL: installing hexstrike-ai from Kali, by name"
+    apt-get update -qq > /tmp/kali-update.log 2>&1 || \
+        echo "VIGIL: apt-get update complained; see /tmp/kali-update.log"
+    if apt-get install -y --no-install-recommends hexstrike-ai > /tmp/kali-install.log 2>&1; then
+        echo "VIGIL: hexstrike-ai installed"
+    else
+        echo "VIGIL: hexstrike-ai did NOT install; the reason is in the build log:"
+        tail -20 /tmp/kali-install.log | sed 's/^/    /'
+        FAILED="$FAILED  - hexstrike-ai did not install; see /tmp/kali-install.log in the build log\n"
+    fi
+    # What came from Kali, and what that means. The pin is the reason: a package
+    # arrives from Kali only when no Debian source has it, so "not in Debian" is
+    # a fact this records rather than a claim it makes.
+    python3 - <<'KALIREC'
+import json, os, re
+log = "/tmp/kali-install.log"
+rows = {}
+try:
+    with open(log, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+except OSError:
+    text = ""
+for line in text.splitlines():
+    m = re.search(r"Get:\d+\s+http://(?:http|archive)\.kali\.org/kali\s+\S+\s+\S+\s+(\S+)\s+\S+\s+\S+", line)
+    if m:
+        rows.setdefault(m.group(1), {"package": m.group(1)})
+    m2 = re.search(r"^Setting up (\S+) \(([^)]+)\)", line)
+    if m2 and m2.group(1) in rows:
+        rows[m2.group(1)]["version"] = m2.group(2)
+for name in list(rows):
+    rows[name].setdefault("version", "unknown")
+    rows[name]["origin"] = "http://http.kali.org/kali"
+    rows[name]["why"] = ("Debian trixie has no package by this name; the Kali source is "
+                         "pinned to 100, so it was used only because nothing else had it")
+record = {
+    "note": ("Packages this image took from Kali's repository, with the version, and the "
+             "reason the pin allows it. Written by build/iso/build-iso.sh."),
+    "pin": {"origin": "http.kali.org", "priority": 100,
+            "meaning": "taken from Kali only when no other source on this machine has the name"},
+    "packages": [rows[k] for k in sorted(rows)],
+}
+path = "/usr/lib/vigil/vigil/data/tools-from-kali.json"
+os.makedirs(os.path.dirname(path), exist_ok=True)
+with open(path, "w") as fh:
+    json.dump(record, fh, indent=1, sort_keys=True)
+    fh.write("\n")
+print("VIGIL: %d package(s) came from Kali" % len(rows))
+KALIREC
+
+    # The tool proves itself here, at build time, the same way the launch check
+    # proves the rest: start it, read the listening sockets, stop it.
+    install -m 0755 /opt/vigil/iso/vigil-hexstrike-check /usr/local/bin/vigil-hexstrike-check 2>/dev/null || true
+    mkdir -p /usr/share/vigil
+    if command -v vigil-hexstrike-check >/dev/null 2>&1; then
+        vigil-hexstrike-check > /usr/share/vigil/hexstrike-check.txt 2>&1 || true
+        head -3 /usr/share/vigil/hexstrike-check.txt | sed 's/^/    /'
+    else
+        echo "VIGIL: vigil-hexstrike-check is not in the image; the tool is unproven"
+        FAILED="$FAILED  - hexstrike-ai installed but never checked\n"
+    fi
+else
+    echo "VIGIL: no Kali source in this image; hexstrike-ai is not installed"
+fi
 # desktop defaults (configs/desktop): theme, panel readout, update review
 if [ "$PROFILE" != "minimal" ]; then
 run apt-get install -y --no-install-recommends greybird-gtk-theme xfce4-systemload-plugin \
@@ -647,8 +756,9 @@ chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/loca
 # two entry points now as well, so a stale .deb cannot make the live image run
 # code nobody wrote.
 # The HexStrike check is a session tool, not a catalogue entry: it starts the
-# server, proves it is on the loopback and stops it.
-install -m 0755 "$KIT"/src/bin/vigil-hexstrike-check /usr/local/bin/vigil-hexstrike-check 2>/dev/null || true
+# server, proves it is on the loopback and stops it. Installed from the image's
+# own tree, not from $KIT, which does not exist inside the chroot.
+install -m 0755 /opt/vigil/iso/vigil-hexstrike-check /usr/local/bin/vigil-hexstrike-check
 for b in vigil-bar vigil-dock; do
     install -m 0755 "/opt/vigil/py/$b" "/usr/local/bin/$b"
 done

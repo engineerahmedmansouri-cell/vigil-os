@@ -950,7 +950,7 @@
    "command": "hexstrike_server",
    "description": "MCP server that hands the tool set to an AI client. Loopback only, and only against hosts you are allowed to test.",
    "tier": 2,
-   "tier_basis": "Kali package, architecture all: repackage unchanged. Needs python3-mcp, which Debian trixie does not carry"
+   "tier_basis": "Kali package, architecture all, installed by name from the Kali source (pinned to 100: it supplies only what Debian does not have). Needs python3-mcp, mitmproxy, python3-httpx2, python3-opentelemetry-api and python3-typing-inspection, none of which Debian trixie carries"
   }
  ]
 }
