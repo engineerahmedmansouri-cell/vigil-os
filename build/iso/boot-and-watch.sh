@@ -65,7 +65,8 @@ QEMU_ARGS=(
   -display none -vnc 127.0.0.1:0
   -serial file:serial.log
   -monitor unix:monitor.sock,server,nowait
-  -no-reboot -net none
+  -no-reboot \
+  -netdev user,id=n0 -device virtio-net-pci,netdev=n0
 )
 echo "qemu argv: ${QEMU_ARGS[*]}"
 qemu-system-x86_64 "${QEMU_ARGS[@]}" &
@@ -161,6 +162,8 @@ if [ "$desk" -eq 1 ]; then
         "/") key=slash ;;
         "-") key=minus ;;
         "*") key=asterisk ;;
+        ":") key=colon ;;
+        "_") key=underscore ;;
         *)   key="$ch" ;;
       esac
       mon "sendkey $key"
@@ -193,7 +196,29 @@ if [ "$desk" -eq 1 ]; then
   type_text "apt-cache policy cherrytree"
   sleep 6
   shoot tty2-apt-cherrytree
+  # WATCH says ACTION RECOMMENDED when any of the six checks warns or fails. Which
+  # one, and why, is what this asks the image itself.
+  type_text "vigil checks"
+  sleep 8
+  shoot tty2-checks
+  # The bar reads NET from /proc/net/dev, so a machine with no interface reads
+  # "--" and always will. This one now has a virtio NIC; pull something through it
+  # so the readout has a rate to show rather than an idle zero.
+  type_text "ip -brief addr"
+  sleep 4
+  shoot tty2-ip
+  # A 9 MB file pulled over the NIC: the bar's NET readout has something to
+  # measure only while bytes are actually moving, so the photograph is taken
+  # during the transfer, twice, and both are kept.
+  type_text "curl -s -o /dev/null http://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.gz"
+  sleep 1
   mon 'sendkey ctrl-alt-f1'
+  sleep 2
+  shoot desktop-net
+  sleep 3
+  shoot desktop-net-2
+  mon 'sendkey ctrl-alt-f2'
+  sleep 2
 else
   echo "nothing was ever drawn on the screen"
   shoot last-state
