@@ -430,6 +430,10 @@ EOF
 # The key is pinned by fingerprint. Anything that is not Kali's 2025 archive key
 # is refused, whether it arrived over the network or from the kit.
 KALI_KEY_FPR="827C8569F2518CC677FECA1AED65462EC8D5E4C5"
+# gpg, not gpgv: gpgv can verify a signature but cannot make the keyring that
+# apt then verifies with. The build container installed gpgv alone, so every
+# attempt to write this keyring failed while the log blamed the network.
+command -v gpg >/dev/null 2>&1 || die "gpg is not installed here; the Kali key cannot be turned into a keyring (gpgv is not enough)"
 mkdir -p "$INCLUDES/usr/share/keyrings"
 KALI_KEY="$INCLUDES/usr/share/keyrings/kali-archive-keyring.gpg"
 kali_key_ok() {

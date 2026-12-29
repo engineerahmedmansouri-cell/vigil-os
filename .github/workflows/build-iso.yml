@@ -146,9 +146,14 @@ jobs:
               unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY || true
               export APT_LISTBUGS_FRONTEND=none
               apt-get update
+              # gnupg, not only gpgv: gpgv verifies a signature that is already
+              # there, and the build has to turn Kali's armored key into a
+              # keyring before apt can verify anything. Without gpg the key step
+              # failed, the Kali source was left out, and HexStrike never went
+              # into the image - on three builds in a row, silently.
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-                live-build debootstrap squashfs-tools xorriso gpgv curl ca-certificates
-              for cmd in lb debootstrap mksquashfs xorriso gpgv; do
+                live-build debootstrap squashfs-tools xorriso gpgv gnupg curl ca-certificates
+              for cmd in lb debootstrap mksquashfs xorriso gpgv gpg; do
                 command -v "$cmd" >/dev/null || { echo "missing $cmd in the container"; exit 1; }
               done
               lb --version | sed "s/^/live-build: /"
