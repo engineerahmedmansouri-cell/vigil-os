@@ -420,15 +420,46 @@ EOF
 
 # Kali's archive key, fetched here because the keyring package is inside the
 # repository it signs. Written into the image so the source below can be verified.
+# This failed once, quietly, and that is why it is written this way. On build
+# de8bfa7 archive.kali.org answered nothing, the source list was left out,
+# hexstrike-ai was never installed - and the build was still green, because the
+# miss was a WARNING. Three tries, then the copy of the key kept in the kit, and
+# then a hard stop: an image that quietly lacks a catalogue tool is worse than a
+# build that stops and says so.
+#
+# The key is pinned by fingerprint. Anything that is not Kali's 2025 archive key
+# is refused, whether it arrived over the network or from the kit.
+KALI_KEY_FPR="827C8569F2518CC677FECA1AED65462EC8D5E4C5"
 mkdir -p "$INCLUDES/usr/share/keyrings"
+KALI_KEY="$INCLUDES/usr/share/keyrings/kali-archive-keyring.gpg"
+kali_key_ok() {
+    [ -s "$KALI_KEY" ] || return 1
+    gpg --show-keys --with-colons "$KALI_KEY" 2>/dev/null \
+        | grep -q "^fpr:::::::::${KALI_KEY_FPR}:"
+}
 if [ -n "${VIGIL_SKIP_KALI:-}" ]; then
     echo "vigil: Kali's key not fetched (VIGIL_SKIP_KALI set)"
-elif curl -fsSL --max-time 60 https://archive.kali.org/archive-key.asc \
-        | gpg --dearmor > "$INCLUDES/usr/share/keyrings/kali-archive-keyring.gpg" 2>/dev/null; then
-    echo "vigil: Kali archive key installed"
 else
-    rm -f "$INCLUDES/usr/share/keyrings/kali-archive-keyring.gpg"
-    echo "vigil: WARNING - Kali's key could not be fetched; the Kali source will be left out"
+    for try in 1 2 3; do
+        if curl -fsSL --max-time 90 https://archive.kali.org/archive-key.asc 2>/dev/null \
+                | gpg --dearmor > "$KALI_KEY" 2>/dev/null && kali_key_ok; then
+            echo "vigil: Kali archive key installed from archive.kali.org"
+            break
+        fi
+        rm -f "$KALI_KEY"
+        [ "$try" = 3 ] || { echo "vigil: Kali's key did not arrive (try $try of 3); retrying"; sleep 10; }
+    done
+    if ! kali_key_ok; then
+        rm -f "$KALI_KEY"
+        if [ -s "$KIT/build/iso/vendor/kali-archive-keyring.gpg" ]; then
+            cp "$KIT/build/iso/vendor/kali-archive-keyring.gpg" "$KALI_KEY"
+            echo "vigil: Kali's archive was unreachable; used the key kept in the kit"
+        fi
+    fi
+    if ! kali_key_ok; then
+        rm -f "$KALI_KEY"
+        die "Kali's archive key could not be obtained, and the catalogue now carries hexstrike-ai, which only Kali has. Refusing to build an image that silently lacks it."
+    fi
 fi
 
 # our own repository, signed-by the keyring we just installed
@@ -634,6 +665,12 @@ if [ -f /etc/apt/sources.list.d/kali.list ]; then
         echo "VIGIL: apt-get update complained; see /tmp/kali-update.log"
     if apt-get install -y --no-install-recommends hexstrike-ai > /tmp/kali-install.log 2>&1; then
         echo "VIGIL: hexstrike-ai installed"
+        if command -v hexstrike_server >/dev/null 2>&1; then
+            echo "VIGIL: hexstrike_server is on PATH"
+        else
+            echo "VIGIL: hexstrike-ai says it installed, but hexstrike_server is not on PATH"
+            FAILED="$FAILED  - hexstrike-ai reported installed but hexstrike_server is not on PATH\n"
+        fi
     else
         echo "VIGIL: hexstrike-ai did NOT install; the reason is in the build log:"
         tail -20 /tmp/kali-install.log | sed 's/^/    /'
@@ -696,6 +733,7 @@ KALIREC
     fi
 else
     echo "VIGIL: no Kali source in this image; hexstrike-ai is not installed"
+    FAILED="$FAILED  - hexstrike-ai is in the catalogue but the image has no Kali source, so it was not installed\n"
 fi
 # desktop defaults (configs/desktop): theme, panel readout, update review
 if [ "$PROFILE" != "minimal" ]; then
@@ -1051,7 +1089,10 @@ fi
 if [ -n "$FAILED" ]; then
   echo "VIGIL: THESE STEPS FAILED WHILE BUILDING THIS IMAGE:"
   printf "%b" "$FAILED"
-  echo "VIGIL: the image was still produced. Read the list above before shipping it."
+  # It used to carry on and print the list, and a green build shipped an image
+  # with a tool missing from it. A failed step is a failed build.
+  echo "VIGIL: stopping here; the image is not shippable"
+  exit 1
 else
   echo "VIGIL: every install step succeeded"
 fi
