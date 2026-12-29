@@ -453,6 +453,10 @@ fi
 # it can never upgrade, or even offer to upgrade, something Debian already
 # provides. Every Debian source here sits at 500, so the stable base wins every
 # comparison it takes part in.
+# The directory is created here, not further down: this file is written before the
+# line that used to make it, and build 1835b91 died on exactly that
+# (config/includes.chroot/etc/apt/preferences.d/kali: No such file or directory).
+mkdir -p "$INCLUDES/etc/apt/preferences.d"
 cat > "$INCLUDES/etc/apt/preferences.d/kali" <<'EOF'
 Package: *
 Pin: origin http.kali.org
