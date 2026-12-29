@@ -56,7 +56,11 @@ block = text[start:start + 20000]
 end = block.find("self.", 20)
 if end > 0:
     block = block[:end]
-names = sorted({m for m in re.findall(r'"([A-Za-z0-9_.+-]{2,24})"', block)})
+# Only the lists are tools. The keys around them are categories and
+# sub-categories ("web", "reconnaissance"), and counting those as tools is how a
+# bridge with 101 of them ends up claiming 143.
+names = sorted({n for lst in re.findall(r"\[([^\]]*)\]", block)
+                for n in re.findall(r'"([^"]+)"', lst)})
 dirs = ("/usr/local/sbin", "/usr/sbin", "/sbin")
 
 def here(name):

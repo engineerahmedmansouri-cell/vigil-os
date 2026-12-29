@@ -685,6 +685,11 @@ KALIREC
     if command -v vigil-hexstrike-check >/dev/null 2>&1; then
         vigil-hexstrike-check > /usr/share/vigil/hexstrike-check.txt 2>&1 || true
         head -3 /usr/share/vigil/hexstrike-check.txt | sed 's/^/    /'
+        # A bridge is worth exactly what is underneath it. Count the tool names
+        # in HexStrike's own table that this image can actually run, and put the
+        # number in the build log so the claim is never a memory of a run.
+        vigil-hexstrike-check --tools > /usr/share/vigil/hexstrike-tools.txt 2>&1 || true
+        head -1 /usr/share/vigil/hexstrike-tools.txt | sed 's/^/    /'
     else
         echo "VIGIL: vigil-hexstrike-check is not in the image; the tool is unproven"
         FAILED="$FAILED  - hexstrike-ai installed but never checked\n"
