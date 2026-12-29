@@ -198,7 +198,7 @@ if [ "$desk" -eq 1 ]; then
   shoot tty2-apt-cherrytree
   # WATCH says ACTION RECOMMENDED when any of the six checks warns or fails. Which
   # one, and why, is what this asks the image itself.
-  type_text "vigil checks"
+  type_text "timeout 60 vigil checks"
   sleep 8
   shoot tty2-checks
   # The bar reads NET from /proc/net/dev, so a machine with no interface reads
@@ -212,8 +212,10 @@ if [ "$desk" -eq 1 ]; then
   # during the transfer, twice, and both are kept.
   type_text "curl -s -o /dev/null http://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.gz"
   sleep 1
-  mon 'sendkey ctrl-alt-f1'
-  sleep 2
+  # vt7, not vt1: the X session runs on vt7 and ctrl-alt-f1 is the text console,
+  # which is what iso-20261229-2114's first attempt photographed by mistake.
+  mon 'sendkey ctrl-alt-f7'
+  sleep 3
   shoot desktop-net
   sleep 3
   shoot desktop-net-2
