@@ -6,6 +6,7 @@ never reports a protection it has not observed.
 """
 import os
 import shutil
+import signal
 import subprocess
 import time
 
@@ -13,15 +14,38 @@ OK, WARN, FAIL, UNKNOWN = "ok", "warn", "fail", "unknown"
 
 
 def _run(cmd, timeout=8):
+    """Run a command with a deadline that actually ends it.
+
+    subprocess.run(timeout=) kills the direct child and then waits for its pipes
+    to close. apt-get starts /usr/lib/apt/methods/* helpers that inherit those
+    pipes, and on a machine with a network they can hold them open, so a call
+    that was supposed to give up after 25 s never returned at all: on
+    iso-20261229-2114 booted with a NIC, `vigil checks` sat there and the bar's
+    WATCH readout stopped updating (the faulthandler dump in bar.log has the
+    checks thread inside subprocess.communicate). The child gets its own
+    session now, and the whole group is killed when the deadline passes.
+    """
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-        return p.returncode, p.stdout.strip(), p.stderr.strip()
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             stdin=subprocess.DEVNULL, text=True,
+                             start_new_session=True)
     except FileNotFoundError:
         return 127, "", "not installed"
-    except subprocess.TimeoutExpired:
-        return 124, "", "timed out"
     except Exception as exc:                      # noqa: BLE001 - reported, not hidden
         return 1, "", str(exc)
+    try:
+        out, err = p.communicate(timeout=timeout)
+        return p.returncode, (out or "").strip(), (err or "").strip()
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            p.kill()
+        try:
+            p.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        return 124, "", "timed out after %ss" % timeout
 
 
 def _have(name):

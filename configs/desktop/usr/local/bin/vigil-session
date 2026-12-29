@@ -144,7 +144,12 @@ done
 # read it. The process table said the bar was running on a boot whose top thirty
 # pixels were black; a process is not a window, so this prints what the window
 # itself reports: geometry, mapped or not, and how many ticks it has drawn.
-( sleep 45
+# Printed twice: at 45 s the bar may still be starting, and on iso-20261229-2114
+# with a NIC the session was slow enough that the single print caught the bar one
+# tick in, before its window was mapped, and failed a boot whose bar was on the
+# screen. The second print is the one that answers the question; the verdict reads
+# the last mapped= line.
+print_bar_state() {
   echo "=== bar state"
   if [ -f "$LOG_DIR/bar-state.txt" ]; then
       cat "$LOG_DIR/bar-state.txt"
@@ -181,7 +186,9 @@ print("%d of %d runnable, %d root-only, %d missing (root-only: %s) (missing: %s)
 PYX
 )"
   echo "=== end bar state"
-) >>/dev/ttyS0 2>/dev/null &
+}
+( sleep 45; print_bar_state ) >>/dev/ttyS0 2>/dev/null &
+( sleep 100; print_bar_state ) >>/dev/ttyS0 2>/dev/null &
 
 # The bar replaces the stock XFCE panel rather than sitting on top of it. The
 # override lives in the user's own autostart directory, so the packaged panel
