@@ -23,10 +23,12 @@ if [ -z "$server" ]; then
     exit 2
 fi
 
-if [ -n "${HEXSTRIKE_HOST:-}" ]; then
-    echo "hexstrike: FAIL - HEXSTRIKE_HOST is set to '${HEXSTRIKE_HOST}'. Unset it;"
-    echo "hexstrike: this server belongs on the loopback and nowhere else."
-    exit 1
+# HEXSTRIKE_HOST in the environment is no longer a failure: the launcher on PATH
+# sets it to 127.0.0.1 itself and never passes the caller's value through, so the
+# server cannot be moved off the loopback by exporting anything. The sockets below
+# are still what decides - the environment only gets a note.
+if [ -n "${HEXSTRIKE_HOST:-}" ] && [ "${HEXSTRIKE_HOST}" != "127.0.0.1" ]; then
+    echo "hexstrike: note - HEXSTRIKE_HOST is '${HEXSTRIKE_HOST}' here; the launcher overrides it with 127.0.0.1"
 fi
 
 if [ "${1:-}" = "--status" ]; then
@@ -41,7 +43,9 @@ if [ "${1:-}" = "--tools" ]; then
     python3 - "$PORT" <<'PYX'
 import os, re, shutil, sys
 
-src = "/usr/share/hexstrike-ai/hexstrike_server.py"
+src = "/opt/hexstrike/usr/share/hexstrike-ai/hexstrike_server.py"
+if not os.path.exists(src):
+    src = "/usr/share/hexstrike-ai/hexstrike_server.py"
 try:
     text = open(src, encoding="utf-8", errors="replace").read()
 except OSError:

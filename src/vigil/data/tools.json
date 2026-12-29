@@ -948,9 +948,9 @@
    "category": "Automation",
    "package": "hexstrike-ai",
    "command": "hexstrike_server",
-   "description": "MCP server that hands the tool set to an AI client. Loopback only, and only against hosts you are allowed to test.",
+   "description": "MCP server that hands the tool set to an AI client. Lives in its own venv under /opt/hexstrike, loopback only, and only against hosts you are allowed to test.",
    "tier": 2,
-   "tier_basis": "Kali package, architecture all, installed by name from the Kali source (pinned to 100: it supplies only what Debian does not have). Needs python3-mcp, mitmproxy, python3-httpx2, python3-opentelemetry-api and python3-typing-inspection, none of which Debian trixie carries"
+   "tier_basis": "Not a package on this system. Kali's package wants Kali's Python 3.14 (mitmproxy -> python3-supported-min >= 3.14), which would replace the base interpreter, so HexStrike is unpacked into /opt/hexstrike and its Python dependencies are installed into a virtual environment there with pip. Debian ships nothing for it; the pin stays as it is."
   }
  ]
 }

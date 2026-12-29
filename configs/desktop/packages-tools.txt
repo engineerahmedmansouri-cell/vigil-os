@@ -115,4 +115,3 @@ clamav    # clamav
 lynis    # lynis
 rkhunter    # rkhunter
 yara    # yara
-hexstrike-ai    # hexstrike-ai

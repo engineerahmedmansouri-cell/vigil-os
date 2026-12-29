@@ -408,6 +408,26 @@ cp "$KIT/configs/desktop/usr/local/bin/vigil-firewall-snapshot"        "$INCLUDE
 cp "$KIT/configs/desktop/etc/systemd/system/vigil-firewall-snapshot.service" "$INCLUDES/opt/vigil/base/"
 mkdir -p "$INCLUDES/opt/vigil/vendor"
 cp "$KIT/build/iso/vendor/manifest.json" "$INCLUDES/opt/vigil/vendor/manifest.json"
+
+# HexStrike AI's own bytes. It is not installed with apt - see the hook - but the
+# artifact is still pinned the same way every other vendored tool is: one URL, one
+# sha256, checked here, and the build stops if either the download or the hash is
+# wrong. Version, size and hash were read from Kali's own index on 29 December 2026.
+HEXSTRIKE_DEB="hexstrike-ai_0.0~git20260803.d689933-0kali1_all.deb"
+HEXSTRIKE_SHA="f6b92df80b9b1cc7b3cceab90579b8f96b8737d7888126fb56726e5ac9a335ba"
+if curl -fsSL --max-time 180 -o "$INCLUDES/opt/vigil/vendor/$HEXSTRIKE_DEB" \
+        "http://http.kali.org/kali/pool/main/h/hexstrike-ai/$HEXSTRIKE_DEB"; then
+    got=$(sha256sum "$INCLUDES/opt/vigil/vendor/$HEXSTRIKE_DEB" | cut -d' ' -f1)
+    if [ "$got" = "$HEXSTRIKE_SHA" ]; then
+        echo "vigil: HexStrike AI package fetched, sha256 matches ($HEXSTRIKE_SHA)"
+    else
+        rm -f "$INCLUDES/opt/vigil/vendor/$HEXSTRIKE_DEB"
+        die "hexstrike-ai: sha256 is $got, expected $HEXSTRIKE_SHA. Refusing to install bytes that are not the ones this kit pinned."
+    fi
+else
+    rm -f "$INCLUDES/opt/vigil/vendor/$HEXSTRIKE_DEB"
+    die "hexstrike-ai: the package could not be fetched from http.kali.org, and the catalogue carries it. Refusing to build an image without it."
+fi
 printf '%s\n' "$VIGIL_LIVE_PASSWORD" > "$INCLUDES/opt/vigil/base/live-password"
 printf '%s\n' "$VIGIL_LIVE_USER"     > "$INCLUDES/opt/vigil/base/live-user"
 
@@ -619,7 +639,9 @@ run systemctl enable unattended-upgrades.service
 # Dependencies first, so our own packages configure on the first pass.
 if [ "$PROFILE" = "minimal" ]; then
     # base + our packages only; the desktop layer is what a minimal run leaves out
-    run apt-get install -y --no-install-recommends python3
+    # python3-venv carries ensurepip: without it `python3 -m venv` makes a venv
+    # with no pip in it, and HexStrike's dependencies cannot be installed into it.
+    run apt-get install -y --no-install-recommends python3 python3-venv
 else
     # python3-gi-cairo is the bridge that lets a GTK draw callback take a
     # cairo.Context. Without it the greeter's own surface raises
@@ -627,7 +649,7 @@ else
     # and draws nothing (install test 51). The live image never shows the
     # greeter because autologin wins, which is exactly why this was invisible
     # here until an installed machine drew one.
-    run apt-get install -y --no-install-recommends python3 python3-gi gir1.2-gtk-3.0 \
+    run apt-get install -y --no-install-recommends python3 python3-venv python3-gi gir1.2-gtk-3.0 \
         python3-cairo python3-gi-cairo xfce4-terminal
 fi
 run dpkg -i /opt/vigil/vigil-*.deb
@@ -658,32 +680,102 @@ fi
 python3 /opt/vigil/iso/install-tools.py --root /
 
 # ---------------------------------------------------------------- HexStrike AI
-# The one catalogue tool that has to come from Kali: Debian trixie has neither
-# the package nor five of its dependencies (python3-mcp, mitmproxy,
-# python3-httpx2, python3-opentelemetry-api, python3-typing-inspection). Installed
-# by name, never as part of an upgrade, so the pin above decides every package
-# it pulls: Kali supplies only what Debian does not have.
-if [ -f /etc/apt/sources.list.d/kali.list ]; then
-    echo "VIGIL: installing hexstrike-ai from Kali, by name"
-    apt-get update -qq > /tmp/kali-update.log 2>&1 || \
-        echo "VIGIL: apt-get update complained; see /tmp/kali-update.log"
-    if apt-get install -y --no-install-recommends hexstrike-ai > /tmp/kali-install.log 2>&1; then
-        echo "VIGIL: hexstrike-ai installed"
-        if command -v hexstrike_server >/dev/null 2>&1; then
-            echo "VIGIL: hexstrike_server is on PATH"
+# Not with apt, and not from Kali's package set.
+#
+# Kali's hexstrike-ai depends on mitmproxy, and Kali's mitmproxy depends on
+# python3-supported-min >= 3.14, so installing it by name makes apt want Kali's
+# Python 3.14 in place of the interpreter every other package in this image is
+# built against. The pin refused it, which is the pin working:
+#
+#   mitmproxy : Depends: python3-supported-min (>= 3.14) or python3-backports.zstd
+#   1. python3:amd64=3.14.8-1 is not selected for install
+#   2. python3:amd64=3.14.8-1 is selected as an upgrade because hexstrike-ai
+#      Depends mitmproxy, which Depends python3-supported-min (>= 3.14)
+#
+# So HexStrike gets a tree of its own: /opt/hexstrike, a virtual environment on
+# the Python Debian ships, and its Python dependencies installed into that venv
+# with pip. No Kali package is installed, no Debian package is upgraded, and no
+# system site-package is written to. The cost, written down in docs/HEXSTRIKE.md:
+# it does not update with the system, and it is rebuilt when upstream moves.
+echo "VIGIL: installing HexStrike AI into /opt/hexstrike, in a venv on Debian's python3"
+HEX_DEB="$(ls /opt/vigil/vendor/hexstrike-ai_*.deb 2>/dev/null | head -1)"
+if [ -z "$HEX_DEB" ]; then
+    echo "VIGIL: the HexStrike package is not in the kit, so it cannot be installed"
+    FAILED="$FAILED  - hexstrike-ai is in the catalogue but its package is not in the kit\n"
+else
+    rm -rf /opt/hexstrike
+    mkdir -p /opt/hexstrike
+    dpkg-deb -x "$HEX_DEB" /opt/hexstrike
+    HEX_SRC=/opt/hexstrike/usr/share/hexstrike-ai
+    if python3 -m venv /opt/hexstrike/venv > /tmp/hexstrike-venv.log 2>&1; then
+        echo "VIGIL: venv created on $(/opt/hexstrike/venv/bin/python -V 2>&1)"
+        # Exactly the modules its two programs import at the top of their files:
+        # hexstrike_server.py imports flask, psutil, requests, aiohttp, bs4,
+        # selenium and mitmproxy; hexstrike_mcp.py imports mcp and requests.
+        if /opt/hexstrike/venv/bin/pip install --no-cache-dir --disable-pip-version-check -q \
+                flask psutil requests aiohttp beautifulsoup4 selenium mitmproxy mcp \
+                > /tmp/hexstrike-pip.log 2>&1; then
+            /opt/hexstrike/venv/bin/pip freeze > /opt/hexstrike/versions.txt 2>/dev/null || true
+            echo "VIGIL: hexstrike-ai installed into its venv ($(wc -l < /opt/hexstrike/versions.txt) packages recorded in /opt/hexstrike/versions.txt)"
         else
-            echo "VIGIL: hexstrike-ai says it installed, but hexstrike_server is not on PATH"
-            FAILED="$FAILED  - hexstrike-ai reported installed but hexstrike_server is not on PATH\n"
+            echo "VIGIL: pip could not fill HexStrike's venv; the last lines:"
+            tail -15 /tmp/hexstrike-pip.log | sed 's/^/    /'
+            FAILED="$FAILED  - hexstrike-ai's venv could not be filled by pip; see /tmp/hexstrike-pip.log\n"
         fi
     else
-        echo "VIGIL: hexstrike-ai did NOT install; the reason is in the build log:"
-        tail -20 /tmp/kali-install.log | sed 's/^/    /'
-        FAILED="$FAILED  - hexstrike-ai did not install; see /tmp/kali-install.log in the build log\n"
+        echo "VIGIL: python3 -m venv failed; the last lines:"
+        tail -10 /tmp/hexstrike-venv.log | sed 's/^/    /'
+        FAILED="$FAILED  - the HexStrike venv could not be created (is python3-venv installed?)\n"
     fi
-    # What came from Kali, and what that means. The pin is the reason: a package
-    # arrives from Kali only when no Debian source has it, so "not in Debian" is
-    # a fact this records rather than a claim it makes.
-    python3 - <<'KALIREC'
+
+    # Two launchers on PATH, both on the venv's interpreter, both on the loopback.
+    # HEXSTRIKE_HOST is set here rather than read from the environment: upstream
+    # defaults to 127.0.0.1, and one exported variable is all it takes to put a
+    # tool runner on the network for anyone to reach.
+    cat > /usr/local/bin/hexstrike_server <<'HEXLAUNCH'
+#!/bin/sh
+# HexStrike's server, on its own interpreter, and only ever on the loopback.
+set -eu
+case "${1:-}" in
+    --vigil-self-test)
+        # The build runs every catalogue command once. This one is a server, so it
+        # answers about itself instead of starting and blocking the check.
+        echo "hexstrike_server: /opt/hexstrike (venv $(/opt/hexstrike/venv/bin/python -V 2>&1)), loopback 127.0.0.1:8888 only"
+        exit 0
+        ;;
+esac
+HEXSTRIKE_HOST=127.0.0.1
+export HEXSTRIKE_HOST
+exec /opt/hexstrike/venv/bin/python /opt/hexstrike/usr/share/hexstrike-ai/hexstrike_server.py "$@"
+HEXLAUNCH
+    cat > /usr/local/bin/hexstrike_mcp <<'HEXLAUNCHMCP'
+#!/bin/sh
+# The MCP side: speaks MCP on stdin/stdout and talks to the loopback server.
+set -eu
+case "${1:-}" in
+    --vigil-self-test)
+        echo "hexstrike_mcp: /opt/hexstrike (venv $(/opt/hexstrike/venv/bin/python -V 2>&1)), talks to 127.0.0.1:8888"
+        exit 0
+        ;;
+esac
+exec /opt/hexstrike/venv/bin/python /opt/hexstrike/usr/share/hexstrike-ai/hexstrike_mcp.py \
+     --server http://127.0.0.1:8888 "$@"
+HEXLAUNCHMCP
+    chmod 0755 /usr/local/bin/hexstrike_server /usr/local/bin/hexstrike_mcp
+    for c in hexstrike_server hexstrike_mcp; do
+        if command -v "$c" >/dev/null 2>&1; then
+            echo "VIGIL: $c is on PATH"
+        else
+            echo "VIGIL: $c is NOT on PATH"
+            FAILED="$FAILED  - $c is not on PATH after installing HexStrike\n"
+        fi
+    done
+fi
+
+# What came from Kali, and what that means. Nothing does now - HexStrike is a
+# venv, not a package - but the record is still written, because the file is what
+# answers "did this image take anything from Kali?" without reading a build log.
+python3 - <<'KALIREC'
 import json, os, re
 log = "/tmp/kali-install.log"
 rows = {}
@@ -706,7 +798,9 @@ for name in list(rows):
                          "pinned to 100, so it was used only because nothing else had it")
 record = {
     "note": ("Packages this image took from Kali's repository, with the version, and the "
-             "reason the pin allows it. Written by build/iso/build-iso.sh."),
+             "reason the pin allows it. Written by build/iso/build-iso.sh. An empty list "
+             "means nothing came from Kali, including HexStrike, which is a venv under "
+             "/opt/hexstrike and not a package at all."),
     "pin": {"origin": "http.kali.org", "priority": 100,
             "meaning": "taken from Kali only when no other source on this machine has the name"},
     "packages": [rows[k] for k in sorted(rows)],
@@ -719,25 +813,28 @@ with open(path, "w") as fh:
 print("VIGIL: %d package(s) came from Kali" % len(rows))
 KALIREC
 
-    # The tool proves itself here, at build time, the same way the launch check
-    # proves the rest: start it, read the listening sockets, stop it.
-    install -m 0755 /opt/vigil/iso/vigil-hexstrike-check /usr/local/bin/vigil-hexstrike-check 2>/dev/null || true
-    mkdir -p /usr/share/vigil
-    if command -v vigil-hexstrike-check >/dev/null 2>&1; then
-        vigil-hexstrike-check > /usr/share/vigil/hexstrike-check.txt 2>&1 || true
-        head -3 /usr/share/vigil/hexstrike-check.txt | sed 's/^/    /'
-        # A bridge is worth exactly what is underneath it. Count the tool names
-        # in HexStrike's own table that this image can actually run, and put the
-        # number in the build log so the claim is never a memory of a run.
-        vigil-hexstrike-check --tools > /usr/share/vigil/hexstrike-tools.txt 2>&1 || true
-        head -1 /usr/share/vigil/hexstrike-tools.txt | sed 's/^/    /'
+# The tool proves itself here, at build time, the same way the launch check
+# proves the rest: start it, read the listening sockets, stop it. A catalogue
+# entry is READY because this ran, not because a package name was installed.
+install -m 0755 /opt/vigil/iso/vigil-hexstrike-check /usr/local/bin/vigil-hexstrike-check 2>/dev/null || true
+mkdir -p /usr/share/vigil
+if command -v vigil-hexstrike-check >/dev/null 2>&1; then
+    if vigil-hexstrike-check > /usr/share/vigil/hexstrike-check.txt 2>&1; then
+        echo "VIGIL: hexstrike started, listened on the loopback, and stopped"
     else
-        echo "VIGIL: vigil-hexstrike-check is not in the image; the tool is unproven"
-        FAILED="$FAILED  - hexstrike-ai installed but never checked\n"
+        echo "VIGIL: the HexStrike check did not pass; its own output:"
+        tail -6 /usr/share/vigil/hexstrike-check.txt | sed 's/^/    /'
+        FAILED="$FAILED  - HexStrike is installed but its check did not pass; see /usr/share/vigil/hexstrike-check.txt\n"
     fi
+    head -3 /usr/share/vigil/hexstrike-check.txt | sed 's/^/    /'
+    # A bridge is worth exactly what is underneath it. Count the tool names in
+    # HexStrike's own table that this image can actually run, and put the number
+    # in the build log so the claim is never a memory of a run.
+    vigil-hexstrike-check --tools > /usr/share/vigil/hexstrike-tools.txt 2>&1 || true
+    head -1 /usr/share/vigil/hexstrike-tools.txt | sed 's/^/    /'
 else
-    echo "VIGIL: no Kali source in this image; hexstrike-ai is not installed"
-    FAILED="$FAILED  - hexstrike-ai is in the catalogue but the image has no Kali source, so it was not installed\n"
+    echo "VIGIL: vigil-hexstrike-check is not in the image; the tool is unproven"
+    FAILED="$FAILED  - hexstrike-ai is installed but never checked\n"
 fi
 # desktop defaults (configs/desktop): theme, panel readout, update review
 if [ "$PROFILE" != "minimal" ]; then
