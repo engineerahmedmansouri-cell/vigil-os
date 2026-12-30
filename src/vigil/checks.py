@@ -10,7 +10,7 @@ import signal
 import subprocess
 import time
 
-OK, WARN, FAIL, UNKNOWN = "ok", "warn", "fail", "unknown"
+OK, WARN, FAIL, UNKNOWN, NA = "ok", "warn", "fail", "unknown", "na"
 
 
 def _run(cmd, timeout=8):
@@ -63,6 +63,22 @@ def _result(cid, title, state, detail, reason=""):
     }
 
 
+def _is_live_session():
+    """Is this the live medium rather than an installed system?
+
+    boot=live on the kernel command line is what live-boot itself keys on, and
+    live-boot writes /run/live. Either one is enough; both are checked because a
+    session that lost one of them should still be recognised as live.
+    """
+    try:
+        with open("/proc/cmdline", encoding="utf-8", errors="replace") as fh:
+            if "boot=live" in fh.read():
+                return True
+    except OSError:
+        pass
+    return os.path.isdir("/run/live")
+
+
 def check_disk_encryption():
     cid, title = "disk", "Disk encryption"
     if not _have("lsblk"):
@@ -79,6 +95,16 @@ def check_disk_encryption():
     if crypts:
         return _result(cid, title, OK, "LUKS on " + ", ".join(crypts[:3]),
                        "encrypted block device is present and mapped")
+    # A live session has no disk of its own to encrypt: the storage is the boot
+    # medium. Warning about that every boot trains the reader to ignore the one
+    # readout that is supposed to mean something, so on a live session this is
+    # "not applicable" - neutral, not a pass and not a warning. Installed on a
+    # disk, the same finding is a real warning.
+    if _is_live_session():
+        return _result(cid, title, NA,
+                       "not applicable: this is a live session, not an installed disk",
+                       "the running system boots from the medium; encryption is a question "
+                       "for the installed system")
     return _result(cid, title, WARN, "no encrypted block device is mounted",
                    "the running system's storage is not encrypted")
 

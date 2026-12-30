@@ -51,8 +51,10 @@ button.ghost { background-image: none; background-color: #161B24; color: #C9D1DB
 .foot { padding: 12px 22px; font-size: 11px; color: #6E7683; border-top: 1px solid #2A3240; }
 """
 
-COLOURS = {"ok": "#3DDC84", "warn": "#FFC53D", "fail": "#FF5C5C", "unknown": "#6E7683"}
-WORDS = {"ok": "OK", "warn": "ACTION", "fail": "RISK", "unknown": "UNKNOWN"}
+COLOURS = {"ok": "#3DDC84", "warn": "#FFC53D", "fail": "#FF5C5C", "unknown": "#6E7683",
+           "na": "#8B93A1"}
+WORDS = {"ok": "OK", "warn": "ACTION", "fail": "RISK", "unknown": "UNKNOWN",
+         "na": "N/A"}
 FIXES = {
     "tor": "sudo systemctl start tor",
     "disk": "install with LUKS2, or enable encrypted persistence",
@@ -207,7 +209,7 @@ class Panel(Gtk.Window):
         detail.set_line_wrap(True)
         text.pack_start(title, False, False, 0)
         text.pack_start(detail, False, False, 0)
-        if r["state"] == "unknown" and r.get("reason"):
+        if r["state"] in ("unknown", "na") and r.get("reason"):
             why = Gtk.Label(label="why: " + r["reason"])
             why.get_style_context().add_class("reason")
             why.set_xalign(0)

@@ -35,7 +35,7 @@ from . import diag, facts, motion, ui  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 STATE_COLOURS = {"ok": "#3DDC84", "warn": "#FFC53D",
-                 "fail": "#FF5C5C", "unknown": "#6E7683"}
+                 "fail": "#FF5C5C", "unknown": "#6E7683", "na": "#8B93A1"}
 
 CSS = b"""
 window.firstrun { background-color: #0A0E14; }
@@ -53,6 +53,7 @@ window.firstrun { background-color: #0A0E14; }
 .fact-value.warn { color: #FFC53D; }
 .fact-value.fail { color: #FF5C5C; }
 .fact-value.unknown { color: #6E7683; }
+.fact-value.na { color: #8B93A1; }
 .fact-why { font-size: 10px; color: #5A626F; }
 .preview { border: 1px solid #2A3240; border-radius: 9px; background-color: #12161E; }
 .card { background-image: none; background-color: #10141B; border: 1px solid #2A3240;
