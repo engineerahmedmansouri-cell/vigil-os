@@ -44,6 +44,26 @@ sudo bash -euxo pipefail -c '
     cd "$W"
     rm -f install.log install-ran
     truncate -s 12G install.img
+
+    # A disk that already carries someone else bootloader. The installer must
+    # replace it, not leave a machine that boots the old system. The workflow
+    # header has claimed this case since it was written and never ran it: the
+    # job made a foreign.img and installed to a blank one. The disk is prepared
+    # here, on the image the install actually uses, so the claim and the run are
+    # the same thing.
+    FLOOP=$(losetup --find --show --partscan install.img)
+    parted -s "$FLOOP" mklabel gpt
+    parted -s "$FLOOP" mkpart ESP fat32 1MiB 100MiB
+    sgdisk --typecode=1:ef00 "$FLOOP" >/dev/null 2>&1 || true
+    mkfs.vfat -F32 -n FOREIGN "${FLOOP}p1" >/dev/null
+    mkdir -p /mnt/foreign-esp/EFI/BOOT
+    mount "${FLOOP}p1" /mnt/foreign-esp
+    printf 'SOMEONE ELSE BOOTLOADER\n' > /mnt/foreign-esp/EFI/BOOT/BOOTX64.EFI
+    printf 'keep-me\n' > /mnt/foreign-esp/KEEP-ME.txt
+    umount /mnt/foreign-esp
+    losetup -d "$FLOOP"
+    echo "foreign bootloader written to install.img" >> "$T"
+
     LOOP=$(losetup --find --show --partscan install.img)
     echo "loop: $LOOP" >> "$T"
     echo "loop: $LOOP"
@@ -81,4 +101,32 @@ if ! sudo sfdisk -d "$W/install.img" 2>/dev/null | grep -q 'img2'; then
     exit 1
 fi
 echo "the install reached the bootloader and the disk is partitioned"
+
+# The foreign bootloader is gone, and it is gone because the installer made its
+# own table rather than adding to the old one: the partition names are VIGIL's,
+# and the ESP no longer carries the file the foreign system left on it.
+if sudo sfdisk -d "$W/install.img" 2>/dev/null | grep -q 'name="VIGIL-EFI"'; then
+    echo "ok: the partition table is VIGIL's, not the foreign one"
+else
+    echo "::error::the disk still carries the foreign partition table"
+    sudo sfdisk -d "$W/install.img" 2>&1 | head -10
+    exit 1
+fi
+ESPSTART=$(sudo sfdisk -d "$W/install.img" 2>/dev/null \
+           | awk -F'[=,]' '/img1[[:space:]]*:/ {gsub(/[[:space:]]/,"",$2); print $2; exit}')
+if [ -n "$ESPSTART" ]; then
+    ESPDEV=$(sudo losetup --find --show --offset $((ESPSTART * 512)) install.img)
+    sudo mkdir -p /mnt/vigil-esp
+    if sudo mount -o ro "$ESPDEV" /mnt/vigil-esp; then
+        if sudo test -f /mnt/vigil-esp/KEEP-ME.txt; then
+            echo "::error::the foreign system's files are still on the EFI partition"
+            exit 1
+        fi
+        echo "ok: the foreign bootloader's own file is gone from the EFI partition"
+        sudo umount /mnt/vigil-esp
+    else
+        echo "::warning::could not mount the EFI partition read-only to check it"
+    fi
+    sudo losetup -d "$ESPDEV" || true
+fi
 

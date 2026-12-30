@@ -122,8 +122,10 @@ jobs:
           echo "SOMEONE ELSE'S DATA" | sudo tee /mnt/keep-me.txt >/dev/null
           sudo umount /mnt
           sudo losetup -d "$LOOP"
-          # 3. a disk with a bootloader from something else
-          truncate -s 12G foreign.img
+          # The disk with someone else's bootloader on it is not made here: it
+          # is made on the image the install actually uses, inside
+          # install-happy-path.sh. It was made here for months and installed to
+          # never, which made a claim in this file's header look like a case.
           echo "images made"; ls -lh *.img
 
       - name: The failure cases, before anything is allowed to work
