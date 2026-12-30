@@ -78,6 +78,9 @@ shot() {
 # black screen - the first attempt used a size threshold and waited half an hour
 # for a desktop that was on screen the whole time. Mean brightness can: a frame
 # with anything drawn on it is not uniformly black.
+# Two pictures are the same picture when their signatures match. The pixel count
+# from compare was tried first and its output ran together into nonsense numbers.
+sig() { identify -format '%#' "still-$1.png" 2>/dev/null || echo none; }
 drawn() {
   [ -f "still-$1.png" ] || return 1
   local orange
@@ -274,17 +277,15 @@ if [ "$STOP_AFTER" != "boot" ]; then
   # photographed every 30 s and the run counts as over when the picture stops
   # changing, because a log that has stopped scrolling is a run that has ended.
   log "waiting for the install to finish"
-  stable=0; tries=0
+  stable=0; tries=0; prevsig=""
   while [ "$(date +%s)" -lt "$(( START + CAP_SECONDS - 900 ))" ]; do
     tries=$(( tries + 1 ))
     shot install-poll
-    if [ -f still-install-prev.png ]; then
-      d=$(compare -metric AE still-install-prev.png still-install-poll.png null: 2>&1 | tr -dc '0-9')
-      if [ -n "$d" ] && [ "$d" -lt 3000 ]; then stable=$(( stable + 1 )); else stable=0; fi
-      log "install frame $tries: changed ${d:-unknown} pixels, stable $stable"
-      [ "$stable" -ge 3 ] && break
-    fi
-    cp still-install-poll.png still-install-prev.png
+    now=$(sig install-poll)
+    if [ -n "$prevsig" ] && [ "$now" = "$prevsig" ]; then stable=$(( stable + 1 )); else stable=0; fi
+    log "install frame $tries: signature $now, stable $stable"
+    [ "$stable" -ge 3 ] && break
+    prevsig=$now
     sleep 30
   done
   sleep 10; shot wizard-finished
@@ -298,21 +299,56 @@ fi
 # live stick signs in on its own by design.
 if [ "$STOP_AFTER" = "tour" ]; then
   log "phase 3: the installed system's first boot"
-  # The machine must come back from the disk, not from the stick that is still
-  # attached. The boot order is changed first and the CD is ejected as well, so
-  # the reset cannot land in the live image again - which is exactly what an
-  # earlier recording did, and its six checks said "this is a live session".
-  mon "boot_set c"; sleep 2
-  mon "eject cd0" || true; sleep 2
-  mon "system_reset"; sleep 5
-  deadline=$(( $(date +%s) + 1800 ))
+  # The machine must come back from the disk. Under UEFI the boot order lives in
+  # the firmware's own variables, so asking the monitor to eject the CD was not
+  # enough: the reset came back into the live image, and the six checks in that
+  # recording said so ("this is a live session"). The guest is stopped and started
+  # again with no CD attached, so there is nothing to fall back to. The capture is
+  # of the screen, not of a window, so it keeps recording through the restart.
+  log "restarting the guest with no CD, to boot what was installed"
+  mon quit; sleep 3; kill $QPID 2>/dev/null; wait $QPID 2>/dev/null
+  rm -f monitor.sock
+  qemu-system-x86_64 \
+    -machine q35 -accel tcg -smp 2 -m 2048 \
+    -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
+    -drive if=pflash,format=raw,file=OVMF_VARS.fd \
+    -drive file=disk.img,format=raw,if=virtio \
+    -smbios type=1,serial=VIGIL-RECORD,product=VIGIL-RECORD \
+    -display gtk,show-menubar=off,zoom-to-fit=off \
+    -serial file:serial-installed.log \
+    -monitor unix:monitor.sock,server,nowait \
+    -usb -device usb-tablet \
+    -netdev user,id=n0 -device virtio-net-pci,netdev=n0 >qemu2.log 2>&1 &
+  QPID=$!
+  sleep 5
+  WIN2=""
+  for i in $(seq 1 20); do
+    WIN2=$(xdotool search --class qemu 2>/dev/null | tail -1)
+    [ -n "$WIN2" ] && break
+    sleep 2
+  done
+  if [ -n "$WIN2" ]; then
+    xdotool windowmove "$WIN2" 0 0 2>/dev/null
+    xdotool windowsize "$WIN2" 1280 800 2>/dev/null
+    log "second guest window $WIN2 at 0,0 1280x800"
+  fi
+  log "second guest pid $QPID"
+  # the gate is up when something is drawn AND the picture has stopped changing:
+  # a boot in progress changes every second, a login card waits.
+  stable=0; prevsig=""; deadline=$(( $(date +%s) + 1500 ))
   while [ "$(date +%s)" -lt "$deadline" ]; do
     over && break
     shot gate-check
-    # the gate is a dark card with a password field: a picture with the card on it
-    # is larger than the boot's black frame and smaller than the desktop's
-    if drawn gate-check; then log "something is drawn"; break; fi
-    sleep 25
+    now=$(sig gate-check)
+    if drawn gate-check && [ -n "$prevsig" ] && [ "$now" = "$prevsig" ]; then
+      stable=$(( stable + 1 ))
+    else
+      stable=0
+    fi
+    log "boot frame: signature $now, stable $stable"
+    [ "$stable" -ge 2 ] && { log "the gate is drawn and steady"; break; }
+    prevsig=$now
+    sleep 15
   done
   sleep 40; shot gate
   # The card names the machine, not a person: one password field, and the account
@@ -344,6 +380,10 @@ if [ "$STOP_AFTER" = "tour" ]; then
   # bytes are moving: a file is pulled over the NIC and the bar is photographed
   # during the transfer, on the display, from the console that started it.
   mon "sendkey ctrl-alt-f2"; sleep 6
+  # The installed system has no autologin - that lives in the live image only - so
+  # the console asks for the account before it gives a shell.
+  type_str "vigil"; sleep 1; mon "sendkey ret"; sleep 3; shot tty2-login-installed
+  type_str "$INSTALL_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 5
   type_line "curl -s -o /dev/null http://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.gz"
   sleep 1
   mon "sendkey ctrl-alt-f7"; sleep 2
