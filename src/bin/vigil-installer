@@ -9,5 +9,5 @@ for candidate in (os.path.join(here, ".."), "/usr/lib/vigil"):
         sys.path.insert(0, candidate)
         break
 
-from vigil.firstrun import main
+from vigil.installer import main
 sys.exit(main())

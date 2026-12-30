@@ -16,7 +16,13 @@ install, and an executor that runs the plan and says what happened when it stops
 The live image carries the installer. It needs root, and it needs the display it
 should draw on, so from a console on the stick:
 
-    sudo DISPLAY=:0 vigil-installer
+    sudo vigil-install
+
+`vigil-install` is a three-line wrapper: it names the display and finds the
+session's X authority file, because a console shell has neither and sudo drops
+the environment. Typing `sudo DISPLAY=:0 vigil-installer` directly fails with
+"Gtk couldn't be initialized" - that is what the 2026-12-30 recording did before
+the wrapper existed.
 
 That command is the whole install path: there is no menu entry, because the image
 has no polkit and a launcher that cannot ask for the password would open nothing.

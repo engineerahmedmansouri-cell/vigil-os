@@ -945,7 +945,23 @@ done
 # No menu entry: the image has no polkit, so a launcher could not ask for the
 # password the installer needs, and a menu item that opens nothing is worse than
 # none. The console command is the way in, and docs/INSTALLER.md says so.
-echo "VIGIL: vigil-installer installed at /usr/local/bin/vigil-installer"
+# A console shell has no display and sudo drops the environment, so the command a
+# person types on the stick is one that names both. Without this the window never
+# appeared and the console said "Gtk couldn't be initialized".
+cat > /usr/local/bin/vigil-install <<'INSTALLSH'
+#!/bin/sh
+# Start the installer on the graphical display, from a text console.
+export DISPLAY="${DISPLAY:-:0}"
+if [ -z "${XAUTHORITY:-}" ]; then
+    for f in /home/user/.Xauthority /home/vigil/.Xauthority \
+             /var/run/lightdm/root/:0 /run/lightdm/root/:0; do
+        if [ -f "$f" ]; then XAUTHORITY="$f"; export XAUTHORITY; break; fi
+    done
+fi
+exec /usr/local/bin/vigil-installer "$@"
+INSTALLSH
+chmod 0755 /usr/local/bin/vigil-install
+echo "VIGIL: vigil-installer installed at /usr/local/bin/vigil-installer (run: sudo vigil-install)"
 # --- memory: zram, one guard, one launch path -----------------------------
 # compressed swap first, so a 2 GB machine degrades before anything dies
 # zram is set up by our own oneshot service, not by systemd-zram-generator:

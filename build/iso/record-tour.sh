@@ -283,7 +283,7 @@ if [ "$STOP_AFTER" != "boot" ]; then
   mon "sendkey esc"; sleep 3; shot desktop-before-installer
   mon "sendkey ctrl-alt-f2"; sleep 6; shot tty2-login
   # the live session signs in on its own; this types nothing at a login prompt
-  type_line "sudo DISPLAY=:0 vigil-installer"; sleep 3
+  type_line "sudo vigil-install"; sleep 3
   type_str "$LIVE_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 25; shot installer-console
   mon "sendkey ctrl-alt-f7"; sleep 8; shot installer-1
   # The installer must actually be on screen before anything is clicked: two
@@ -291,7 +291,7 @@ if [ "$STOP_AFTER" != "boot" ]; then
   if [ "$(sig installer-1)" = "$(sig desktop-before-installer)" ]; then
     log "the installer did not open: the console command did not run"
     mon "sendkey ctrl-alt-f2"; sleep 5; shot tty2-after-installer
-    type_line "sudo DISPLAY=:0 vigil-installer"; sleep 3
+    type_line "sudo vigil-install"; sleep 3
     type_str "$LIVE_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 25
     mon "sendkey ctrl-alt-f7"; sleep 8; shot installer-1
   else
