@@ -1299,4 +1299,16 @@ grep -q 'console=ttyS0' "$CHECK/isolinux/live.cfg" \
 rm -rf "$CHECK"
 say "boot menu: VIGIL OS, 10 s timeout, no installer entries, serial console — confirmed inside the ISO"
 
+# The stick has to start on a UEFI machine, and the only proof of that is the
+# El Torito catalog inside the image: an EFI boot image listed beside the BIOS
+# one. A build that silently produced a BIOS-only ISO is the failure this is
+# here to catch - it looks identical from the outside until a UEFI machine
+# refuses to boot it.
+say "checking the ISO carries an EFI boot image"
+ELTORITO=$(xorriso -indev "$IMAGES/$ISO" -report_el_torito plain 2>/dev/null || true)
+printf '%s\n' "$ELTORITO" | sed -n 's/^/  /p' | head -10
+printf '%s\n' "$ELTORITO" | grep -q 'UEFI' \
+    || die "the ISO has no EFI boot image in its El Torito catalog: a UEFI machine cannot start this stick"
+say "EFI boot image: present in the El Torito catalog"
+
 say "now run: sudo ./build/iso/verify-iso.sh $IMAGES/$ISO"
