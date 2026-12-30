@@ -20,7 +20,7 @@ measurements of a built image, because no image has been built yet (see
 | Disk | 32 GB | 20 GB system, 12 GB free |
 | Display | 1280×720 | the panel is designed at 1040×764 |
 | Network | wired or Wi-Fi with `non-free-firmware` | needed for updates and tools |
-| Firmware | UEFI or legacy BIOS | both supported by the boot plan |
+| Firmware | UEFI, 64-bit | the stick boots on UEFI and on legacy BIOS; the installed system boots on UEFI only, because the installer writes an EFI bootloader and no BIOS one (see §4) |
 
 ## 2. Recommended, for security work
 
@@ -31,6 +31,20 @@ measurements of a built image, because no image has been built yet (see
 | Disk | 240 GB SSD | 120 GB for the system, tools and wordlists, the rest for images |
 | GPU | anything with a working free driver | no GPU compute is assumed anywhere |
 | Second disk | optional, 500 GB+ | evidence storage and VM images, kept off the system disk |
+
+## 4. What the boot path actually does
+
+Measured on the 2026-12-30 image, not assumed:
+
+| Where | BIOS (legacy) | UEFI |
+|---|---|---|
+| the stick (the ISO) | boots | boots, from the El Torito EFI image, after `--bootloaders "syslinux,grub-efi"` was added |
+| the installed disk | **does not boot**: the installer writes `grub-install --target=x86_64-efi` and nothing for BIOS | boots |
+
+So a machine with only legacy BIOS can start the stick and run the installer,
+and the disk it produces will not start on that machine. Until the installer
+writes a BIOS bootloader as well, the supported path is: UEFI machine, stick,
+install, boot. This is a known gap, not a claim.
 
 ## 3. Disk layout (installer target)
 

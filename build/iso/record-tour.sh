@@ -94,7 +94,7 @@ type_text() { for k in "$@"; do mon "sendkey $k"; sleep 0.15; done; }
 # their own names are mapped, and a capital letter is shift-<letter>: sending
 # "D" is not a key, and an unknown name is dropped without an error, which is
 # how a command once arrived as "=0vigilnetwork".
-type_line() {
+type_str() {
   local text="$1" ch key lower
   for (( i=0; i<${#text}; i++ )); do
     ch="${text:$i:1}"
@@ -106,20 +106,34 @@ type_line() {
       "_") key=underscore ;;
       ":") key=shift-semicolon ;;
       "=") key=equal ;;
+      ";") key=semicolon ;;
+      "'") key=apostrophe ;;
+      ",") key=comma ;;
+      "!") key=shift-1 ;;
+      "*") key=shift-8 ;;
+      ">") key=shift-period ;;
+      "<") key=shift-comma ;;
+      "?") key=shift-slash ;;
       [A-Z]) lower=$(printf %s "$ch" | tr A-Z a-z); key="shift-$lower" ;;
       *)   key="$ch" ;;
     esac
     mon "sendkey $key"
     sleep 0.3
   done
-  mon "sendkey ret"
 }
+type_line() { type_str "$1"; mon "sendkey ret"; }
 type_password() { local i; for ((i=0; i<${#1}; i++)); do mon "sendkey ${1:i:1}"; sleep 0.15; done; }
-# Absolute clicks need an absolute pointing device. Without a usb-tablet, qemu's
-# mouse_move moves the pointer *by* a delta from wherever it was, so a click at
-# (30,16) lands somewhere else entirely and the launcher never opens - which is
-# exactly what happened for two runs.
-click() { mon "mouse_move $1 $2"; sleep 0.5; mon "mouse_button 1"; sleep 0.2; mon "mouse_button 0"; sleep 0.8; }
+# The monitor's mouse_move is a delta, not a position: with the usb-tablet the
+# pointer starts at the middle of the screen, so a click at (30,16) used to land
+# at 670,416 and open nothing. The position is tracked here instead, and every
+# click is sent as the difference from where the pointer actually is.
+CX=640; CY=400
+click() {
+  local dx=$(( $1 - CX )) dy=$(( $2 - CY ))
+  mon "mouse_move $dx $dy"; sleep 0.5
+  mon "mouse_button 1"; sleep 0.2; mon "mouse_button 0"; sleep 0.8
+  CX=$1; CY=$2
+}
 
 # ------------------------------------------------------------------ the guest
 qemu-system-x86_64 \
@@ -131,7 +145,6 @@ qemu-system-x86_64 \
   -serial file:serial.log \
   -monitor unix:monitor.sock,server,nowait \
   -usb -device usb-tablet \
-  -no-reboot \
   -netdev user,id=n0 -device virtio-net-pci,netdev=n0 >qemu.log 2>&1 &
 QPID=$!
 sleep 5
@@ -210,39 +223,54 @@ if [ "${PROBE_INPUT:-}" = "1" ]; then
 fi
 
 # ------------------------------------------------------------------- phase 2
-# The installer. It is started from a console, not from a menu: there is no menu
-# entry for it, and a text console login is the path the boot test already uses,
-# so it is the one that is known to work on an emulated machine. The window
-# appears on the graphical display; the console is left with ctrl-alt-f1.
+# The installer, driven the way a person drives it: started from a console
+# because it has no menu entry, then clicked through. The window is 1180x780 on
+# a 1280x800 screen, so it is centred at (50,10) and every control has a known
+# place; the clicks below are measured from the installer's own pages.
 if [ "$STOP_AFTER" != "boot" ]; then
   log "phase 2: the installer"
   mon "sendkey ctrl-alt-f2"; sleep 8; shot tty2-login
-  type_text u s e r ret; sleep 4
-  type_text v i g i l hyphen l i v e ret; sleep 6; shot tty2-logged-in
-  # The installer is a graphical program started from a text console, so it needs
-  # to be told which display to draw on: sudo drops DISPLAY, and a console shell
-  # never had one. Without this the window is never created and the console looks
-  # like it did nothing.
-  type_text s u d o space D I S P L A Y = colon 0 space v i g i l hyphen i n s t a l l e r ret; sleep 4
-  type_text v i g i l hyphen l i v e ret; sleep 20; shot installer-console
-  mon "sendkey ctrl-alt-f7"; sleep 12; shot installer-1
-  # The wizard, page by page. Enter is the default response on each page (CONTINUE
-  # is the default button), so the pages advance the way they would for someone
-  # pressing Enter; the account page needs the password typed, and the confirm page
-  # needs the disk's name typed back before it will write anything.
+  # the live session signs in on its own; this types nothing at a login prompt
+  type_line "sudo DISPLAY=:0 vigil-installer"; sleep 3
+  type_str "$INSTALL_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 25; shot installer-console
+  mon "sendkey ctrl-alt-f7"; sleep 8; shot installer-1
+
   log "phase 2b: the wizard"
-  mon "sendkey ret"; sleep 10; shot wizard-paths
-  mon "sendkey ret"; sleep 10; shot wizard-targets
-  mon "sendkey ret"; sleep 10; shot wizard-account
-  type_password "$INSTALL_PASSWORD"; sleep 2
-  mon "sendkey tab"; sleep 1
-  type_password "$INSTALL_PASSWORD"; sleep 3; shot wizard-account-typed
-  mon "sendkey ret"; sleep 12; shot wizard-plan
-  mon "sendkey ret"; sleep 12; shot wizard-confirm
-  # the token is the disk's own name, typed back; vda is the virtio disk here
-  type_text v d a; sleep 2; shot wizard-token
-  mon "sendkey ret"; sleep 30; shot wizard-running
-  sleep 240; shot wizard-running-later
+  # 01 WHERE: the card for replacing this machine's disk
+  click 787 199; sleep 3; shot wizard-paths
+  click 1161 782; sleep 6; shot wizard-targets
+  # 02 TARGET: the one disk offered
+  click 787 157; sleep 3; shot wizard-target-picked
+  click 1161 782; sleep 6; shot wizard-account
+  # 03 ACCOUNT: the three fields, filled by typing
+  click 787 210; sleep 1; type_str "vigil"; sleep 1
+  click 787 276; sleep 1; type_str "$INSTALL_PASSWORD"; sleep 1
+  click 787 354; sleep 1; type_str "$INSTALL_PASSWORD"; sleep 2; shot wizard-account-typed
+  click 1161 782; sleep 8; shot wizard-plan
+  # 04 PLAN, then 05 CONFIRM: the disk's own name, typed back
+  click 1161 782; sleep 8; shot wizard-confirm
+  click 787 221; sleep 1; type_str "vda"; sleep 2; shot wizard-token
+  mon "sendkey ret"; sleep 20; shot wizard-running
+
+  # The run is real and it is long. It is not timed by a guess: the page is
+  # photographed every 30 s and the run counts as over when the picture stops
+  # changing, because a log that has stopped scrolling is a run that has ended.
+  log "waiting for the install to finish"
+  stable=0; tries=0
+  while [ "$(date +%s)" -lt "$(( START + CAP_SECONDS - 900 ))" ]; do
+    tries=$(( tries + 1 ))
+    shot install-poll
+    if [ -f still-install-prev.png ]; then
+      d=$(compare -metric AE still-install-prev.png still-install-poll.png null: 2>&1 | tr -dc '0-9')
+      if [ -n "$d" ] && [ "$d" -lt 3000 ]; then stable=$(( stable + 1 )); else stable=0; fi
+      log "install frame $tries: changed ${d:-unknown} pixels, stable $stable"
+      [ "$stable" -ge 3 ] && break
+    fi
+    cp still-install-poll.png still-install-prev.png
+    sleep 30
+  done
+  sleep 10; shot wizard-finished
+  log "the install is over after $tries frames"
 fi
 
 
@@ -252,7 +280,13 @@ fi
 # live stick signs in on its own by design.
 if [ "$STOP_AFTER" = "tour" ]; then
   log "phase 3: the installed system's first boot"
-  # the installer's own reboot, then the gate
+  # The machine must come back from the disk, not from the stick that is still
+  # attached. The boot order is changed first and the CD is ejected as well, so
+  # the reset cannot land in the live image again - which is exactly what an
+  # earlier recording did, and its six checks said "this is a live session".
+  mon "boot_set c"; sleep 2
+  mon "eject cd0" || true; sleep 2
+  mon "system_reset"; sleep 5
   deadline=$(( $(date +%s) + 1800 ))
   while [ "$(date +%s)" -lt "$deadline" ]; do
     over && break
@@ -263,10 +297,10 @@ if [ "$STOP_AFTER" = "tour" ]; then
     sleep 25
   done
   sleep 40; shot gate
-  # the account the installer made is 'vigil' and its password is the one typed
-  # during the install; typing it here is the sign-in the video is about
-  type_text v i g i l ret; sleep 6; shot gate-typed
-  type_password "$INSTALL_PASSWORD"; sleep 3; mon "sendkey ret"; sleep 25; shot after-signin
+  # The card names the machine, not a person: one password field, and the account
+  # is the one the installer made. This is the sign-in the video is about.
+  type_str "$INSTALL_PASSWORD"; sleep 3; shot gate-typed
+  mon "sendkey ret"; sleep 25; shot after-signin
   sleep 60; shot desktop-installed
 
   # ------------------------------------------------------------- the desktop

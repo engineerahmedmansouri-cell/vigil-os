@@ -155,7 +155,8 @@ jobs:
               # that docker run is built from, and the command after it is read
               # by the host shell instead.)
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-                live-build debootstrap squashfs-tools xorriso gpgv gnupg curl ca-certificates
+                live-build debootstrap squashfs-tools xorriso gpgv gnupg curl ca-certificates \
+                grub-efi-amd64-bin grub-pc-bin mtools dosfstools
               for cmd in lb debootstrap mksquashfs xorriso gpgv gpg; do
                 command -v "$cmd" >/dev/null || { echo "missing $cmd in the container"; exit 1; }
               done

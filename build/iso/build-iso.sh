@@ -118,6 +118,15 @@ add_lb_opt --linux-flavours "amd64"
 add_lb_opt --apt-recommends false
 add_lb_opt --checksums sha256
 add_lb_opt --image-name "$NAME-$VERSION-$ARCH"
+# The stick has to start on the machines people actually own. live-build's
+# default bootloader is syslinux alone, which is a BIOS-only image: a UEFI
+# machine with no CSM cannot boot it at all, and the installer it carries writes
+# an EFI bootloader, so the disk it produces is EFI-only. Both halves are needed
+# and this is the first: grub-efi as a second bootloader puts an El Torito EFI
+# image in the ISO, and iso-hybrid keeps the BIOS path that already worked.
+add_lb_opt --binary-images iso-hybrid
+add_lb_opt --bootloaders "syslinux,grub-efi"
+add_lb_opt --uefi-secure-boot disable
 
 lb config "${LBARGS[@]}"
 
