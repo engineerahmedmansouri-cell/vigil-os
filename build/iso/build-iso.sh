@@ -396,6 +396,22 @@ cp "$KIT"/src/vigil/*.py "$INCLUDES/opt/vigil/py/"
 # package in build/out predates them, so the image takes them from the tree. They
 # go next to the package because the chroot hook has no path back to the checkout.
 cp "$KIT"/src/bin/vigil-bar "$KIT"/src/bin/vigil-dock "$INCLUDES/opt/vigil/py/"
+# The installer travels the same way, and it needs more than an entry point: its
+# plan copies configs/desktop onto the target and runs the helper scripts in
+# build/iso. None of that was ever on the stick, which is why "sudo
+# vigil-installer" answered "command not found" and the image had no install
+# path at all. The tree goes in at /opt/vigil/tree, in the same shape as the
+# checkout, so the helpers find configs/ exactly as they do in a build.
+cp "$KIT"/src/bin/vigil-installer "$INCLUDES/opt/vigil/py/"
+mkdir -p "$INCLUDES/opt/vigil/tree/build/iso" "$INCLUDES/opt/vigil/tree/configs"
+cp -r "$KIT/configs/desktop" "$INCLUDES/opt/vigil/tree/configs/desktop"
+cp "$KIT"/build/iso/write-fstab.py "$KIT"/build/iso/install-tools.py \
+   "$KIT"/build/iso/install-vendor-tools.py "$KIT"/build/iso/ensure-parts.py \
+   "$KIT"/build/iso/reread-parts.py "$KIT"/build/iso/check-installed-packages.py \
+   "$INCLUDES/opt/vigil/tree/build/iso/"
+cp -r "$KIT/build/iso/vendor" "$INCLUDES/opt/vigil/tree/build/iso/vendor"
+# and the debs the plan installs from: they are already at /opt/vigil, which is
+# where installplan.DEB_DIR points
 # the tool installer reads configs/desktop/packages-tools.txt and asks the archive
 # what it actually has; it runs in the chroot hook below, so it travels with the
 # image rather than being assumed to exist there
@@ -923,9 +939,13 @@ chmod 0755 /usr/local/bin/vigil-session /usr/local/bin/vigil-wallpaper /usr/loca
 # server, proves it is on the loopback and stops it. Installed from the image's
 # own tree, not from $KIT, which does not exist inside the chroot.
 install -m 0755 /opt/vigil/iso/vigil-hexstrike-check /usr/local/bin/vigil-hexstrike-check
-for b in vigil-bar vigil-dock; do
+for b in vigil-bar vigil-dock vigil-installer; do
     install -m 0755 "/opt/vigil/py/$b" "/usr/local/bin/$b"
 done
+# No menu entry: the image has no polkit, so a launcher could not ask for the
+# password the installer needs, and a menu item that opens nothing is worse than
+# none. The console command is the way in, and docs/INSTALLER.md says so.
+echo "VIGIL: vigil-installer installed at /usr/local/bin/vigil-installer"
 # --- memory: zram, one guard, one launch path -----------------------------
 # compressed swap first, so a 2 GB machine degrades before anything dies
 # zram is set up by our own oneshot service, not by systemd-zram-generator:

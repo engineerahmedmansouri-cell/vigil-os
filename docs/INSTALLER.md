@@ -11,6 +11,27 @@ install, and an executor that runs the plan and says what happened when it stops
     src/bin/vigil-installer     the entry point
     tools/qa/capture-installer.sh   the eight captures
 
+## Running it on the stick
+
+The live image carries the installer. It needs root, and it needs the display it
+should draw on, so from a console on the stick:
+
+    sudo DISPLAY=:0 vigil-installer
+
+That command is the whole install path: there is no menu entry, because the image
+has no polkit and a launcher that cannot ask for the password would open nothing.
+
+What it reads: `/opt/vigil/tree`, which the ISO build lays out in the same shape
+as the checkout - `configs/desktop` for the files the installed machine gets,
+`build/iso` for the helper scripts the plan runs, and the signed `.deb` files in
+`/opt/vigil` for VIGIL's own packages. `installer._tree()` prefers that path when
+it exists, so the same code runs from the checkout and from the stick.
+
+Until 2026-12-30 the stick carried no installer at all: the image installed
+`vigil-brand`, `vigil-panel` and `vigil-toolctl`, and `vigil-installer` answered
+"command not found". The recording of a full tour is what found it, and the fix
+is in `build/iso/build-iso.sh`.
+
 ## Why three paths and not one
 
 Because "install VIGIL" means three different things and they touch three

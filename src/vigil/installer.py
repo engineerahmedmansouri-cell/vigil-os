@@ -598,6 +598,18 @@ class Installer(Gtk.Window):
 
     @staticmethod
     def _tree():
+        """Where configs/ and build/iso live.
+
+        In the checkout that is three directories up from this file. On the live
+        image it is /opt/vigil/tree, which the ISO build lays out in the same
+        shape - the installer runs from the stick, where there is no checkout.
+        """
+        env = os.environ.get("VIGIL_TREE")
+        if env:
+            return env
+        for candidate in ("/opt/vigil/tree",):
+            if os.path.isdir(os.path.join(candidate, "configs", "desktop")):
+                return candidate
         return os.path.dirname(os.path.dirname(os.path.dirname(
             os.path.abspath(__file__))))
 
