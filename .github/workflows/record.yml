@@ -93,6 +93,8 @@ jobs:
             ${{ runner.temp }}/record/work/record.log
             ${{ runner.temp }}/record/work/serial.log
             ${{ runner.temp }}/record/work/qemu.log
+            ${{ runner.temp }}/record/work/qemu2.log
+            ${{ runner.temp }}/record/work/serial-installed.log
             ${{ runner.temp }}/record/work/xvfb.log
             ${{ runner.temp }}/record/work/openbox.log
             ${{ runner.temp }}/record/work/ffmpeg.log

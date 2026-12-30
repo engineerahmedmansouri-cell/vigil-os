@@ -156,7 +156,7 @@ done
 if [ ! -f OVMF_VARS.fd ]; then log "no OVMF variables file next to $OVMF_CODE"; truncate -s 4M OVMF_VARS.fd; fi
 log "firmware: $OVMF_CODE"
 qemu-system-x86_64 \
-  -machine q35 -accel tcg -smp 2 -m 2048 \
+  -machine q35 -accel tcg -smp 2 -m 4096 \
   -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
   -drive if=pflash,format=raw,file=OVMF_VARS.fd \
   -cdrom "$ISO" -boot d \
@@ -280,6 +280,11 @@ if [ "$STOP_AFTER" != "boot" ]; then
   stable=0; tries=0; prevsig=""
   while [ "$(date +%s)" -lt "$(( START + CAP_SECONDS - 900 ))" ]; do
     tries=$(( tries + 1 ))
+    if ! kill -0 $QPID 2>/dev/null; then
+      log "the guest is gone during the install; its serial log ends:"
+      tail -20 serial.log 2>/dev/null
+      break
+    fi
     shot install-poll
     now=$(sig install-poll)
     if [ -n "$prevsig" ] && [ "$now" = "$prevsig" ]; then stable=$(( stable + 1 )); else stable=0; fi
@@ -290,6 +295,27 @@ if [ "$STOP_AFTER" != "boot" ]; then
   done
   sleep 10; shot wizard-finished
   log "the install is over after $tries frames"
+
+  # Before rebooting into it, ask the disk itself whether it carries a bootloader.
+  # A finished-looking screen is not a verdict: the install can end with a failure
+  # line, and a black screen is what a dead guest looks like too.
+  ESPLOOP=$(sudo losetup --find --show --partscan disk.img 2>/dev/null || true)
+  if [ -n "$ESPLOOP" ]; then
+    sleep 3
+    sudo mkdir -p /mnt/esp
+    if sudo mount -o ro "${ESPLOOP}p1" /mnt/esp 2>/dev/null; then
+      if sudo test -f /mnt/esp/EFI/BOOT/BOOTX64.EFI; then
+        log "the disk carries EFI/BOOT/BOOTX64.EFI"
+      else
+        log "the disk has no EFI/BOOT/BOOTX64.EFI: the install did not finish"
+        sudo find /mnt/esp -maxdepth 3 | head -20
+      fi
+      sudo umount /mnt/esp
+    else
+      log "could not mount the disk's EFI partition to check it"
+    fi
+    sudo losetup -d "$ESPLOOP" || true
+  fi
 fi
 
 
@@ -309,7 +335,7 @@ if [ "$STOP_AFTER" = "tour" ]; then
   mon quit; sleep 3; kill $QPID 2>/dev/null; wait $QPID 2>/dev/null
   rm -f monitor.sock
   qemu-system-x86_64 \
-    -machine q35 -accel tcg -smp 2 -m 2048 \
+    -machine q35 -accel tcg -smp 2 -m 4096 \
     -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
     -drive if=pflash,format=raw,file=OVMF_VARS.fd \
     -drive file=disk.img,format=raw,if=virtio \
