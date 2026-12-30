@@ -215,9 +215,19 @@ wait_desktop() {
   # true on the screen this wait is looking for. What the session writes is
   #     vigil login: session: running /usr/local/bin/vigil-session as user
   # and that is a fact, not a likeness.
+  local presses=0
   while [ "$(date +%s)" -lt "$deadline" ]; do
     over && return 1
     if ! kill -0 $QPID 2>/dev/null; then log "qemu exited on its own"; return 1; fi
+    # The UEFI boot menu waits for a key on some runs and not on others, and a
+    # run that sat at the menu for thirty minutes photographed nothing. Enter
+    # picks the default entry; before the session is up it can reach nothing
+    # else.
+    presses=$(( presses + 1 ))
+    mon "sendkey ret"
+    if [ "$presses" -eq 12 ]; then
+      log "three minutes in and the serial has: $(tail -2 serial.log 2>/dev/null | tr '\n' '|')"
+    fi
     if grep -q 'running /usr/local/bin/vigil-session' serial.log 2>/dev/null; then
       sleep 12
       mon "sendkey ctrl-alt-f7"; sleep 5
