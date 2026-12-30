@@ -128,7 +128,6 @@ that is an observation rather than a design:
 | --- | --- | --- |
 | too small | a 600 MB disk | the installer refuses, and the disk's sha256 and partition table are identical afterwards |
 | already has data | a 4 GB disk with a filesystem, a marker file and the disk mounted | refuses, byte-identical afterwards |
-| foreign bootloader | a 12 GB disk | the happy path replaces the bootloader instead of leaving a machine that boots the old system |
 | the happy path | a 12 GB image, the installer's own plan and executor | the disk is partitioned, debootstrapped, given the packages and the catalogue's tools, the account, the bootloader |
 | the installed root | mounted read-only at the partition's offset | `/usr/bin/sudo` exists; `/etc/sudoers` names the sudo group; the created account is in it; `grub.cfg` exists; `/etc/fstab` names `/` by UUID; the account is in `/etc/passwd` |
 | the boot | the disk, no ISO attached, no network | the VIGIL login card is on the screen 51 s after boot; a wrong password does not open it; the password the installer set does |
@@ -142,6 +141,11 @@ changes; a green build is not a tested installer.
 
 **Not proven, and not claimed:**
 
+- **A disk that already carries someone else's bootloader.** `install-test.yml`
+  says it tests this, and it does not: the job creates `foreign.img` and never
+  installs to it, so the happy path has only ever run on a blank disk. The claim
+  was in the workflow's own header and in this file; it is here now because the
+  job log says the file was made and nothing used it.
 - The flash path and the VM path have plans, refusals and a window, and their
   plan text is exercised by the unit tests. Neither has been *executed*
   end-to-end in CI the way the main path has.
