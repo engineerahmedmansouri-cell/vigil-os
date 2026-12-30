@@ -208,27 +208,31 @@ log "qemu pid $QPID"
 # something on it, not a log line: a boot that reached a black screen and a boot
 # that reached a desktop look the same in the log.
 wait_desktop() {
-  local deadline=$(( $(date +%s) + ${1:-1500} )) i=0 n
-  # The picture is not the test. Three runs called the firmware's splash or the
-  # boot menu a desktop - both carry VIGIL's orange, both sit still - and the
-  # whole tour then typed into a machine that was still booting. The session
-  # writes what it started to the serial console, so that is what is waited for:
-  # xfwm4 is the window manager, and "xfwm4: 1" is the session's own report that
-  # it is up. The picture only confirms something is drawn.
+  local deadline=$(( $(date +%s) + ${1:-1500} )) i=0 n prevsig="" stable=0
+  # Two signals, because each one alone has been wrong. The firmware's splash and
+  # the boot menu both carry VIGIL's orange and both sit still, so a picture was
+  # enough to call a booting machine a desktop - three times. And the session does
+  # not write "xfwm4: 1" to the serial on its own; only the boot test's diagnostic
+  # does. So: lightdm on the serial says the boot got as far as the display
+  # manager, and the picture has to be drawn AND unchanged for 36 seconds, which
+  # no boot menu survives.
   while [ "$(date +%s)" -lt "$deadline" ]; do
     over && return 1
     if ! kill -0 $QPID 2>/dev/null; then log "qemu exited on its own"; return 1; fi
-    if grep -q 'xfwm4: 1' serial.log 2>/dev/null; then
-      sleep 8
-      mon "sendkey ctrl-alt-f7"; sleep 4
-      i=$((i+1)); n=$(printf '%03d' $i)
-      shot "$n"
-      if drawn "$n"; then
-        log "the session is up (serial says xfwm4: 1) and the screen is drawn (still $n)"
-        return 0
-      fi
-      log "the session is up but nothing is drawn yet (still $n)"
+    i=$((i+1)); n=$(printf '%03d' $i)
+    shot "$n"
+    now=$(sig "$n")
+    if grep -q 'lightdm' serial.log 2>/dev/null && drawn "$n" \
+       && [ -n "$prevsig" ] && [ "$now" = "$prevsig" ]; then
+      stable=$(( stable + 1 ))
+    else
+      stable=0
     fi
+    if [ "$stable" -ge 3 ]; then
+      log "the session is up: lightdm on the serial, the screen drawn and steady (still $n)"
+      return 0
+    fi
+    prevsig=$now
     sleep 12
   done
   return 1
@@ -245,7 +249,14 @@ if wait_desktop 1800; then
   sleep 45          # let the bar, dock and first-run window settle
   shot desktop-live
 else
-  log "the live desktop never appeared"
+  log "the live desktop never appeared: nothing after this would be a recording of the session"
+  shot last-state
+  log "stopping"
+  kill $FF 2>/dev/null; sleep 2; kill -9 $FF 2>/dev/null
+  mon quit; sleep 2; kill $QPID 2>/dev/null; kill -9 $QPID 2>/dev/null
+  kill $OB $XVFB 2>/dev/null
+  log "done"
+  exit 1
 fi
 
 
@@ -299,10 +310,20 @@ if [ "$STOP_AFTER" != "boot" ]; then
   else
     log "the installer window is on screen"
   fi
+  click 787 199; sleep 3; shot wizard-paths
+  if [ "$(sig wizard-paths)" = "$(sig installer-1)" ]; then
+    log "the click changed nothing: the installer is not taking input, so this run cannot be a tour"
+    shot last-state
+    log "stopping"
+    kill $FF 2>/dev/null; sleep 2; kill -9 $FF 2>/dev/null
+    mon quit; sleep 2; kill $QPID 2>/dev/null; kill -9 $QPID 2>/dev/null
+    kill $OB $XVFB 2>/dev/null
+    log "done"
+    exit 1
+  fi
 
   log "phase 2b: the wizard"
-  # 01 WHERE: the card for replacing this machine's disk
-  click 787 199; sleep 3; shot wizard-paths
+  # 01 WHERE: the card for replacing this machine's disk (clicked in the check above)
   click_next; sleep 4; shot wizard-targets
   # 02 TARGET: the one disk offered
   click 787 157; sleep 3; shot wizard-target-picked
