@@ -90,6 +90,30 @@ drawn() {
 }
 # keyboard and mouse, through the monitor, exactly as a person would
 type_text() { for k in "$@"; do mon "sendkey $k"; sleep 0.15; done; }
+# A whole line as a string. sendkey takes key names, so the characters with
+# their own names are mapped, and a capital letter is shift-<letter>: sending
+# "D" is not a key, and an unknown name is dropped without an error, which is
+# how a command once arrived as "=0vigilnetwork".
+type_line() {
+  local text="$1" ch key lower
+  for (( i=0; i<${#text}; i++ )); do
+    ch="${text:$i:1}"
+    case "$ch" in
+      " ") key=spc ;;
+      "-") key=minus ;;
+      ".") key=dot ;;
+      "/") key=slash ;;
+      "_") key=underscore ;;
+      ":") key=shift-semicolon ;;
+      "=") key=equal ;;
+      [A-Z]) lower=$(printf %s "$ch" | tr A-Z a-z); key="shift-$lower" ;;
+      *)   key="$ch" ;;
+    esac
+    mon "sendkey $key"
+    sleep 0.3
+  done
+  mon "sendkey ret"
+}
 type_password() { local i; for ((i=0; i<${#1}; i++)); do mon "sendkey ${1:i:1}"; sleep 0.15; done; }
 # Absolute clicks need an absolute pointing device. Without a usb-tablet, qemu's
 # mouse_move moves the pointer *by* a delta from wherever it was, so a click at
@@ -255,23 +279,26 @@ if [ "$STOP_AFTER" = "tour" ]; then
   click 30 16; sleep 6; shot launcher-open
   click 30 16; sleep 3; shot launcher-closed
 
-  # ------------------------------------------------- the windows that have no
-  # menu entry: opened from a console, which is how a person would open them too
-  log "phase 3d: the network panel and the security panel"
+  # ------------------------------------------------------- the security panel,
+  # the bar's network reading, and the six checks in text
+  log "phase 3d: the security panel, the network reading and the six checks"
+  # The panel has a dock entry: the VIGIL mark at the bottom of the dock runs it,
+  # so it is clicked, the way a person opens it. It used to be typed into a
+  # console, where there is no display to draw on, so nothing ever appeared.
+  click 39 547; sleep 25; shot security-panel-early
+  sleep 50; shot security-panel
+  mon "sendkey esc"; sleep 4
+  # The bar reads NET from the interfaces, so it only has a rate to show while
+  # bytes are moving: a file is pulled over the NIC and the bar is photographed
+  # during the transfer, on the display, from the console that started it.
   mon "sendkey ctrl-alt-f2"; sleep 6
-  # the password, then the panel with a display named: a console shell has no
-  # DISPLAY, so the window is never created and the screen looks untouched.
-  type_text v i g i l hyphen l i v e ret; sleep 5
-  type_text D I S P L A Y equal colon 0 space v i g i l hyphen n e t w o r k ret; sleep 14
-  mon "sendkey ctrl-alt-f7"; sleep 8; shot network-panel
-  mon "sendkey ctrl-alt-f2"; sleep 5
-  type_text D I S P L A Y equal colon 0 space v i g i l hyphen p a n e l ret; sleep 14
-  mon "sendkey ctrl-alt-f7"; sleep 8; shot security-panel
-  # and the six checks as the panel prints them, on the console where they can be
-  # read in full: the same numbers the panel draws, in text.
-  mon "sendkey ctrl-alt-f2"; sleep 5
-  type_text t i m e o u t space 6 0 space v i g i l space c h e c k s ret; sleep 45
-  shot tty2-checks
+  type_line "curl -s -o /dev/null http://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.gz"
+  sleep 1
+  mon "sendkey ctrl-alt-f7"; sleep 2
+  shot bar-net; sleep 3; shot bar-net-2
+  # and the six checks in full, in text, where every line can be read
+  mon "sendkey ctrl-alt-f2"; sleep 4
+  type_line "timeout 60 vigil checks"; sleep 45; shot tty2-checks
 fi
 
 # ------------------------------------------------------------------- the end
