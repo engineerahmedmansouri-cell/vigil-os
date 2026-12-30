@@ -242,11 +242,22 @@ fi
 
 if [ -d "\$G" ]; then
     if [ -f "\$SPLASH_GRUB" ]; then cp "\$SPLASH_GRUB" "\$G/splash.png"; fi
+    # GRUB's EFI image loads its font from the medium before it draws anything.
+    # Without it the UEFI boot stops at "error: file /boot/grub/fonts/unicode.pf2
+    # not found" and the machine never reaches the kernel - which is exactly what
+    # the 2026-12-30 recording found, after the ISO had passed every BIOS test.
+    mkdir -p "\$G/fonts"
+    for f in /usr/share/grub/unicode.pf2 /usr/share/grub/*/unicode.pf2; do
+        if [ -f "\$f" ]; then cp "\$f" "\$G/fonts/unicode.pf2"; echo "vigil: grub font copied from \$f"; break; fi
+    done
+    if [ ! -f "\$G/fonts/unicode.pf2" ]; then
+        echo "vigil: no unicode.pf2 on this build host - the EFI menu will not draw" >&2
+    fi
 
     cat > "\$G/grub.cfg" <<EOF
 source /boot/grub/config.cfg
 
-# VIGIL OS - live only. No installer entry: this image has no install path yet.
+# VIGIL OS - live, with the installer on the medium: from a console, sudo vigil-install
 menuentry "VIGIL OS \$VERSION (live)" --hotkey=l {
 	linux	/live/vmlinuz boot=live components console=tty0 console=ttyS0,115200n8 findiso=\\\${iso_path}
 	initrd	/live/initrd.img
@@ -1346,5 +1357,15 @@ printf '%s\n' "$ELTORITO" | sed -n 's/^/  /p' | head -10
 printf '%s\n' "$ELTORITO" | grep -q 'UEFI' \
     || die "the ISO has no EFI boot image in its El Torito catalog: a UEFI machine cannot start this stick"
 say "EFI boot image: present in the El Torito catalog"
+say "checking the EFI boot has its font and its menu"
+EFICHECK=$(mktemp -d)
+xorriso -osirrox on -indev "$IMAGES/$ISO" -extract /boot/grub/fonts/unicode.pf2 "$EFICHECK/unicode.pf2" >/dev/null 2>&1 || true
+[ -s "$EFICHECK/unicode.pf2" ] \
+    || die "the ISO has no /boot/grub/fonts/unicode.pf2: the UEFI menu stops before the kernel with 'file not found'"
+xorriso -osirrox on -indev "$IMAGES/$ISO" -extract /boot/grub/grub.cfg "$EFICHECK/grub.cfg" >/dev/null 2>&1 || true
+grep -q 'VIGIL OS' "$EFICHECK/grub.cfg" \
+    || die "the ISO's EFI grub.cfg is not VIGIL's"
+rm -rf "$EFICHECK"
+say "EFI boot: font and menu present inside the image"
 
 say "now run: sudo ./build/iso/verify-iso.sh $IMAGES/$ISO"
