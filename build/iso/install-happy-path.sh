@@ -58,8 +58,11 @@ sudo bash -euxo pipefail -c '
     mkfs.vfat -F32 -n FOREIGN "${FLOOP}p1" >/dev/null
     mkdir -p /mnt/foreign-esp/EFI/BOOT
     mount "${FLOOP}p1" /mnt/foreign-esp
-    printf 'SOMEONE ELSE BOOTLOADER\n' > /mnt/foreign-esp/EFI/BOOT/BOOTX64.EFI
-    printf 'keep-me\n' > /mnt/foreign-esp/KEEP-ME.txt
+    # No single quotes in here: this whole block is one single-quoted argument to
+    # bash -c, and an apostrophe ends it. That is exactly how the container step
+    # in build-iso.yml broke once.
+    echo "SOMEONE ELSE BOOTLOADER" > /mnt/foreign-esp/EFI/BOOT/BOOTX64.EFI
+    echo "keep-me" > /mnt/foreign-esp/KEEP-ME.txt
     umount /mnt/foreign-esp
     losetup -d "$FLOOP"
     echo "foreign bootloader written to install.img" >> "$T"
