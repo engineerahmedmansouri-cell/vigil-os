@@ -103,45 +103,52 @@ autologin because autologin is in a tree the installer does not copy.
 
 ## What is proven, and how
 
-Proven on the build box:
+Two different things are proven, in two different places, and they are kept
+apart on purpose.
 
-- All six steps render: eight captures in the message, from a real GTK session
-  under Xvfb, at 1180x780 in a 1280x820 screen. They are not a booted image, and
-  nothing here claims to be.
+**On the build box** (rendering and planning, no install):
+
+- All six steps render: eight captures, from a real GTK session under Xvfb, at
+  1180x780 in a 1280x820 screen. They are not a booted image, and nothing here
+  claims to be.
 - The target list reads real block devices from `/sys/block` with their real
   sizes, and the plan renders for each path, main and flash.
 - The account step refuses a mismatch: `04-account-mismatch.png` shows the two
   masked fields disagreeing, the reason in red, and the button disabled.
 - The plan for the main path shows the account step in place, with `useradd`,
   `passwd` and `passwd -l root`, and no password anywhere in the text.
-- The partitioning commands are not invented: the same `sgdisk` invocations the
-  plan prints were run against a 256 MB image file and produced exactly the two
-  partitions the plan claims:
-
-      truncate -s 256M disk.img
-      sgdisk --zap-all disk.img
-      sgdisk --new=1:0:+64M --typecode=1:ef00 --change-name=1:VIGIL-EFI disk.img
-      sgdisk --new=2:0:0 --typecode=2:8300 --change-name=2:VIGIL-ROOT disk.img
-      sgdisk --print disk.img
-
-      Number  Start (sector)    End (sector)  Size       Code  Name
-         1            2048          133119   64.0 MiB    EF00  VIGIL-EFI
-         2          133120          524254   191.0 MiB   8300  VIGIL-ROOT
-
 - Partition naming is one function (`installplan.part_name`) because NVMe and
   eMMC need a `p` and SATA and virtio do not. Getting that wrong is how an
   installer formats the wrong device.
-- The failure path, on a device that cannot exist: the run stops at the first
-  command, says what is and is not on the disk, lists the commands not reached,
-  and shows the log path (`08-run-failed.png`).
 
-Not proven, and not claimed:
+**On a real disk, in CI** (`install-test.yml`, `cases: all`). This is the part
+that is an observation rather than a design:
 
-- No install has been performed. `debootstrap` and `qemu-img` are not on the
-  build box, so the main and VM paths stop at the plan. The real install into a
-  loop device belongs on a machine that has `debootstrap`.
-- The installed system has not been booted, so "it boots to the greeter and asks
-  for this password" is the design, not an observation.
+| Case | What it does | What proves it |
+| --- | --- | --- |
+| too small | a 600 MB disk | the installer refuses, and the disk's sha256 and partition table are identical afterwards |
+| already has data | a 4 GB disk with a filesystem, a marker file and the disk mounted | refuses, byte-identical afterwards |
+| foreign bootloader | a 12 GB disk | the happy path replaces the bootloader instead of leaving a machine that boots the old system |
+| the happy path | a 12 GB image, the installer's own plan and executor | the disk is partitioned, debootstrapped, given the packages and the catalogue's tools, the account, the bootloader |
+| the installed root | mounted read-only at the partition's offset | `/usr/bin/sudo` exists; `/etc/sudoers` names the sudo group; the created account is in it; `grub.cfg` exists; `/etc/fstab` names `/` by UUID; the account is in `/etc/passwd` |
+| the boot | the disk, no ISO attached, no network | the VIGIL login card is on the screen 51 s after boot; a wrong password does not open it; the password the installer set does |
+
+The last full pass was install test 75 on `iso-20261226-2059` (run 52010862321,
+26 December 2026): every step green, `auth-before` / `auth-wrong` / `auth-right`
+captured as separate photographs, and the serial log showing lightdm's session.
+
+The same job runs against the current image whenever the installer or the image
+changes; a green build is not a tested installer.
+
+**Not proven, and not claimed:**
+
+- The flash path and the VM path have plans, refusals and a window, and their
+  plan text is exercised by the unit tests. Neither has been *executed*
+  end-to-end in CI the way the main path has.
+- No install has been performed on real hardware. Every disk so far is an image
+  file on a runner.
+- Secure Boot, and any machine whose firmware needs a signed bootloader, is out
+  of scope: the installed system gets a plain grub EFI install.
 
 ## The executor
 
@@ -200,9 +207,11 @@ before the line is written.
 
 ## Next
 
-1. A real install into a loop device on a machine that has `debootstrap`,
-   because a plan that has been executed against an image file is not the same as
-   a machine that boots.
-2. The first boot of that machine: it should reach the greeter, and the password
-   typed there should be the one this step created. That is the proof the
-   greeter's authentication has not had yet.
+1. Execute the flash path and the VM path in CI the way the main path is
+   executed: a flash image with a second partition, a persistence.conf written,
+   and the live system still booting from the medium afterwards.
+2. One install on real hardware, because an image file on a runner cannot say
+   anything about a machine's firmware, its disk naming or its EFI variables.
+3. The installer's window photographed against a disk that will actually be
+   written, so the last screen a person sees before a destroyed disk is evidence
+   rather than a capture from a session under Xvfb.
