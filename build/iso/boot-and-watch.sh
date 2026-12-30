@@ -198,8 +198,10 @@ if [ "$desk" -eq 1 ]; then
   shoot tty2-apt-cherrytree
   # WATCH says ACTION RECOMMENDED when any of the six checks warns or fails. Which
   # one, and why, is what this asks the image itself.
+  # The six checks shell out to apt on an emulated machine; 8 s photographed an
+  # empty prompt twice. Give them long enough to finish and say something.
   type_text "timeout 60 vigil checks"
-  sleep 8
+  sleep 45
   shoot tty2-checks
   # The bar reads NET from /proc/net/dev, so a machine with no interface reads
   # "--" and always will. This one now has a virtio NIC; pull something through it
@@ -215,7 +217,11 @@ if [ "$desk" -eq 1 ]; then
   # vt7, not vt1: the X session runs on vt7 and ctrl-alt-f1 is the text console,
   # which is what iso-20261229-2114's first attempt photographed by mistake.
   mon 'sendkey ctrl-alt-f7'
-  sleep 3
+  sleep 2
+  # the first-run window is modal and sits over the desktop on a fresh session;
+  # esc dismisses it so the photograph is of the desktop the bar is on
+  mon 'sendkey esc'
+  sleep 2
   shoot desktop-net
   sleep 3
   shoot desktop-net-2
