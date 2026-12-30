@@ -107,7 +107,8 @@ qemu-system-x86_64 \
   -serial file:serial.log \
   -monitor unix:monitor.sock,server,nowait \
   -usb -device usb-tablet \
-  -no-reboot -net none >qemu.log 2>&1 &
+  -no-reboot \
+  -netdev user,id=n0 -device virtio-net-pci,netdev=n0 >qemu.log 2>&1 &
 QPID=$!
 sleep 5
 kill -0 $QPID 2>/dev/null || { log "qemu did not start:"; tail -10 qemu.log; }
@@ -258,12 +259,19 @@ if [ "$STOP_AFTER" = "tour" ]; then
   # menu entry: opened from a console, which is how a person would open them too
   log "phase 3d: the network panel and the security panel"
   mon "sendkey ctrl-alt-f2"; sleep 6
+  # the password, then the panel with a display named: a console shell has no
+  # DISPLAY, so the window is never created and the screen looks untouched.
   type_text v i g i l hyphen l i v e ret; sleep 5
-  type_text v i g i l hyphen n e t w o r k ret; sleep 12
+  type_text D I S P L A Y equal colon 0 space v i g i l hyphen n e t w o r k ret; sleep 14
   mon "sendkey ctrl-alt-f7"; sleep 8; shot network-panel
   mon "sendkey ctrl-alt-f2"; sleep 5
-  type_text v i g i l hyphen p a n e l ret; sleep 12
+  type_text D I S P L A Y equal colon 0 space v i g i l hyphen p a n e l ret; sleep 14
   mon "sendkey ctrl-alt-f7"; sleep 8; shot security-panel
+  # and the six checks as the panel prints them, on the console where they can be
+  # read in full: the same numbers the panel draws, in text.
+  mon "sendkey ctrl-alt-f2"; sleep 5
+  type_text t i m e o u t space 6 0 space v i g i l space c h e c k s ret; sleep 45
+  shot tty2-checks
 fi
 
 # ------------------------------------------------------------------- the end
