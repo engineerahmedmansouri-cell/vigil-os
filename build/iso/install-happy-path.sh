@@ -120,19 +120,29 @@ else
 fi
 ESPSTART=$(sudo sfdisk -d "$W/install.img" 2>/dev/null \
            | awk -F'[=,]' '/img1[[:space:]]*:/ {gsub(/[[:space:]]/,"",$2); print $2; exit}')
-if [ -n "$ESPSTART" ]; then
-    ESPDEV=$(sudo losetup --find --show --offset $((ESPSTART * 512)) install.img)
-    sudo mkdir -p /mnt/vigil-esp
-    if sudo mount -o ro "$ESPDEV" /mnt/vigil-esp; then
-        if sudo test -f /mnt/vigil-esp/KEEP-ME.txt; then
-            echo "::error::the foreign system's files are still on the EFI partition"
-            exit 1
-        fi
-        echo "ok: the foreign bootloader's own file is gone from the EFI partition"
-        sudo umount /mnt/vigil-esp
-    else
-        echo "::warning::could not mount the EFI partition read-only to check it"
-    fi
-    sudo losetup -d "$ESPDEV" || true
+if [ -z "$ESPSTART" ]; then
+    echo "::error::no EFI partition on the installed disk, so the foreign file cannot be checked"
+    exit 1
 fi
+# Absolute path: this runs in the outer shell, whose working directory is not
+# the work directory. A relative install.img made losetup fail here, and the
+# failure was read as "the check could not run" instead of "the disk is wrong".
+if ! ESPDEV=$(sudo losetup --find --show --offset $((ESPSTART * 512)) "$W/install.img" 2>&1); then
+    echo "::error::could not attach the EFI partition to check it: $ESPDEV"
+    exit 1
+fi
+sudo mkdir -p /mnt/vigil-esp
+if ! sudo mount -o ro "$ESPDEV" /mnt/vigil-esp; then
+    echo "::error::could not mount the EFI partition read-only, so the foreign file is unchecked"
+    sudo losetup -d "$ESPDEV" || true
+    exit 1
+fi
+if sudo test -f /mnt/vigil-esp/KEEP-ME.txt; then
+    echo "::error::the foreign system's files are still on the EFI partition"
+    sudo umount /mnt/vigil-esp; sudo losetup -d "$ESPDEV" || true
+    exit 1
+fi
+echo "ok: the foreign bootloader's own file is gone from the EFI partition"
+sudo umount /mnt/vigil-esp
+sudo losetup -d "$ESPDEV" || true
 
