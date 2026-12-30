@@ -58,6 +58,7 @@ sleep 1
 rm -f disk.img
 qemu-img create -f raw disk.img 20G >/dev/null
 log "disk.img created (raw, 20G sparse)"
+log "host space: $(df -h --output=avail . | tail -1) free, host memory: $(free -m | awk '/Mem:/{print $7" MB available"}')"
 
 # --------------------------------------------------------------- the recorder
 ffmpeg -nostdin -y -loglevel warning \
@@ -289,6 +290,12 @@ if [ "$STOP_AFTER" != "boot" ]; then
     now=$(sig install-poll)
     if [ -n "$prevsig" ] && [ "$now" = "$prevsig" ]; then stable=$(( stable + 1 )); else stable=0; fi
     log "install frame $tries: signature $now, stable $stable"
+    # the frame that stopped changing was black in two runs: say what the guest
+    # last wrote, so a dead guest and a finished install cannot look the same
+    if [ "$stable" -ge 1 ]; then
+      log "guest serial ends: $(tail -3 serial.log 2>/dev/null | tr '\n' '|')"
+      log "disk.img is $(du -h disk.img 2>/dev/null | cut -f1) allocated"
+    fi
     [ "$stable" -ge 3 ] && break
     prevsig=$now
     sleep 30
@@ -300,10 +307,16 @@ if [ "$STOP_AFTER" != "boot" ]; then
   # A finished-looking screen is not a verdict: the install can end with a failure
   # line, and a black screen is what a dead guest looks like too.
   ESPLOOP=$(sudo losetup --find --show --partscan disk.img 2>/dev/null || true)
+  log "the disk's own table, as the host reads it:"
+  sudo sfdisk -l disk.img 2>&1 | sed -n '1,12p' | while read -r line; do log "  $line"; done
   if [ -n "$ESPLOOP" ]; then
     sleep 3
+    sudo partprobe "$ESPLOOP" 2>/dev/null || true
+    sleep 2
+    log "  loop devices: $(ls -1 ${ESPLOOP}* 2>/dev/null | tr '\n' ' ')"
+    log "  blkid: $(sudo blkid ${ESPLOOP}* 2>&1 | tr '\n' '|')"
     sudo mkdir -p /mnt/esp
-    if sudo mount -o ro "${ESPLOOP}p1" /mnt/esp 2>/dev/null; then
+    if sudo mount -o ro "${ESPLOOP}p1" /mnt/esp 2>/tmp/esp.err; then
       if sudo test -f /mnt/esp/EFI/BOOT/BOOTX64.EFI; then
         log "the disk carries EFI/BOOT/BOOTX64.EFI"
       else
@@ -312,7 +325,7 @@ if [ "$STOP_AFTER" != "boot" ]; then
       fi
       sudo umount /mnt/esp
     else
-      log "could not mount the disk's EFI partition to check it"
+      log "could not mount the disk's EFI partition: $(tr '\n' ' ' </tmp/esp.err)"
     fi
     sudo losetup -d "$ESPLOOP" || true
   fi
