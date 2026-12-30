@@ -208,32 +208,25 @@ log "qemu pid $QPID"
 # something on it, not a log line: a boot that reached a black screen and a boot
 # that reached a desktop look the same in the log.
 wait_desktop() {
-  local deadline=$(( $(date +%s) + ${1:-1500} )) i=0 n prevsig="" stable=0
-  # Two signals, because each one alone has been wrong. The firmware's splash and
-  # the boot menu both carry VIGIL's orange and both sit still, so a picture was
-  # enough to call a booting machine a desktop - three times. And the session does
-  # not write "xfwm4: 1" to the serial on its own; only the boot test's diagnostic
-  # does. So: lightdm on the serial says the boot got as far as the display
-  # manager, and the picture has to be drawn AND unchanged for 36 seconds, which
-  # no boot menu survives.
+  local deadline=$(( $(date +%s) + ${1:-1500} )) n
+  # The proof is the session's own line on the serial console, not a picture.
+  # Pictures lied twice: the firmware's splash and the boot menu are orange and
+  # still, and the live desktop never is - its bar carries a clock and a CPU
+  # reading that change every second, so "unchanged for 36 seconds" can never be
+  # true on the screen this wait is looking for. What the session writes is
+  #     vigil login: session: running /usr/local/bin/vigil-session as user
+  # and that is a fact, not a likeness.
   while [ "$(date +%s)" -lt "$deadline" ]; do
     over && return 1
     if ! kill -0 $QPID 2>/dev/null; then log "qemu exited on its own"; return 1; fi
-    i=$((i+1)); n=$(printf '%03d' $i)
-    shot "$n"
-    now=$(sig "$n")
-    if grep -q 'lightdm' serial.log 2>/dev/null && drawn "$n" \
-       && [ -n "$prevsig" ] && [ "$now" = "$prevsig" ]; then
-      stable=$(( stable + 1 ))
-    else
-      stable=0
-    fi
-    if [ "$stable" -ge 3 ]; then
-      log "the session is up: lightdm on the serial, the screen drawn and steady (still $n)"
+    if grep -q 'running /usr/local/bin/vigil-session' serial.log 2>/dev/null; then
+      sleep 12
+      mon "sendkey ctrl-alt-f7"; sleep 5
+      shot desktop-live
+      log "the session is up (serial: vigil-session started) and the screen is photographed"
       return 0
     fi
-    prevsig=$now
-    sleep 12
+    sleep 10
   done
   return 1
 }
@@ -448,6 +441,9 @@ if [ "$STOP_AFTER" = "tour" ]; then
     # installed system's own serial says lightdm started; the firmware's boot
     # menu looks drawn and steady too, and clicking at it would be the same
     # mistake in a second place.
+    # lightdm says the boot reached the display manager; the greeter's card does
+    # not tick, so the picture can be steady - unlike the live desktop, whose bar
+    # carries a clock. The firmware's own boot menu cannot hold for 30 seconds.
     if drawn gate-check && grep -q 'lightdm' serial-installed.log 2>/dev/null \
        && [ -n "$prevsig" ] && [ "$now" = "$prevsig" ]; then
       stable=$(( stable + 1 ))
