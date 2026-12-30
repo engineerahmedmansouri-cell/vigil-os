@@ -136,8 +136,26 @@ click() {
 }
 
 # ------------------------------------------------------------------ the guest
+# UEFI, not SeaBIOS. The installer writes an EFI bootloader and no BIOS one, so a
+# disk installed under BIOS cannot start; the firmware is the same for the live
+# stick and for the installed disk, which is also what a real machine does.
+OVMF_CODE=""
+for f in /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd \
+         /usr/share/ovmf/OVMF_CODE_4M.fd /usr/share/ovmf/OVMF.fd; do
+  [ -f "$f" ] && { OVMF_CODE=$f; break; }
+done
+if [ -z "$OVMF_CODE" ]; then log "no OVMF firmware on this runner: cannot record a UEFI boot"; fi
+# the variables store must be writable and must match the code image's size:
+# a 4 MB code file with a 2 MB vars file is a firmware that will not start.
+for v in "$(dirname "$OVMF_CODE")/OVMF_VARS_4M.fd" "$(dirname "$OVMF_CODE")/OVMF_VARS.fd"; do
+  [ -f "$v" ] && { cp "$v" OVMF_VARS.fd; break; }
+done
+if [ ! -f OVMF_VARS.fd ]; then log "no OVMF variables file next to $OVMF_CODE"; truncate -s 4M OVMF_VARS.fd; fi
+log "firmware: $OVMF_CODE"
 qemu-system-x86_64 \
   -machine q35 -accel tcg -smp 2 -m 2048 \
+  -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
+  -drive if=pflash,format=raw,file=OVMF_VARS.fd \
   -cdrom "$ISO" -boot d \
   -smbios type=1,serial=VIGIL-RECORD,product=VIGIL-RECORD \
   -drive file=disk.img,format=raw,if=virtio \

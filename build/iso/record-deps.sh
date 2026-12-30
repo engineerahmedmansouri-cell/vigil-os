@@ -23,4 +23,4 @@ apt-get install -y --no-install-recommends \
     qemu-system-x86 qemu-system-gui qemu-utils socat ffmpeg xvfb openbox x11-utils \
     scrot imagemagick xdotool \
     python3-gi gir1.2-gtk-3.0 python3-cairo python3-gi-cairo \
-    fonts-jetbrains-mono fonts-noto-core
+    fonts-jetbrains-mono fonts-noto-core ovmf
