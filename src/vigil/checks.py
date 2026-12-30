@@ -25,6 +25,7 @@ def _run(cmd, timeout=8):
     checks thread inside subprocess.communicate). The child gets its own
     session now, and the whole group is killed when the deadline passes.
     """
+    cmd = [_path(cmd[0])] + list(cmd[1:])
     try:
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              stdin=subprocess.DEVNULL, text=True,
@@ -48,8 +49,29 @@ def _run(cmd, timeout=8):
         return 124, "", "timed out after %ss" % timeout
 
 
+# The session's PATH is the user's PATH, and a live session's user does not get
+# /usr/sbin: nft, iptables and friends live there. iso-20261230-0207 had nftables
+# installed and the firewall check still said "nftables tooling is not installed",
+# because which() only looks at PATH. These are the directories an administrator's
+# tools live in; looking there is not a guess about where a binary is, it is the
+# FHS.
+SBIN_DIRS = ("/usr/local/sbin", "/usr/sbin", "/sbin")
+
+
+def _path(name):
+    """The binary's path, from PATH or from the sbin directories."""
+    found = shutil.which(name)
+    if found:
+        return found
+    for d in SBIN_DIRS:
+        candidate = os.path.join(d, name)
+        if os.access(candidate, os.X_OK):
+            return candidate
+    return name
+
+
 def _have(name):
-    return shutil.which(name) is not None
+    return os.path.isabs(_path(name)) or shutil.which(name) is not None
 
 
 def _result(cid, title, state, detail, reason=""):
@@ -135,7 +157,8 @@ def _firewall_snapshot():
 def check_firewall():
     cid, title = "firewall", "Firewall"
     if not _have("nft"):
-        return _result(cid, title, UNKNOWN, "nftables tooling is not installed",
+        return _result(cid, title, UNKNOWN,
+                       "nft is not installed (looked in PATH, /usr/sbin, /sbin)",
                        "no nft binary, so the ruleset cannot be read")
     rc, out, err = _run(["nft", "list", "ruleset"])
     taken = ""
