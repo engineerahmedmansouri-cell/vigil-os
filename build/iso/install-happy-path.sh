@@ -56,8 +56,11 @@ sudo bash -euxo pipefail -c '
     parted -s "$FLOOP" mkpart ESP fat32 1MiB 100MiB
     sgdisk --typecode=1:ef00 "$FLOOP" >/dev/null 2>&1 || true
     mkfs.vfat -F32 -n FOREIGN "${FLOOP}p1" >/dev/null
-    mkdir -p /mnt/foreign-esp/EFI/BOOT
+    # mount first, then make the directories: a mount hides whatever was under
+    # it, so a mkdir before the mount leaves the mounted filesystem empty.
+    mkdir -p /mnt/foreign-esp
     mount "${FLOOP}p1" /mnt/foreign-esp
+    mkdir -p /mnt/foreign-esp/EFI/BOOT
     # No single quotes in here: this whole block is one single-quoted argument to
     # bash -c, and an apostrophe ends it. That is exactly how the container step
     # in build-iso.yml broke once.
