@@ -848,6 +848,13 @@ run apt-get install -y --no-install-recommends greybird-gtk-theme xfce4-systemlo
 # catalogue tools: the image and the installed system each need the package named
 # in the list they actually read.
 run apt-get install -y --no-install-recommends network-manager
+# nftables was named in configs/desktop/packages-desktop.txt, which is the
+# installer's list, and the live image is built from this hook's own apt lines -
+# so the live session shipped /etc/nftables.conf with no nft binary to read it,
+# the firewall never loaded, and the panel's firewall check could only say
+# "no nftables tooling". iso-20261230-0003 said exactly that on tty2:
+#   firewall  unknown  no nftables tooling is not installed
+run apt-get install -y --no-install-recommends nftables
 # ship the desktop defaults into /etc/xdg so a new user session picks them up
 mkdir -p /etc/xdg/xfce4/xfconf/xfce-perchannel-xml /usr/share/backgrounds/vigil
 cp /opt/vigil/desktop/xdg/xfce4/xfconf/xfce-perchannel-xml/*.xml /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/
@@ -1153,6 +1160,26 @@ if [ -f /usr/lib/vigil/vigil/toolgate.py ] && [ -f /usr/lib/vigil/vigil/data/too
     head -1 /tmp/vigil-toolgate.log || true
 else
     echo "VIGIL: install gate skipped, toolgate.py or the catalogue is missing"
+fi
+
+# ------------------------------------------------------- current at build time
+# The first boot of iso-20261230-0003 read "updates warn 25 upgrades available"
+# and put ACTION RECOMMENDED in the bar on a machine that had just been built.
+# That is the image shipping behind the archive it was built from. This runs
+# last, after every install, so what is on the stick is what the archive had
+# when it was made - not a set of packages waiting for their first apt upgrade.
+echo "VIGIL: bringing the image up to the archive it was built from"
+if apt-get update -qq > /tmp/final-update.log 2>&1; then
+    if apt-get upgrade -y --no-install-recommends > /tmp/final-upgrade.log 2>&1; then
+        echo "VIGIL: $(grep -c '^Setting up ' /tmp/final-upgrade.log) package(s) upgraded to the archive state"
+    else
+        echo "VIGIL: the final upgrade did not complete; the last lines:"
+        tail -10 /tmp/final-upgrade.log | sed 's/^/    /'
+        FAILED="$FAILED  - the final apt-get upgrade did not complete; see /tmp/final-upgrade.log\n"
+    fi
+else
+    echo "VIGIL: apt-get update failed before the final upgrade"
+    FAILED="$FAILED  - apt-get update failed before the final upgrade; see /tmp/final-update.log\n"
 fi
 
 # ------------------------------------------------------- launch each tool once
