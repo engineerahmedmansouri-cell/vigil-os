@@ -24,6 +24,8 @@ SCREEN=${SCREEN:-1400x900}
 # installer refuses anything else, and a recording that failed its own rule would
 # be a recording of the refusal.
 INSTALL_PASSWORD=${INSTALL_PASSWORD:-vigil2026}
+# the live session's own account, which is what sudo asks for on the stick
+LIVE_PASSWORD=${LIVE_PASSWORD:-vigil-live}
 mkdir -p "$WORK"; cd "$WORK"
 
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a record.log; }
@@ -139,6 +141,17 @@ click() {
   CX=$1; CY=$2
 }
 
+# The installer's own button, at the bottom right of a window that is 1180x780
+# on a 1280x800 screen. Window managers differ by a few pixels, so the same spot
+# is clicked three times, ten pixels apart: a click that lands on the page's foot
+# text does nothing, and a second click on a page that has already advanced lands
+# on a button that is still insensitive.
+click_next() {
+  click 1161 782; sleep 2
+  click 1161 772; sleep 2
+  click 1161 792; sleep 2
+}
+
 # ------------------------------------------------------------------ the guest
 # UEFI, not SeaBIOS. The installer writes an EFI bootloader and no BIOS one, so a
 # disk installed under BIOS cannot start; the firmware is the same for the live
@@ -195,14 +208,26 @@ log "qemu pid $QPID"
 # something on it, not a log line: a boot that reached a black screen and a boot
 # that reached a desktop look the same in the log.
 wait_desktop() {
-  local deadline=$(( $(date +%s) + ${1:-1500} )) i=0
+  local deadline=$(( $(date +%s) + ${1:-1500} )) i=0 n prevsig="" stable=0
   while [ "$(date +%s)" -lt "$deadline" ]; do
     over && return 1
     if ! kill -0 $QPID 2>/dev/null; then log "qemu exited on its own"; return 1; fi
     mon "mouse_move 640 400"
-    i=$((i+1)); shot "$(printf '%03d' $i)"
-    if drawn "$(printf '%03d' $i)"; then log "the screen has something on it (still $(printf '%03d' $i))"; return 0; fi
-    sleep 20
+    i=$((i+1)); n=$(printf '%03d' $i)
+    shot "$n"
+    # Drawn is not enough any more: the UEFI firmware's own splash carries
+    # TianoCore's orange, so "orange on screen" was true two seconds into a boot
+    # and the whole tour ran ahead of the machine. The desktop is drawn AND the
+    # picture has stopped changing - a boot in progress never stops.
+    now=$(sig "$n")
+    if drawn "$n" && [ -n "$prevsig" ] && [ "$now" = "$prevsig" ]; then
+      stable=$(( stable + 1 ))
+    else
+      stable=0
+    fi
+    if [ "$stable" -ge 3 ]; then log "the desktop is drawn and steady (still $n)"; return 0; fi
+    prevsig=$now
+    sleep 12
   done
   return 1
 }
@@ -251,26 +276,43 @@ fi
 # place; the clicks below are measured from the installer's own pages.
 if [ "$STOP_AFTER" != "boot" ]; then
   log "phase 2: the installer"
-  mon "sendkey ctrl-alt-f2"; sleep 8; shot tty2-login
+  # The live session opens its own first-run window when the desktop comes up.
+  # It is a real feature and it is photographed here, then dismissed, because it
+  # is modal: the installer has to be the window the clicks land on.
+  mon "sendkey ctrl-alt-f7"; sleep 5; shot firstrun
+  mon "sendkey esc"; sleep 3; shot desktop-before-installer
+  mon "sendkey ctrl-alt-f2"; sleep 6; shot tty2-login
   # the live session signs in on its own; this types nothing at a login prompt
   type_line "sudo DISPLAY=:0 vigil-installer"; sleep 3
-  type_str "$INSTALL_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 25; shot installer-console
+  type_str "$LIVE_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 25; shot installer-console
   mon "sendkey ctrl-alt-f7"; sleep 8; shot installer-1
+  # The installer must actually be on screen before anything is clicked: two
+  # runs clicked a wizard that was never opened and called it an install.
+  if [ "$(sig installer-1)" = "$(sig desktop-before-installer)" ]; then
+    log "the installer did not open: the console command did not run"
+    mon "sendkey ctrl-alt-f2"; sleep 5; shot tty2-after-installer
+    type_line "sudo DISPLAY=:0 vigil-installer"; sleep 3
+    type_str "$LIVE_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 25
+    mon "sendkey ctrl-alt-f7"; sleep 8; shot installer-1
+  else
+    log "the installer window is on screen"
+  fi
 
   log "phase 2b: the wizard"
   # 01 WHERE: the card for replacing this machine's disk
   click 787 199; sleep 3; shot wizard-paths
-  click 1161 782; sleep 6; shot wizard-targets
+  click_next; sleep 4; shot wizard-targets
   # 02 TARGET: the one disk offered
   click 787 157; sleep 3; shot wizard-target-picked
-  click 1161 782; sleep 6; shot wizard-account
-  # 03 ACCOUNT: the three fields, filled by typing
-  click 787 210; sleep 1; type_str "vigil"; sleep 1
-  click 787 276; sleep 1; type_str "$INSTALL_PASSWORD"; sleep 1
-  click 787 354; sleep 1; type_str "$INSTALL_PASSWORD"; sleep 2; shot wizard-account-typed
-  click 1161 782; sleep 8; shot wizard-plan
+  click_next; sleep 4; shot wizard-account
+  # 03 ACCOUNT: the first field is clicked, the rest are reached with Tab, so a
+  # window a few pixels lower cannot put the text between two fields
+  click 787 210; sleep 1; type_str "vigil"; sleep 1; mon "sendkey tab"; sleep 1
+  type_str "$INSTALL_PASSWORD"; sleep 1; mon "sendkey tab"; sleep 1
+  type_str "$INSTALL_PASSWORD"; sleep 2; shot wizard-account-typed
+  click_next; sleep 5; shot wizard-plan
   # 04 PLAN, then 05 CONFIRM: the disk's own name, typed back
-  click 1161 782; sleep 8; shot wizard-confirm
+  click_next; sleep 5; shot wizard-confirm
   click 787 221; sleep 1; type_str "vda"; sleep 2; shot wizard-token
   mon "sendkey ret"; sleep 20; shot wizard-running
 
