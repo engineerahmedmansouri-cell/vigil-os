@@ -129,27 +129,26 @@ type_str() {
 }
 type_line() { type_str "$1"; mon "sendkey ret"; }
 type_password() { local i; for ((i=0; i<${#1}; i++)); do mon "sendkey ${1:i:1}"; sleep 0.15; done; }
-# The monitor's mouse_move is a delta, not a position: with the usb-tablet the
-# pointer starts at the middle of the screen, so a click at (30,16) used to land
-# at 670,416 and open nothing. The position is tracked here instead, and every
-# click is sent as the difference from where the pointer actually is.
-CX=640; CY=400
+# The monitor's mouse_move is a delta, and a delta that is added to an unknown
+# starting point drifts: the first click landed on the card and the next one
+# missed a button 20 pixels below the pointer's real position. So every click is
+# made absolute by parking the pointer in the top-left corner first - the tablet
+# clamps at the edge, so after a large negative move the pointer is at (0,0) and
+# the move that follows is exact.
 click() {
-  local dx=$(( $1 - CX )) dy=$(( $2 - CY ))
-  mon "mouse_move $dx $dy"; sleep 0.5
+  mon "mouse_move -3000 -3000"; sleep 0.3
+  mon "mouse_move $1 $2"; sleep 0.4
   mon "mouse_button 1"; sleep 0.2; mon "mouse_button 0"; sleep 0.8
-  CX=$1; CY=$2
 }
 
-# The installer's own button, at the bottom right of a window that is 1180x780
-# on a 1280x800 screen. Window managers differ by a few pixels, so the same spot
-# is clicked three times, ten pixels apart: a click that lands on the page's foot
-# text does nothing, and a second click on a page that has already advanced lands
-# on a button that is still insensitive.
+# The installer's own button, bottom right of a window that is 1180x780 on a
+# 1280x800 screen. Three clicks eight pixels apart cover the button's height; a
+# click on the foot text does nothing, and a second click after the page has
+# already advanced lands on a button that is still insensitive.
 click_next() {
-  click 1161 782; sleep 2
-  click 1161 772; sleep 2
-  click 1161 792; sleep 2
+  click 1163 770; sleep 2
+  click 1163 762; sleep 2
+  click 1163 778; sleep 2
 }
 
 # ------------------------------------------------------------------ the guest
