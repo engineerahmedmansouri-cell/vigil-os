@@ -208,25 +208,27 @@ log "qemu pid $QPID"
 # something on it, not a log line: a boot that reached a black screen and a boot
 # that reached a desktop look the same in the log.
 wait_desktop() {
-  local deadline=$(( $(date +%s) + ${1:-1500} )) i=0 n prevsig="" stable=0
+  local deadline=$(( $(date +%s) + ${1:-1500} )) i=0 n
+  # The picture is not the test. Three runs called the firmware's splash or the
+  # boot menu a desktop - both carry VIGIL's orange, both sit still - and the
+  # whole tour then typed into a machine that was still booting. The session
+  # writes what it started to the serial console, so that is what is waited for:
+  # xfwm4 is the window manager, and "xfwm4: 1" is the session's own report that
+  # it is up. The picture only confirms something is drawn.
   while [ "$(date +%s)" -lt "$deadline" ]; do
     over && return 1
     if ! kill -0 $QPID 2>/dev/null; then log "qemu exited on its own"; return 1; fi
-    mon "mouse_move 640 400"
-    i=$((i+1)); n=$(printf '%03d' $i)
-    shot "$n"
-    # Drawn is not enough any more: the UEFI firmware's own splash carries
-    # TianoCore's orange, so "orange on screen" was true two seconds into a boot
-    # and the whole tour ran ahead of the machine. The desktop is drawn AND the
-    # picture has stopped changing - a boot in progress never stops.
-    now=$(sig "$n")
-    if drawn "$n" && [ -n "$prevsig" ] && [ "$now" = "$prevsig" ]; then
-      stable=$(( stable + 1 ))
-    else
-      stable=0
+    if grep -q 'xfwm4: 1' serial.log 2>/dev/null; then
+      sleep 8
+      mon "sendkey ctrl-alt-f7"; sleep 4
+      i=$((i+1)); n=$(printf '%03d' $i)
+      shot "$n"
+      if drawn "$n"; then
+        log "the session is up (serial says xfwm4: 1) and the screen is drawn (still $n)"
+        return 0
+      fi
+      log "the session is up but nothing is drawn yet (still $n)"
     fi
-    if [ "$stable" -ge 3 ]; then log "the desktop is drawn and steady (still $n)"; return 0; fi
-    prevsig=$now
     sleep 12
   done
   return 1
@@ -421,7 +423,12 @@ if [ "$STOP_AFTER" = "tour" ]; then
     over && break
     shot gate-check
     now=$(sig gate-check)
-    if drawn gate-check && [ -n "$prevsig" ] && [ "$now" = "$prevsig" ]; then
+    # and the same rule as the live boot: the picture is not the proof. The
+    # installed system's own serial says lightdm started; the firmware's boot
+    # menu looks drawn and steady too, and clicking at it would be the same
+    # mistake in a second place.
+    if drawn gate-check && grep -q 'lightdm' serial-installed.log 2>/dev/null \
+       && [ -n "$prevsig" ] && [ "$now" = "$prevsig" ]; then
       stable=$(( stable + 1 ))
     else
       stable=0
