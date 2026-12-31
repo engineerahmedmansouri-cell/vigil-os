@@ -320,6 +320,11 @@ if [ "$STOP_AFTER" != "boot" ]; then
   # presses those, and a page that does not change is a run that stops here.
   mon "sendkey spc"; sleep 3; shot wizard-paths
   if [ "$(sig wizard-paths)" = "$(sig installer-1)" ]; then
+    # Once, with Tab first: a window that did not take the focus on the way up
+    # gets it on the first key it sees, and the press that follows lands.
+    mon "sendkey tab"; sleep 1; mon "sendkey spc"; sleep 3; shot wizard-paths
+  fi
+  if [ "$(sig wizard-paths)" = "$(sig installer-1)" ]; then
     log "space changed nothing: the installer is not taking input, so this run cannot be a tour"
     shot last-state
     log "stopping"

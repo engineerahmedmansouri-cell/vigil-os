@@ -769,6 +769,10 @@ def main(argv=None):
     win = Installer()
     win.connect("destroy", Gtk.main_quit)
     win.show_all()
+    # Started from a console it opens behind whatever is already up, and a window
+    # that is not focused takes no keystrokes: the first press of space then goes
+    # to the desktop and the wizard sits on its first page looking driven.
+    win.present()
     if "--step" in argv:
         want = int(argv[argv.index("--step") + 1])
         if "--path" in argv:
