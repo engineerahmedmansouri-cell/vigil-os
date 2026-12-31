@@ -1333,14 +1333,12 @@ fi
 # list is how the image and the installer came to disagree in the first place.
 say "checking the tools the installer needs, inside the image"
 if [ -d "$WORKDIR/chroot" ]; then
-    MAIN_TOOLS=$(python3 - "$KIT/src/vigil/installplan.py" <<'TOOLPY'
-import re
-import sys
-src = open(sys.argv[1]).read()
-m = re.search(r"MAIN_TOOLS = \[(.*?)\]", src, re.S)
-print(" ".join(t.strip().strip('"\'') for t in m.group(1).split(",") if t.strip()))
-TOOLPY
-)
+    # Read with sed and awk, not python3: this runs in the build container,
+    # where python3 lives in the chroot and not on the container's PATH.
+    MAIN_TOOLS=$(sed -n '/^MAIN_TOOLS = \[/,/\]/p' "$KIT/src/vigil/installplan.py" \
+        | sed 's/^MAIN_TOOLS = \[//' \
+        | tr -d '",[]' \
+        | awk '{ for (i = 1; i <= NF; i++) print $i }')
     missing=""
     for t in $MAIN_TOOLS; do
         if chroot "$WORKDIR/chroot" sh -c "command -v $t" >/dev/null 2>&1; then
