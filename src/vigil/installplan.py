@@ -381,14 +381,22 @@ def target_in_use(disk):
     return ""
 
 
-def archive_reachable(host=ARCHIVE_HOST, timeout=4):
-    """Whether the Debian archive answers. debootstrap needs it."""
-    try:
-        sock = socket.create_connection(host, timeout=timeout)
-        sock.close()
-        return True
-    except OSError:
-        return False
+def archive_reachable(host=ARCHIVE_HOST, timeout=12, tries=2):
+    """Whether the Debian archive answers. debootstrap needs it.
+
+    Patient on purpose. The check runs on the machine the install is about, and
+    that machine may be an emulated guest whose first name lookup takes longer
+    than a real one: four seconds with no second chance refused a guest that had
+    a working network, and a refusal here stops the install before it starts.
+    """
+    for _ in range(tries):
+        try:
+            sock = socket.create_connection(host, timeout=timeout)
+            sock.close()
+            return True
+        except OSError:
+            continue
+    return False
 
 
 def preflight(disk, tree_root=".", tools=None, net=None, kw_deb_dir=DEB_DIR):
@@ -816,7 +824,11 @@ def as_text(result, width=104):
     read is a plan that will be skimmed.
     """
     if not result.get("ok"):
-        return "cannot plan: %s" % result.get("why")
+        # Wrapped like the plan itself: a refusal that runs off the edge of the
+        # window is a refusal nobody can finish reading, and the words that say
+        # what is missing are at the end of it.
+        return textwrap.fill("cannot plan: %s" % result.get("why"), width=width,
+                             break_long_words=False, break_on_hyphens=False)
     out = []
 
     def add(indent, text, hang=None):

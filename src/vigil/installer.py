@@ -520,7 +520,13 @@ class Installer(Gtk.Window):
         self.headline.set_text("This is what would run")
         self.next.set_label("CONFIRM")
         self.next.set_sensitive(True)
+        # The same tree the run uses. Without it the plan is built against the
+        # process's own directory, which on the stick is a home directory: the
+        # page then refuses with "the package list could not be read" for a tree
+        # that is sitting at /opt/vigil/tree, and the plan that would have run is
+        # not the plan on screen.
         result = installplan.plan(self.path, self.target,
+                                  tree_root=self._tree(),
                                   account=self._account())
         self.sub.set_text("Read it. Every line is a command that would run as root, "
                           "in this order.")
@@ -624,12 +630,23 @@ class Installer(Gtk.Window):
 
     def _start_run(self):
         import threading
+        self.refusal = ""
         try:
             result = installplan.plan(self.path, self.target, tree_root=self._tree(),
                                       account=self._account())
         except Exception as exc:                 # noqa: BLE001
-            self.queue.append("!! the plan could not be built: %s" % exc)
+            self.refusal = "the plan could not be built: %s" % exc
+            self.queue.append("!! %s" % self.refusal)
             self.queue.append("!! nothing has been run.")
+            self._run_thread = None
+            return
+        if not result.get("ok"):
+            # A refusal is the most useful line this page can carry, so it is
+            # carried: "nothing ran" without the reason is a dead end for the
+            # person reading it, and for whoever has to fix it.
+            self.refusal = result.get("why") or "the plan was refused"
+            self.queue.append("!! the plan refused: %s" % self.refusal)
+            self.queue.append("!! nothing has been run, and nothing was written.")
             self._run_thread = None
             return
         steps = result.get("steps") or []
@@ -668,8 +685,10 @@ class Installer(Gtk.Window):
         if self.run is None:
             # The plan could not be built at all, so there is no run to ask about
             # its state: the lines above are the whole story.
-            self.verdict.set_text("Nothing ran: the plan could not be built, so "
-                                  "nothing was written.")
+            self.verdict.set_text("Nothing ran: %s"
+                                  % (getattr(self, "refusal", "")
+                                     or "the plan could not be built, so nothing "
+                                        "was written."))
             self.next.set_sensitive(True)
             return False
         if getattr(self, "_run_thread", None) and self._run_thread.is_alive():

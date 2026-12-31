@@ -122,6 +122,28 @@ openssh-client            # ssh
 masscan
 ettercap-text-only        # ettercap
 
+# --- the installer's own tools -----------------------------------------
+# The installer checks these before it writes a byte (installplan.MAIN_TOOLS)
+# and refuses when one is missing, so the image it ships on has to carry them:
+# a stick that can only say "this system does not have sgdisk" is a stick with
+# no install path. gdisk and the grub packages were in neither list - the
+# installer's list named them and the image was built from this one - which is
+# how the first recorded run reached a plan with nothing in it.
+# grub-common carries update-grub; grub2-common carries grub-install; both
+# grub-efi-amd64-bin and grub-pc-bin are here so the installer can write an EFI
+# loader on a UEFI machine and a BIOS one on a BIOS machine.
+gdisk
+dosfstools
+e2fsprogs
+util-linux
+mtools
+parted
+debootstrap
+grub-common
+grub2-common
+grub-efi-amd64-bin
+grub-pc-bin
+
 # --- VIGIL --------------------------------------------------------------
 python3-gi
 gir1.2-gtk-3.0

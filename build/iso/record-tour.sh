@@ -358,7 +358,7 @@ if [ "$STOP_AFTER" != "boot" ]; then
   # photographed every 30 s and the run counts as over when the picture stops
   # changing, because a log that has stopped scrolling is a run that has ended.
   log "waiting for the install to finish"
-  stable=0; tries=0; prevsig=""
+  stable=0; tries=0; prevsig=""; prev_alloc=""
   while [ "$(date +%s)" -lt "$(( START + CAP_SECONDS - 900 ))" ]; do
     tries=$(( tries + 1 ))
     if ! kill -0 $QPID 2>/dev/null; then
@@ -379,9 +379,13 @@ if [ "$STOP_AFTER" != "boot" ]; then
       # that succeeded: the last one sat on the wizard's first page with disk.img
       # at 4.0K and looked finished. A real install writes gigabytes, so the disk
       # is asked, and a tour of an install that never wrote is refused here.
+      # The disk has to be still as well as the picture: an install that is
+      # downloading one large package writes nothing for a minute, and that is
+      # not the same thing as a run that stopped before it wrote a byte.
       allocated_mb=$(du -m disk.img 2>/dev/null | cut -f1)
-      if [ "${allocated_mb:-0}" -lt 1000 ]; then
-        log "the picture stopped changing but disk.img is only ${allocated_mb:-0} MB allocated: nothing was written, so this run cannot be a tour"
+      if [ "${allocated_mb:-0}" -lt 1000 ] && [ "$stable" -ge 2 ] \
+         && [ "${allocated_mb:-0}" = "${prev_alloc:-none}" ]; then
+        log "the picture stopped changing and disk.img has not grown past ${allocated_mb:-0} MB allocated: nothing was written, so this run cannot be a tour"
         shot last-state
         log "stopping"
         kill $FF 2>/dev/null; sleep 2; kill -9 $FF 2>/dev/null
@@ -393,6 +397,7 @@ if [ "$STOP_AFTER" != "boot" ]; then
     fi
     [ "$stable" -ge 3 ] && break
     prevsig=$now
+    prev_alloc=$(du -m disk.img 2>/dev/null | cut -f1)
     sleep 30
   done
   sleep 10; shot wizard-finished
@@ -415,8 +420,16 @@ if [ "$STOP_AFTER" != "boot" ]; then
       if sudo test -f /mnt/esp/EFI/BOOT/BOOTX64.EFI; then
         log "the disk carries EFI/BOOT/BOOTX64.EFI"
       else
-        log "the disk has no EFI/BOOT/BOOTX64.EFI: the install did not finish"
+        log "the disk has no EFI/BOOT/BOOTX64.EFI: the install did not finish, so there is nothing to boot"
         sudo find /mnt/esp -maxdepth 3 | head -20
+        sudo umount /mnt/esp || true
+        shot last-state
+        log "stopping"
+        kill $FF 2>/dev/null; sleep 2; kill -9 $FF 2>/dev/null
+        mon quit; sleep 2; kill $QPID 2>/dev/null; kill -9 $QPID 2>/dev/null
+        kill $OB $XVFB 2>/dev/null
+        log "done"
+        exit 1
       fi
       sudo umount /mnt/esp
     else

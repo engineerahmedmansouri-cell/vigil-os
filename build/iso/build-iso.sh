@@ -1324,6 +1324,37 @@ else
     say "package list: could not be read from the chroot; nothing written"
 fi
 
+# ------------------------------------------- the installer's own tools
+# The installer checks a fixed list of programs before it writes anything
+# (installplan.MAIN_TOOLS) and refuses when one is missing. On the stick that
+# refusal is the whole install path gone, and nothing upstream notices: the ISO
+# builds, boots, and reaches a wizard whose plan is empty. The list is read from
+# installplan.py rather than written out again here, because two copies of a
+# list is how the image and the installer came to disagree in the first place.
+say "checking the tools the installer needs, inside the image"
+if [ -d "$WORKDIR/chroot" ]; then
+    MAIN_TOOLS=$(python3 - "$KIT/src/vigil/installplan.py" <<'TOOLPY'
+import re
+import sys
+src = open(sys.argv[1]).read()
+m = re.search(r"MAIN_TOOLS = \[(.*?)\]", src, re.S)
+print(" ".join(t.strip().strip('"\'') for t in m.group(1).split(",") if t.strip()))
+TOOLPY
+)
+    missing=""
+    for t in $MAIN_TOOLS; do
+        if chroot "$WORKDIR/chroot" sh -c "command -v $t" >/dev/null 2>&1; then
+            say "  installer tool: $t"
+        else
+            missing="$missing $t"
+        fi
+    done
+    [ -z "$missing" ] || die "the image does not carry:$missing - the installer checks these before it writes, so this stick would refuse every install"
+    say "the installer's tools are all in the image:$MAIN_TOOLS"
+else
+    die "no chroot to check the installer's tools in"
+fi
+
 # ------------------------------------------------------------- self-check
 # A hook that silently misses ships Debian's menu on an image called VIGIL OS,
 # and nothing downstream notices: the boot test still boots, the hash still
