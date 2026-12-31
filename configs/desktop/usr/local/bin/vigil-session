@@ -230,6 +230,22 @@ echo "stock xfce4-panel suppressed for this user" >>"$SESSION_LOG"
       | sed 's/^/panel layout: /' >>"$SESSION_LOG"
 ) &
 
+# A machine that is working must not look dead. X blanks the screen after ten
+# minutes on its own, and an install takes longer than that: the first recorded
+# install went black at exactly ten minutes with the disk still being written
+# behind it, and the recording could not tell a finished install from a stopped
+# one. Blanking is off for this session, and the log says whether the call
+# worked, because a silent failure here is a black screen again.
+if command -v xset >/dev/null 2>&1; then
+    if xset s off s noblank -dpms 2>>"$SESSION_LOG"; then
+        echo "screen blanking off (xset s off s noblank -dpms)" >>"$SESSION_LOG"
+    else
+        echo "xset could not turn screen blanking off; the screen may blank" >>"$SESSION_LOG"
+    fi
+else
+    echo "no xset on this image: screen blanking is whatever X defaults to" >>"$SESSION_LOG"
+fi
+
 # The session lives as long as the window manager does: lightdm treats this
 # script's exit as the end of the session, so waiting here is what keeps the
 # desktop on the screen instead of bouncing back to the greeter.

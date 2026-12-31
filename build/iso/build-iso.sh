@@ -1348,7 +1348,7 @@ if [ -d "$WORKDIR/chroot" ]; then
         fi
     done
     [ -z "$missing" ] || die "the image does not carry:$missing - the installer checks these before it writes, so this stick would refuse every install"
-    say "the installer's tools are all in the image:$MAIN_TOOLS"
+    say "the installer's tools are all in the image ($(echo $MAIN_TOOLS | wc -w) of them)"
 else
     die "no chroot to check the installer's tools in"
 fi

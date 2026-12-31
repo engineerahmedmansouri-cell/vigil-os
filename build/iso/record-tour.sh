@@ -354,11 +354,13 @@ if [ "$STOP_AFTER" != "boot" ]; then
   type_str "vda"; sleep 2; shot wizard-token
   mon "sendkey ret"; sleep 20; shot wizard-running
 
-  # The run is real and it is long. It is not timed by a guess: the page is
-  # photographed every 30 s and the run counts as over when the picture stops
-  # changing, because a log that has stopped scrolling is a run that has ended.
+  # The run is real and it is long, and it is not timed by the picture: X blanks
+  # the screen after ten minutes on its own, and an install takes longer than
+  # that, so a black frame is what a working install looks like. The disk is the
+  # evidence - it is being written - so the wait ends when the disk has stopped
+  # growing, and a disk that stops below a gigabyte is a run that never wrote.
   log "waiting for the install to finish"
-  stable=0; tries=0; prevsig=""; prev_alloc=""
+  tries=0; grew=0; prev_alloc=""
   while [ "$(date +%s)" -lt "$(( START + CAP_SECONDS - 900 ))" ]; do
     tries=$(( tries + 1 ))
     if ! kill -0 $QPID 2>/dev/null; then
@@ -367,25 +369,17 @@ if [ "$STOP_AFTER" != "boot" ]; then
       break
     fi
     shot install-poll
-    now=$(sig install-poll)
-    if [ -n "$prevsig" ] && [ "$now" = "$prevsig" ]; then stable=$(( stable + 1 )); else stable=0; fi
-    log "install frame $tries: signature $now, stable $stable"
-    # the frame that stopped changing was black in two runs: say what the guest
-    # last wrote, so a dead guest and a finished install cannot look the same
-    if [ "$stable" -ge 1 ]; then
-      log "guest serial ends: $(tail -3 serial.log 2>/dev/null | tr '\n' '|')"
-      log "disk.img is $(du -h disk.img 2>/dev/null | cut -f1) allocated"
-      # A picture that has stopped changing is a run that has stopped, not a run
-      # that succeeded: the last one sat on the wizard's first page with disk.img
-      # at 4.0K and looked finished. A real install writes gigabytes, so the disk
-      # is asked, and a tour of an install that never wrote is refused here.
-      # The disk has to be still as well as the picture: an install that is
-      # downloading one large package writes nothing for a minute, and that is
-      # not the same thing as a run that stopped before it wrote a byte.
-      allocated_mb=$(du -m disk.img 2>/dev/null | cut -f1)
-      if [ "${allocated_mb:-0}" -lt 1000 ] && [ "$stable" -ge 2 ] \
-         && [ "${allocated_mb:-0}" = "${prev_alloc:-none}" ]; then
-        log "the picture stopped changing and disk.img has not grown past ${allocated_mb:-0} MB allocated: nothing was written, so this run cannot be a tour"
+    allocated_mb=$(du -m disk.img 2>/dev/null | cut -f1)
+    log "install frame $tries: disk.img ${allocated_mb:-0} MB allocated (was ${prev_alloc:-none})"
+    if [ -n "$prev_alloc" ] && [ "${allocated_mb:-0}" = "$prev_alloc" ]; then
+      grew=$(( grew + 1 ))
+    else
+      grew=0
+    fi
+    if [ "$grew" -ge 2 ]; then
+      log "the disk has stopped growing at ${allocated_mb:-0} MB allocated"
+      if [ "${allocated_mb:-0}" -lt 1000 ]; then
+        log "nothing was written: ${allocated_mb:-0} MB is not an install, so this run cannot be a tour"
         shot last-state
         log "stopping"
         kill $FF 2>/dev/null; sleep 2; kill -9 $FF 2>/dev/null
@@ -394,10 +388,9 @@ if [ "$STOP_AFTER" != "boot" ]; then
         log "done"
         exit 1
       fi
+      break
     fi
-    [ "$stable" -ge 3 ] && break
-    prevsig=$now
-    prev_alloc=$(du -m disk.img 2>/dev/null | cut -f1)
+    prev_alloc="$allocated_mb"
     sleep 30
   done
   sleep 10; shot wizard-finished
