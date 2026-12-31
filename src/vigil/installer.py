@@ -702,8 +702,17 @@ class Installer(Gtk.Window):
         if getattr(self, "_run_thread", None) and self._run_thread.is_alive():
             return True
         if not self.queue:
-            self.verdict.set_text(self.run.state_sentence(self.target, self.path)
-                                  + "\n" + self.run.report())
+            sentence = self.run.state_sentence(self.target, self.path)
+            self.verdict.set_text(sentence + "\n" + self.run.report())
+            # The log is what someone reads afterwards, on a machine that may not
+            # be this one: the commands alone do not say whether the install
+            # finished, so the verdict goes in it too, once.
+            if not getattr(self, "_verdict_logged", False):
+                self._verdict_logged = True
+                try:
+                    self.run._write("VIGIL-INSTALL: " + sentence)
+                except Exception:                # noqa: BLE001
+                    pass
             self.next.set_sensitive(True)
             return False
         return True

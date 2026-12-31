@@ -362,6 +362,12 @@ if [ "$STOP_AFTER" != "boot" ]; then
   # evidence - it is being written - so the wait ends when the disk has stopped
   # growing, and a disk that stops below a gigabyte is a run that never wrote.
   log "waiting for the install to finish"
+  # debootstrap downloads first and writes nothing to the disk while it does, so
+  # a flat disk is not a stopped install: the last run was reported as dead at
+  # 502 MB while it was validating packages for the base system. The install is
+  # over when the disk has grown past a gigabyte and then stopped growing - a
+  # VIGIL install writes several - and a disk that stops below that, after four
+  # minutes of no change, is a run that never wrote the system.
   tries=0; grew=0; prev_alloc=""
   while [ "$(date +%s)" -lt "$(( START + CAP_SECONDS - 900 ))" ]; do
     tries=$(( tries + 1 ))
@@ -378,19 +384,19 @@ if [ "$STOP_AFTER" != "boot" ]; then
     else
       grew=0
     fi
-    if [ "$grew" -ge 4 ]; then
-      log "the disk has stopped growing at ${allocated_mb:-0} MB allocated"
-      if [ "${allocated_mb:-0}" -lt 1000 ]; then
-        log "nothing was written: ${allocated_mb:-0} MB is not an install, so this run cannot be a tour"
-        shot last-state
-        log "stopping"
-        kill $FF 2>/dev/null; sleep 2; kill -9 $FF 2>/dev/null
-        mon quit; sleep 2; kill $QPID 2>/dev/null; kill -9 $QPID 2>/dev/null
-        kill $OB $XVFB 2>/dev/null
-        log "done"
-        exit 1
-      fi
+    if [ "${allocated_mb:-0}" -ge 1200 ] && [ "$grew" -ge 3 ]; then
+      log "the disk has stopped growing at ${allocated_mb:-0} MB allocated, past the size an install writes"
       break
+    fi
+    if [ "${allocated_mb:-0}" -lt 1200 ] && [ "$grew" -ge 8 ]; then
+      log "the disk has not grown past ${allocated_mb:-0} MB in four minutes: nothing was written, so this run cannot be a tour"
+      shot last-state
+      log "stopping"
+      kill $FF 2>/dev/null; sleep 2; kill -9 $FF 2>/dev/null
+      mon quit; sleep 2; kill $QPID 2>/dev/null; kill -9 $QPID 2>/dev/null
+      kill $OB $XVFB 2>/dev/null
+      log "done"
+      exit 1
     fi
     prev_alloc="$allocated_mb"
     sleep 30
