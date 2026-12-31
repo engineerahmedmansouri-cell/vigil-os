@@ -26,6 +26,8 @@ SCREEN=${SCREEN:-1400x900}
 INSTALL_PASSWORD=${INSTALL_PASSWORD:-vigil2026}
 # the live session's own account, which is what sudo asks for on the stick
 LIVE_PASSWORD=${LIVE_PASSWORD:-vigil-live}
+# the live session's own account name, which is what its console asks for
+LIVE_USER=${LIVE_USER:-user}
 mkdir -p "$WORK"; cd "$WORK"
 
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a record.log; }
@@ -376,7 +378,7 @@ if [ "$STOP_AFTER" != "boot" ]; then
     else
       grew=0
     fi
-    if [ "$grew" -ge 2 ]; then
+    if [ "$grew" -ge 4 ]; then
       log "the disk has stopped growing at ${allocated_mb:-0} MB allocated"
       if [ "${allocated_mb:-0}" -lt 1000 ]; then
         log "nothing was written: ${allocated_mb:-0} MB is not an install, so this run cannot be a tour"
@@ -395,6 +397,17 @@ if [ "$STOP_AFTER" != "boot" ]; then
   done
   sleep 10; shot wizard-finished
   log "the install is over after $tries frames"
+
+  # The installer keeps its own log, and the only copy of it that survives the
+  # guest is the one written to the serial console. The window shows a viewport;
+  # this shows the whole run, in order, in the artifact.
+  log "copying the installer's own log to the serial console"
+  mon "sendkey ctrl-alt-f3"; sleep 6
+  type_str "$LIVE_USER"; sleep 1; mon "sendkey ret"; sleep 4
+  type_str "$LIVE_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 6
+  type_line "sudo tail -n 80 /var/log/vigil/install-*.log > /dev/ttyS0"; sleep 4
+  type_str "$LIVE_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 10
+  mon "sendkey ctrl-alt-f7"; sleep 4
 
   # Before rebooting into it, ask the disk itself whether it carries a bootloader.
   # A finished-looking screen is not a verdict: the install can end with a failure

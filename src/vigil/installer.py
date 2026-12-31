@@ -617,6 +617,7 @@ class Installer(Gtk.Window):
         self.run_text.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
         self.run_text.get_style_context().add_class("plan")
         view.add(self.run_text)
+        self.run_view = view
         self.body.pack_start(view, True, True, 0)
         self.verdict = Gtk.Label(label="")
         self.verdict.get_style_context().add_class("foot")
@@ -682,6 +683,13 @@ class Installer(Gtk.Window):
         while self.queue:
             line = self.queue.pop(0)
             buf.insert(buf.get_end_iter(), line.rstrip("\n") + "\n")
+        # Follow the newest line. A log that keeps showing the top of the run
+        # looks like a run that has stopped: the recorded install sat on its
+        # first page for a minute while debootstrap was working, and the only
+        # way to tell was the disk file on the host.
+        if getattr(self, "run_view", None) is not None and self.queue == []:
+            adj = self.run_view.get_vadjustment()
+            adj.set_value(max(adj.get_lower(), adj.get_upper() - adj.get_page_size()))
         if self.run is None:
             # The plan could not be built at all, so there is no run to ask about
             # its state: the lines above are the whole story.
