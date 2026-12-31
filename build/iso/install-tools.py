@@ -53,11 +53,25 @@ def read_list(path):
     return pairs
 
 
-def run(argv, root):
-    """A command inside the target, or on this machine when the root is /."""
-    if root in ("/", ""):
-        return subprocess.run(argv, capture_output=True, text=True)
-    return subprocess.run(["chroot", root] + argv, capture_output=True, text=True)
+def run(argv, root, timeout=1800):
+    """A command inside the target, or on this machine when the root is /.
+
+    No stdin, no debconf frontend and a timeout, because this script runs inside
+    an install that is being watched from a console: an apt that can ask a
+    question asks it on that console and waits for an answer nobody gives. The
+    recorded install from the stick stopped exactly here - at "the batch install
+    failed; trying each name alone" - and sat for thirty minutes with the disk
+    unchanged. A command that cannot finish must fail and be recorded, not hang
+    the whole install.
+    """
+    env = dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C")
+    full = argv if root in ("/", "") else ["chroot", root] + argv
+    try:
+        return subprocess.run(full, capture_output=True, text=True, env=env,
+                              stdin=subprocess.DEVNULL, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(full, 124, "",
+                                           "timed out after %d s" % timeout)
 
 
 def candidate_version(package, root):

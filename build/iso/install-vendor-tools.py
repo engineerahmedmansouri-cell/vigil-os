@@ -36,6 +36,7 @@ import urllib.request
 # tool is missing instead of offering a menu entry that opens nothing.
 RECORD = os.path.join("usr", "lib", "vigil", "vigil", "data", "tool-install.json")
 
+CHROOT_ENV = ["env", "DEBIAN_FRONTEND=noninteractive", "LC_ALL=C"]
 DPKG_CONF = ["-o", "Dpkg::Options::=--force-confdef",
              "-o", "Dpkg::Options::=--force-confold"]
 
@@ -152,10 +153,16 @@ def main(argv=None):
         # the .deb has to be inside the target for the chroot to see it
         target = os.path.join(inside, os.path.basename(local))
         shutil.copy2(local, target)
-        done = subprocess.run(["chroot", args.root, "apt-get", "install", "-y",
-                               "--no-install-recommends"] + DPKG_CONF
+        # No stdin and no debconf frontend: this runs inside an install watched
+        # from a console, and an apt that can ask a question asks it there.
+        done = subprocess.run(["chroot", args.root] + CHROOT_ENV
+                              + ["apt-get", "install", "-y",
+                                 "--no-install-recommends"] + DPKG_CONF
                               + ["/var/tmp/vigil-vendor/" + os.path.basename(local)],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL,
+                              env=dict(os.environ, DEBIAN_FRONTEND="noninteractive",
+                                       LC_ALL="C"))
         try:
             os.remove(target)
         except OSError:

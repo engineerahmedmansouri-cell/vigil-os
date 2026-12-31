@@ -184,8 +184,14 @@ class Run(object):
                                         # started from a console, so without
                                         # this one of them will.
                                         start_new_session=True,
+                                        # A secret goes in on stdin; everything
+                                        # else gets an empty one, so a command
+                                        # that asks a question reads end-of-file
+                                        # and stops instead of waiting on the
+                                        # console the install was started from.
                                         stdin=subprocess.PIPE
-                                        if secret_stdin is not None else None)
+                                        if secret_stdin is not None
+                                        else subprocess.DEVNULL)
             except FileNotFoundError:
                 self.failed = {"step": title, "cmd": cmd, "code": 127,
                                "output": "%s is not on this system" % cmd[0]}
