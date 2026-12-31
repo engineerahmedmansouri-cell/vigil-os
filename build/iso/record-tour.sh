@@ -362,14 +362,15 @@ if [ "$STOP_AFTER" != "boot" ]; then
   # evidence - it is being written - so the wait ends when the disk has stopped
   # growing, and a disk that stops below a gigabyte is a run that never wrote.
   log "waiting for the install to finish"
-  # debootstrap downloads first and writes nothing to the disk while it does, so
-  # a flat disk is not a stopped install: the last run was reported as dead at
-  # 502 MB while it was validating packages for the base system. The install is
-  # over when the disk has grown past a gigabyte and then stopped growing - a
-  # VIGIL install writes several - and a disk that stops below that, after four
-  # minutes of no change, is a run that never wrote the system.
+  # The end of the install is read from the installer, not from the picture and
+  # not from the disk. The picture blanks, or sits on a page that is not
+  # scrolling; the disk goes quiet while debootstrap and apt download. Both were
+  # read as "the install stopped" while it was working. The installer writes its
+  # verdict to the system console when the run ends, and that is what this waits
+  # for - with a size check left as the last resort for a run that never gets
+  # there.
   tries=0; grew=0; prev_alloc=""
-  while [ "$(date +%s)" -lt "$(( START + CAP_SECONDS - 900 ))" ]; do
+  while [ "$(date +%s)" -lt "$(( START + CAP_SECONDS - 1800 ))" ]; do
     tries=$(( tries + 1 ))
     if ! kill -0 $QPID 2>/dev/null; then
       log "the guest is gone during the install; its serial log ends:"
@@ -377,6 +378,14 @@ if [ "$STOP_AFTER" != "boot" ]; then
       break
     fi
     shot install-poll
+    # The installer's own verdict, on the console it writes to when the run ends.
+    # Every other signal was wrong: the picture blanks or sits still while the
+    # work continues, and the disk goes quiet while apt downloads. This one is
+    # the installer saying what it did.
+    if grep -q "VIGIL-INSTALL:" serial.log 2>/dev/null; then
+      log "the installer's verdict: $(grep 'VIGIL-INSTALL:' serial.log | tail -1 | tr -d '\r')"
+      break
+    fi
     allocated_mb=$(du -m disk.img 2>/dev/null | cut -f1)
     log "install frame $tries: disk.img ${allocated_mb:-0} MB allocated (was ${prev_alloc:-none})"
     if [ -n "$prev_alloc" ] && [ "${allocated_mb:-0}" = "$prev_alloc" ]; then
@@ -384,12 +393,8 @@ if [ "$STOP_AFTER" != "boot" ]; then
     else
       grew=0
     fi
-    if [ "${allocated_mb:-0}" -ge 1200 ] && [ "$grew" -ge 3 ]; then
-      log "the disk has stopped growing at ${allocated_mb:-0} MB allocated, past the size an install writes"
-      break
-    fi
-    if [ "${allocated_mb:-0}" -lt 1200 ] && [ "$grew" -ge 8 ]; then
-      log "the disk has not grown past ${allocated_mb:-0} MB in four minutes: nothing was written, so this run cannot be a tour"
+    if [ "${allocated_mb:-0}" -lt 1200 ] && [ "$grew" -ge 20 ]; then
+      log "the disk has not grown past ${allocated_mb:-0} MB in ten minutes and the installer has said nothing: nothing was written, so this run cannot be a tour"
       shot last-state
       log "stopping"
       kill $FF 2>/dev/null; sleep 2; kill -9 $FF 2>/dev/null
@@ -404,16 +409,9 @@ if [ "$STOP_AFTER" != "boot" ]; then
   sleep 10; shot wizard-finished
   log "the install is over after $tries frames"
 
-  # The installer keeps its own log, and the only copy of it that survives the
-  # guest is the one written to the serial console. The window shows a viewport;
-  # this shows the whole run, in order, in the artifact.
-  log "copying the installer's own log to the serial console"
-  mon "sendkey ctrl-alt-f3"; sleep 6
-  type_str "$LIVE_USER"; sleep 1; mon "sendkey ret"; sleep 4
-  type_str "$LIVE_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 6
-  type_line "sudo tail -n 80 /var/log/vigil/install-*.log > /dev/ttyS0"; sleep 4
-  type_str "$LIVE_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 10
-  mon "sendkey ctrl-alt-f7"; sleep 4
+  # The installer's own log is in the guest, on a tmpfs that goes with it. Its
+  # last line is on the serial console already: the verdict it writes when the
+  # run ends, which is what this tour waits for above.
 
   # Before rebooting into it, ask the disk itself whether it carries a bootloader.
   # A finished-looking screen is not a verdict: the install can end with a failure

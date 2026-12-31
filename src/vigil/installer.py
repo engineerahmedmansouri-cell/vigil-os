@@ -713,9 +713,25 @@ class Installer(Gtk.Window):
                     self.run._write("VIGIL-INSTALL: " + sentence)
                 except Exception:                # noqa: BLE001
                     pass
+                self._announce(sentence)
             self.next.set_sensitive(True)
             return False
         return True
+
+    def _announce(self, text):
+        """Say the verdict on the system console, not only in the window.
+
+        An install can be started from a console and watched from there, and a
+        machine installed over a serial line has no window to read. Both console
+        devices are tried; a machine with neither is not an error.
+        """
+        line = "VIGIL-INSTALL: %s\n" % text
+        for dev in ("/dev/console", "/dev/ttyS0"):
+            try:
+                with open(dev, "w") as fh:
+                    fh.write(line)
+            except OSError:
+                continue
 
     # -- input -------------------------------------------------------------
     def _on_pick(self, _widget, event, handler, value):
