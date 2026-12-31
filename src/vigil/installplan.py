@@ -280,6 +280,15 @@ MAIN_TOOLS = ["sgdisk", "blockdev", "mkfs.vfat", "mkfs.ext4", "debootstrap",
 # it. These two options answer the prompt in advance and keep our file.
 DPKG_CONF = ["-o", "Dpkg::Options::=--force-confdef",
              "-o", "Dpkg::Options::=--force-confold"]
+# debconf picks its frontend from the environment, and with a controlling
+# terminal it picks dialog. The installer is started from a console on the live
+# stick, so it has one: apt then stops at "Preconfiguring packages ..." with a
+# dialog drawn on a terminal nobody is looking at, and waits there. The first
+# recorded install from the stick sat at exactly that line for forty minutes
+# while the disk stayed at 2236 MB. Every command that can ask a question runs
+# with a frontend that cannot, and with LC_ALL set so the perl locale warnings
+# stop filling the log with noise that is not a fault.
+CHROOT_ENV = ["env", "DEBIAN_FRONTEND=noninteractive", "LC_ALL=C"]
 # dpkg has the same answer as its own switches; -o is an apt option and dpkg
 # rejects it, so the two are separate on purpose.
 DPKG_CONF_DIRECT = ["--force-confdef", "--force-confold"]
@@ -561,8 +570,8 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
          "why": "Read from configs/desktop/packages-desktop.txt, the same file "
                 "the ISO build feeds to its hook. One list, two consumers: the "
                 "live system and the installed one cannot drift apart.",
-         "cmds": [["chroot", "/mnt", "apt-get", "update"],
-                  ["chroot", "/mnt", "apt-get", "install", "-y"]
+         "cmds": [["chroot", "/mnt"] + CHROOT_ENV + ["apt-get", "update"],
+                  ["chroot", "/mnt"] + CHROOT_ENV + ["apt-get", "install", "-y"]
                   + DPKG_CONF + read_packages(tree_root)]},
         {"title": "Install the catalogue's tools, where Debian has them",
          "why": "The catalogue names 96 tools and Debian 13 carries a good part of "
@@ -600,7 +609,8 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
          "cmds": [["mkdir", "-p", "/mnt/var/tmp/vigil-debs"]]
                  + [["cp", os.path.join(deb_dir, n),
                      "/mnt/var/tmp/vigil-debs/" + n] for n in vigil_debs(deb_dir)]
-                 + [["chroot", "/mnt", "dpkg", "-i"] + DPKG_CONF_DIRECT
+                 + [["chroot", "/mnt"] + CHROOT_ENV + ["dpkg", "-i"]
+                    + DPKG_CONF_DIRECT
                     + ["/var/tmp/vigil-debs/" + n for n in vigil_debs(deb_dir)]]},
         {"title": "Check the machine can do what the live image does",
          "why": "Install tests 10 and 40 each ended with a machine that had our "

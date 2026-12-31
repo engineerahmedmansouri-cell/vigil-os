@@ -177,6 +177,13 @@ class Run(object):
                 proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT,
                                         universal_newlines=True, bufsize=1,
+                                        # No controlling terminal: a command
+                                        # that asks a question must fail or take
+                                        # its default, not wait for a terminal
+                                        # nobody is looking at. The installer is
+                                        # started from a console, so without
+                                        # this one of them will.
+                                        start_new_session=True,
                                         stdin=subprocess.PIPE
                                         if secret_stdin is not None else None)
             except FileNotFoundError:
