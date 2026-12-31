@@ -450,6 +450,53 @@ if [ "$STOP_AFTER" != "boot" ]; then
 fi
 
 
+# What the installed system says about its own gate.
+#
+# The tour can photograph a text console for half an hour and learn nothing from
+# it: on 31 December it did exactly that and then typed the password into the
+# console. The machine has written the reason to its own disk, and the disk is
+# here on the host, so the four files that name the failure are read from it
+# instead of guessed at: lightdm's own log, its X server's log, the gate's own
+# log, and Xorg's.
+dump_installed_logs() {
+  local loop root p f
+  loop=$(sudo losetup --find --show --partscan disk.img 2>/dev/null || true)
+  [ -n "$loop" ] || { log "the disk could not be looped, so its logs cannot be read"; return; }
+  root=""
+  for p in "${loop}"p*; do
+    [ -b "$p" ] || continue
+    sudo mkdir -p /mnt/installed-root
+    if sudo mount -o ro "$p" /mnt/installed-root 2>/dev/null; then
+      if [ -d /mnt/installed-root/etc/lightdm ]; then root=/mnt/installed-root; break; fi
+      sudo umount /mnt/installed-root 2>/dev/null
+    fi
+  done
+  if [ -z "$root" ]; then
+    log "no partition on the disk carries /etc/lightdm"
+    sudo losetup -d "$loop" 2>/dev/null
+    return
+  fi
+  log "--- the installed system's own account of the gate"
+  sudo grep -h "greeter-session" "$root"/etc/lightdm/lightdm.conf.d/*.conf 2>/dev/null \
+    | while IFS= read -r f; do log "  told to run: $f"; done
+  for f in /usr/bin/vigil-greeter /usr/share/xgreeters/vigil-greeter.desktop \
+           /usr/bin/lightdm-gtk-greeter /usr/bin/Xorg /usr/lib/xorg/Xorg; do
+    if sudo test -e "$root$f"; then log "  present: $f"; else log "  MISSING: $f"; fi
+  done
+  for f in var/log/lightdm/lightdm.log var/log/lightdm/x-0.log \
+           var/log/vigil/greeter.log var/log/Xorg.0.log; do
+    log "--- $f"
+    if sudo test -s "$root/$f"; then
+      sudo tail -40 "$root/$f" 2>/dev/null | while IFS= read -r p; do log "  $p"; done
+    else
+      log "  (empty or absent)"
+    fi
+  done
+  sudo umount "$root" 2>/dev/null
+  sudo losetup -d "$loop" 2>/dev/null
+  log "--- end of the installed system's own account"
+}
+
 # ------------------------------------------------------------------- phase 3
 # The installed system. The installer reboots into it by itself; the gate is the
 # first thing on screen, and it is the only login card in the story because the
@@ -490,9 +537,14 @@ if [ "$STOP_AFTER" = "tour" ]; then
     log "second guest window $WIN2 at 0,0 1280x800"
   fi
   log "second guest pid $QPID"
+  # The gate draws on VT7, exactly as the live session does, and until something
+  # switches, the machine shows VT1 - a console. Phase 1 learned this; phase 3
+  # never did, and it is the first thing that can make a working gate look dead.
+  sleep 20; mon "sendkey ctrl-alt-f7"
   # the gate is up when something is drawn AND the picture has stopped changing:
   # a boot in progress changes every second, a login card waits.
-  stable=0; prevsig=""; deadline=$(( $(date +%s) + 1500 ))
+  gate_up=0; gate_wait=1500
+  stable=0; prevsig=""; deadline=$(( $(date +%s) + gate_wait ))
   while [ "$(date +%s)" -lt "$deadline" ]; do
     over && break
     shot gate-check
@@ -511,10 +563,28 @@ if [ "$STOP_AFTER" = "tour" ]; then
       stable=0
     fi
     log "boot frame: signature $now, stable $stable"
-    [ "$stable" -ge 2 ] && { log "the gate is drawn and steady"; break; }
+    [ "$stable" -ge 2 ] && { log "the gate is drawn and steady"; gate_up=1; break; }
     prevsig=$now
     sleep 15
   done
+  if [ "$gate_up" -eq 0 ]; then
+    # No orange on that screen means it is a console, not the gate. Install test
+    # 47 typed both passwords into a getty prompt and called a boot log a drawn
+    # login screen; this tour did the same thing on 31 December at 21:47 - it
+    # typed the password at a text console and then photographed a desktop that
+    # was never there, and every still after it was the same console frame. So a
+    # run that never drew the card types nothing. It stops, and the installed
+    # system's own logs go into the record so the reason is named, not guessed.
+    log "the installed system never drew its gate in ${gate_wait}s: not typing a password at a console"
+    shot gate-missing
+    dump_installed_logs
+    log "stopping"
+    kill $FF 2>/dev/null; sleep 2; kill -9 $FF 2>/dev/null
+    mon quit; sleep 2; kill $QPID 2>/dev/null; kill -9 $QPID 2>/dev/null
+    kill $OB $XVFB 2>/dev/null
+    log "done"
+    exit 1
+  fi
   sleep 40; shot gate
   # The card names the machine, not a person: one password field, and the account
   # is the one the installer made. This is the sign-in the video is about.
