@@ -40,7 +40,11 @@ jobs:
   record:
     name: record the image
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # 180, not 120: the install in a TCG guest writes 8.9 GB and then installs
+    # the catalogue's tools one apt call at a time, and the last run was still
+    # working at 72 minutes with the disk growing. The recording is the point;
+    # cutting it off at the end of the install is not.
+    timeout-minutes: 180
     env:
       TAG: ${{ github.event.inputs.tag || '' }}
       STOP_AFTER: ${{ github.event.inputs.stop_after || 'tour' }}
