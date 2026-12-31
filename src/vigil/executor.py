@@ -217,6 +217,12 @@ class Run(object):
     def state_sentence(self, disk, path):
         """The disk's state in plain words, which is the only useful thing to say."""
         if self.ok:
+            if not self.done:
+                # A plan that carried no commands is a refusal, not an install:
+                # installplan says why in its own text. "Written and ready to
+                # boot" here was a lie that an empty run told on screen.
+                return ("Nothing ran: the plan carried no commands, so nothing "
+                        "was written and %s is exactly as it was." % disk)
             return ("Finished. %d commands ran without an error. The machine is "
                     "written and ready to boot." % len(self.done))
         f = self.failed

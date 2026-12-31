@@ -312,9 +312,15 @@ if [ "$STOP_AFTER" != "boot" ]; then
   else
     log "the installer window is on screen"
   fi
-  click 787 199; sleep 3; shot wizard-paths
+  # The wizard is driven from the keyboard, not from the pointer. Three runs
+  # clicked a window that was on screen and nothing happened: no card was picked,
+  # no page advanced, and the install never wrote a byte - disk.img stayed at
+  # 4.0K. The wizard answers the keys a person would use: space picks the focused
+  # card or disk, Enter continues, Enter walks the account fields. So the tour
+  # presses those, and a page that does not change is a run that stops here.
+  mon "sendkey spc"; sleep 3; shot wizard-paths
   if [ "$(sig wizard-paths)" = "$(sig installer-1)" ]; then
-    log "the click changed nothing: the installer is not taking input, so this run cannot be a tour"
+    log "space changed nothing: the installer is not taking input, so this run cannot be a tour"
     shot last-state
     log "stopping"
     kill $FF 2>/dev/null; sleep 2; kill -9 $FF 2>/dev/null
@@ -325,20 +331,22 @@ if [ "$STOP_AFTER" != "boot" ]; then
   fi
 
   log "phase 2b: the wizard"
-  # 01 WHERE: the card for replacing this machine's disk (clicked in the check above)
-  click_next; sleep 4; shot wizard-targets
-  # 02 TARGET: the one disk offered
-  click 787 157; sleep 3; shot wizard-target-picked
-  click_next; sleep 4; shot wizard-account
-  # 03 ACCOUNT: the first field is clicked, the rest are reached with Tab, so a
-  # window a few pixels lower cannot put the text between two fields
-  click 787 210; sleep 1; type_str "vigil"; sleep 1; mon "sendkey tab"; sleep 1
-  type_str "$INSTALL_PASSWORD"; sleep 1; mon "sendkey tab"; sleep 1
+  # 01 WHERE: the first card is the main-system path and it holds the focus when
+  # the page is painted; CONTINUE takes the focus the moment the card is picked.
+  mon "sendkey ret"; sleep 4; shot wizard-targets
+  # 02 TARGET: the one disk offered, then the plan
+  mon "sendkey spc"; sleep 3; shot wizard-target-picked
+  mon "sendkey ret"; sleep 4; shot wizard-account
+  # 03 ACCOUNT: Enter walks the fields, so the text cannot land between two of
+  # them; the last Enter hands the keyboard to BUILD THE PLAN.
+  type_str "vigil"; sleep 1; mon "sendkey ret"; sleep 1
+  type_str "$INSTALL_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 1
   type_str "$INSTALL_PASSWORD"; sleep 2; shot wizard-account-typed
-  click_next; sleep 5; shot wizard-plan
-  # 04 PLAN, then 05 CONFIRM: the disk's own name, typed back
-  click_next; sleep 5; shot wizard-confirm
-  click 787 221; sleep 1; type_str "vda"; sleep 2; shot wizard-token
+  mon "sendkey ret"; sleep 1
+  mon "sendkey ret"; sleep 5; shot wizard-plan
+  # 04 PLAN -> 05 CONFIRM: the plan is read, then the disk's own name typed back
+  mon "sendkey ret"; sleep 5; shot wizard-confirm
+  type_str "vda"; sleep 2; shot wizard-token
   mon "sendkey ret"; sleep 20; shot wizard-running
 
   # The run is real and it is long. It is not timed by a guess: the page is
@@ -362,6 +370,21 @@ if [ "$STOP_AFTER" != "boot" ]; then
     if [ "$stable" -ge 1 ]; then
       log "guest serial ends: $(tail -3 serial.log 2>/dev/null | tr '\n' '|')"
       log "disk.img is $(du -h disk.img 2>/dev/null | cut -f1) allocated"
+      # A picture that has stopped changing is a run that has stopped, not a run
+      # that succeeded: the last one sat on the wizard's first page with disk.img
+      # at 4.0K and looked finished. A real install writes gigabytes, so the disk
+      # is asked, and a tour of an install that never wrote is refused here.
+      allocated_mb=$(du -m disk.img 2>/dev/null | cut -f1)
+      if [ "${allocated_mb:-0}" -lt 1000 ]; then
+        log "the picture stopped changing but disk.img is only ${allocated_mb:-0} MB allocated: nothing was written, so this run cannot be a tour"
+        shot last-state
+        log "stopping"
+        kill $FF 2>/dev/null; sleep 2; kill -9 $FF 2>/dev/null
+        mon quit; sleep 2; kill $QPID 2>/dev/null; kill -9 $QPID 2>/dev/null
+        kill $OB $XVFB 2>/dev/null
+        log "done"
+        exit 1
+      fi
     fi
     [ "$stable" -ge 3 ] && break
     prevsig=$now
@@ -478,17 +501,24 @@ if [ "$STOP_AFTER" = "tour" ]; then
 
   # ------------------------------------------------------------- the launcher
   log "phase 3c: the launcher"
-  click 30 16; sleep 6; shot launcher-open
-  click 30 16; sleep 3; shot launcher-closed
+  # Opened from the keyboard, not the pointer: Super+s is the panel's own
+  # shortcut, and the mark button holds the focus when the panel comes up, so one
+  # press of space opens the launcher the mark opens. The pointer is not used
+  # anywhere in this tour any more - in the live guest it delivered no click to
+  # the window under it, which is how a run recorded a wizard nobody drove.
+  mon "sendkey meta_l-s"; sleep 20; shot security-panel-early
+  mon "sendkey spc"; sleep 8; shot launcher-open
+  if [ "$(sig launcher-open)" = "$(sig security-panel-early)" ]; then
+    log "the launcher did not open on space: the panel is on screen but the popover is not"
+  else
+    log "the launcher opened"
+  fi
+  mon "sendkey esc"; sleep 5; shot launcher-closed
 
   # ------------------------------------------------------- the security panel,
   # the bar's network reading, and the six checks in text
   log "phase 3d: the security panel, the network reading and the six checks"
-  # The panel has a dock entry: the VIGIL mark at the bottom of the dock runs it,
-  # so it is clicked, the way a person opens it. It used to be typed into a
-  # console, where there is no display to draw on, so nothing ever appeared.
-  click 39 547; sleep 25; shot security-panel-early
-  sleep 50; shot security-panel
+  sleep 40; shot security-panel
   mon "sendkey esc"; sleep 4
   # The bar reads NET from the interfaces, so it only has a rate to show while
   # bytes are moving: a file is pulled over the NIC and the bar is photographed

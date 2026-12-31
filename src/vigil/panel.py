@@ -275,6 +275,11 @@ def main():
     win.connect("destroy", Gtk.main_quit)
     win.show_all()
     win.refresh()
+    # The keyboard lands on the mark, which is the one control this window opens
+    # with: the panel is reachable by shortcut (Super+s), and once it is up a
+    # press of space has to be able to open the launcher without hunting for it
+    # with Tab.
+    win.mark_btn.grab_focus()
     Gtk.main()
     return 0
 

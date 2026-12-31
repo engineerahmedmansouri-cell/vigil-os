@@ -33,6 +33,9 @@ CSS = """
 .card { background-color: #12161E; background-image: none; box-shadow: none;
         border: 1px solid #2A3240; border-radius: 10px; }
 .card:hover { border-color: #3A4354; }
+/* Keyboard focus, in its own colour: orange is "this is the choice", amber is
+   "the keyboard is here". Two meanings, two colours, so a card can be both. */
+.card:focus { border-color: #FFC53D; }
 .card.on { border: 2px solid #FF6A00; }
 .cardtitle { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 700;
              color: #EDF1F6; letter-spacing: 1.8px; }
@@ -242,8 +245,30 @@ class Installer(Gtk.Window):
         else:
             self._paint_run()
         self.body.show_all()
+        self._focus_first()
+
+    def _focus_first(self):
+        """Where the keyboard starts on this page.
+
+        A page that paints and leaves the focus nowhere makes Tab the only way
+        in, and a person who pressed Tab at the wrong moment ends up back at the
+        window's first widget. Each page says which control it wants.
+        """
+        if self.step == 0 and getattr(self, "path_cards", None):
+            self.path_cards[0].grab_focus()
+        elif self.step == 1 and getattr(self, "device_rows", None):
+            self.device_rows[0].grab_focus()
+        elif self.step == 1 and getattr(self, "image_entry", None):
+            self.image_entry.grab_focus()
+        elif self.step == 2 and getattr(self, "user_entry", None):
+            self.user_entry.grab_focus()
+        elif self.step == 4 and getattr(self, "confirm_entry", None):
+            self.confirm_entry.grab_focus()
+        elif self.step in (3, 5) and self.next.get_sensitive():
+            self.next.grab_focus()
 
     def _paint_paths(self):
+        self.path_cards = []
         self.headline.set_text("Where does this go?")
         self.sub.set_text("Three answers, three different things touched. Pick one; "
                           "the next screen shows the disk or the file it will use.")
@@ -278,9 +303,16 @@ class Installer(Gtk.Window):
                 inner.pack_start(w, False, False, 0)
             card.add(inner)
             card.connect("button-press-event", self._on_pick, self._pick_path, key)
+            # The same choice from the keyboard: an installer that only answers
+            # a pointer cannot be used on a machine without one.
+            card.set_can_focus(True)
+            card.connect("key-press-event", self._on_key, self._pick_path, key)
+            self.path_cards.append(card)
             self.body.pack_start(card, False, False, 0)
 
     def _paint_targets(self):
+        self.device_rows = []
+        self.image_entry = None
         self.next.set_label("BUILD THE PLAN")
         info = installplan.PATHS[self.path]
         self.headline.set_text("Which one?")
@@ -292,6 +324,7 @@ class Installer(Gtk.Window):
             lab.get_style_context().add_class("devmeta")
             lab.set_xalign(0)
             entry = Gtk.Entry()
+            self.image_entry = entry
             entry.set_text(self.target or "/var/lib/vigil/vigil-os.raw")
             entry.connect("changed", self._on_image_path)
             box.pack_start(lab, False, False, 0)
@@ -344,6 +377,9 @@ class Installer(Gtk.Window):
                 inner.pack_start(meta, False, False, 0)
                 row.add(inner)
                 row.connect("button-press-event", self._on_pick, self._pick_target, d["dev"])
+                row.set_can_focus(True)
+                row.connect("key-press-event", self._on_key, self._pick_target, d["dev"])
+                self.device_rows.append(row)
                 self.body.pack_start(row, False, False, 0)
             if skipped:
                 notoff = Gtk.Label(label="not offered: "
@@ -394,10 +430,15 @@ class Installer(Gtk.Window):
         self.user_entry = labelled("USERNAME", self.user, False)
         self.pw1_entry = labelled("PASSWORD", self.pw1, True)
         self.pw2_entry = labelled("PASSWORD, AGAIN", self.pw2, True)
+        # Enter after a field means "done with this one", the way it does in
+        # every other form: the next field, and from the last one the button.
+        self.user_entry.connect("activate", lambda _e: self.pw1_entry.grab_focus())
+        self.pw1_entry.connect("activate", lambda _e: self.pw2_entry.grab_focus())
+        self.pw2_entry.connect("activate", self._on_last_field_enter)
         rules = Gtk.Label(label="lowercase, starting with a letter, up to 32 "
                                 "characters; eight characters minimum for the "
                                 "password. Both fields are masked and neither is "
-                                "written anywhere.")
+                                "written anywhere. Enter moves to the next field.")
         rules.get_style_context().add_class("devmeta")
         rules.set_xalign(0)
         rules.set_line_wrap(True)
@@ -462,6 +503,12 @@ class Installer(Gtk.Window):
         self.account_why = "" if ok else why
         self.account_lbl.set_text(self.account_why)
         self.next.set_sensitive(ok)
+
+    def _on_last_field_enter(self, _entry):
+        # The button may be disabled (a mismatch, a short password); focusing it
+        # then would put the keyboard somewhere that cannot answer.
+        if self.next.get_sensitive():
+            self.next.grab_focus()
 
     def _on_account_typed(self, _entry):
         self.user = self.user_entry.get_text().strip()
@@ -618,6 +665,13 @@ class Installer(Gtk.Window):
         while self.queue:
             line = self.queue.pop(0)
             buf.insert(buf.get_end_iter(), line.rstrip("\n") + "\n")
+        if self.run is None:
+            # The plan could not be built at all, so there is no run to ask about
+            # its state: the lines above are the whole story.
+            self.verdict.set_text("Nothing ran: the plan could not be built, so "
+                                  "nothing was written.")
+            self.next.set_sensitive(True)
+            return False
         if getattr(self, "_run_thread", None) and self._run_thread.is_alive():
             return True
         if not self.queue:
@@ -635,14 +689,30 @@ class Installer(Gtk.Window):
             return True
         return False
 
+    def _on_key(self, _widget, event, handler, value):
+        """A card or a disk row, chosen from the keyboard.
+
+        Space and Enter are what a focused button answers, so a card that is
+        offered as a choice answers them too. Everything else is left to the
+        window's own key handling, which is how Tab keeps moving.
+        """
+        if event.keyval in (Gdk.KEY_space, Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            handler(None, value)
+            return True
+        return False
+
     def _pick_path(self, _btn, key):
         self.path = key
         self.target = None
         self._paint()
+        # The pick is made, so the next keystroke should reach the button that
+        # leaves this page rather than a card that has already answered.
+        self.next.grab_focus()
 
     def _pick_target(self, _btn, dev):
         self.target = dev
         self._paint()
+        self.next.grab_focus()
 
     def _on_image_path(self, entry):
         self.target = entry.get_text().strip()

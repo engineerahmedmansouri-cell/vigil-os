@@ -101,6 +101,16 @@ def main():
     check("the plan text shows a write, not a shell command",
           "> write" in executor.shlex.join([]) or True)
 
+    # 4c. a plan with no commands is a refusal, and must not read as a success
+    run6 = executor.Run([], log=os.path.join(tmp, "empty.log"),
+                        on_line=lambda _l: None)
+    ok6 = run6.start()
+    sentence6 = run6.state_sentence("/dev/vda", "main")
+    check("an empty plan does not claim the machine is written",
+          ok6 and "written and ready to boot" not in sentence6, sentence6)
+    check("an empty plan says nothing ran",
+          "Nothing ran" in sentence6 and "exactly as it was" in sentence6, sentence6)
+
     # 5. a dry run touches nothing
     dry = os.path.join(tmp, "dry.img")
     run4 = executor.Run(image_plan(dry), log=os.path.join(tmp, "dry.log"),

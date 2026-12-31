@@ -60,7 +60,10 @@ class BarAndDockShip(unittest.TestCase):
     def test_the_install_loop_is_the_one_that_runs(self):
         # the loop copies from $KIT/src/bin into /usr/local/bin, which is the
         # first directory the session's find_bin looks in
-        self.assertIn('for b in vigil-bar vigil-dock; do', self.build)
+        # the loop copies the bar and the dock (and the installer, which the
+        # stick needs); the assertion is that both are in it, not that the list
+        # has stayed exactly two long
+        self.assertIn('for b in vigil-bar vigil-dock', self.build)
         self.assertIn('install -m 0755 "/opt/vigil/py/$b" "/usr/local/bin/$b"', self.build)
 
     def test_the_session_clears_the_stock_panel_after_xfconfd_is_up(self):
