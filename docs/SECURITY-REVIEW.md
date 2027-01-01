@@ -71,11 +71,16 @@ config.
 
 **Next step:** the same `sudo ss -ltnp` is now part of the recorded tour, whose
 machine does have a NIC, and the still it leaves on tty2 names the process behind
-55303. Then either that service is bound to loopback or it is turned off. mDNS is
-a separate decision: it is what makes `hostname.local` resolve on a LAN, and a
-machine that does not need that should not run it. Nothing is being removed
-before the owner's word - disabling a service that works is a change to what the
-machine does, not a hardening default.
+55303. Once it is named, the choice is between binding it to loopback and turning
+it off.
+
+**Decision on mDNS (avahi, 5353): it stays.** Disabling it would change what the
+machine does - it is how a VIGIL machine is found on a LAN and how printers are
+discovered - and turning off a working service is not a hardening default, it is
+a functional decision that belongs to the owner. What makes it safe today is the
+firewall: `policy drop` on input, so nothing can reach that socket from another
+machine. This is a recorded choice, not an oversight, and it should be revisited
+if the firewall policy ever loosens.
 
 ### S3. No disk encryption — a decision, not a defect
 
@@ -85,16 +90,22 @@ LUKS is the largest remaining gap in the product, and `docs/TESTING.md` records
 it as ISO test I6, not run. It is not a silent failure: an installed machine says
 so on the panel from the first boot.
 
-### S4. MAC randomisation cannot be confirmed on a virtual NIC — open, low
+### S4. MAC randomisation is not enabled — a recorded choice, low
 
 The check reads the interface's permanent address and refuses to claim
 randomisation it cannot see. On the emulated NIC there is no permanent address,
 so the answer is UNKNOWN, which is honest. On real hardware the check has
 something to read. The gap that remains: nothing in the image *enables*
 randomisation. `NetworkManager` supports `wifi.cloned-mac-address=random` and
-`ethernet.cloned-mac-address=random`; setting them is a policy decision about
-what breaks (DHCP reservations, captive portals), so it is written here rather
-than done.
+`ethernet.cloned-mac-address=random`.
+
+**Decision: not enabled by default.** Randomising the MAC changes what the
+machine looks like to every network it joins - DHCP reservations stop matching,
+captive portals re-prompt, MAC-filtered networks refuse it - and that is a
+functional choice about how the machine is used, not a hardening default to apply
+on the owner's behalf. The check reports UNKNOWN rather than claiming a
+randomisation that is not configured, and the two NetworkManager keys above are
+the whole of the change for an owner who wants it.
 
 ### S5. Six updates available on a fresh install — by design, reported
 
