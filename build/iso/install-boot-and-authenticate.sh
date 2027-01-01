@@ -260,6 +260,13 @@ grep -aiE 'vigil-greeter|lightdm|greeter|session|demo auth|password' installed-s
 
 sleep 30
 shoot installed-final
+
+# The glass, on the installed machine, while this boot's QEMU is still alive.
+# It has to be here and not in the networked section below: that section runs
+# after `kill $QPID`, so its monitor answers nothing and its photographs were
+# never written (run 53204033551 said so in as many words).
+glass_stills || true
+
 echo "--- serial tail:"; tail -40 installed-serial.log || true
 
 kill $QPID 2>/dev/null || true; sleep 3; kill -9 $QPID 2>/dev/null || true
@@ -484,10 +491,6 @@ if [ "$fail" -ne 0 ]; then
 fi
 echo "the gate was on screen, it was ours, and the right password started a session for the account the installer made"
 
-# The stills are taken here, on this boot, because this is the boot where the
-# photographs have always come out. The networked boot below takes its own, and
-# on 1 January it produced none of them.
-glass_stills || true
 
 # On a machine that has a network, say what is listening on every interface and
 # which program owns it. The panel reports the sockets and cannot name them: an
