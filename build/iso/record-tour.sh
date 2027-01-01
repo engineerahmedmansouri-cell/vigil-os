@@ -407,7 +407,23 @@ if [ "$STOP_AFTER" != "boot" ]; then
     sleep 30
   done
   sleep 10; shot wizard-finished
-  log "the install is over after $tries frames"
+  if grep -q "VIGIL-INSTALL:" serial.log 2>/dev/null; then
+    log "the install is over after $tries frames"
+  else
+    # The loop above ends when the recording's own clock runs out. That is not
+    # the installer finishing: on 1 January the tour stopped here at 30 frames
+    # while dpkg was still unpacking firmware, and the next line called it a
+    # finished install that left no boot loader. A run that ran out of time says
+    # so, and stops; it does not photograph a desktop that was never installed.
+    log "the recording ran out of time after $tries frames and the installer never wrote VIGIL-INSTALL: this is not a finished install"
+    shot install-out-of-time
+    log "stopping"
+    kill $FF 2>/dev/null; sleep 2; kill -9 $FF 2>/dev/null
+    mon quit; sleep 2; kill $QPID 2>/dev/null; kill -9 $QPID 2>/dev/null
+    kill $OB $XVFB 2>/dev/null
+    log "done"
+    exit 1
+  fi
 
   # The installer's own log is in the guest, on a tmpfs that goes with it. Its
   # last line is on the serial console already: the verdict it writes when the

@@ -21,9 +21,12 @@ on:
         required: false
         default: ''
       cap_seconds:
+        # The install alone is over twenty minutes in an emulated VM: it unpacks
+        # the whole tool catalogue. At 3000 s the tour stopped mid-install on
+        # 1 January and called the result a finished install (run 53170349051).
         description: 'hard limit on the recording, in seconds'
         required: false
-        default: '3000'
+        default: '5400'
       mode:
         description: 'image (boot the ISO) or apps (the same programs on this runner)'
         required: false
