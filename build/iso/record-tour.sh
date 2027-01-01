@@ -633,6 +633,13 @@ if [ "$STOP_AFTER" = "tour" ]; then
   # and the six checks in full, in text, where every line can be read
   mon "sendkey ctrl-alt-f2"; sleep 4
   type_line "timeout 60 vigil checks"; sleep 45; shot tty2-checks
+  # and who is listening on every interface, with the process named. The panel
+  # reports four sockets and cannot say what owns them: an ordinary session sees
+  # only its own processes. sudo asks for the password on the terminal and does
+  # not echo it, so this shows the answer and nothing secret.
+  type_line "sudo ss -ltnp"; sleep 6
+  type_str "$INSTALL_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 10
+  shot tty2-listeners
 fi
 
 # ------------------------------------------------------------------- the end

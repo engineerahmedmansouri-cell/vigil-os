@@ -58,8 +58,19 @@ ICMP accepted, and `policy drop` on forward. So these sockets are not reachable
 from another machine unless the owner adds a rule. It is still a listener on all
 interfaces on a machine that ships a firewall, and the panel says so.
 
-**Next step:** the proof harness now runs `ss -ltnp` as root on the booted
-machine and prints it to the serial console, which names the process behind
+**Measured since:** the install proof now boots the installed machine with
+`ss -ltnp` as root and prints it to the serial console (install-test run
+53111296306). That boot has no network device, and it shows exactly one listener:
+
+    LISTEN 0 4096 127.0.0.1:9050 0.0.0.0:* users:(("tor",pid=768,fd=6))
+
+So neither of the two all-interface sockets exists without an interface: they are
+something that binds when a NIC comes up. Tor, on the other hand, is on loopback
+where it belongs, and that is now a measured fact rather than a reading of its
+config.
+
+**Next step:** the same `sudo ss -ltnp` is now part of the recorded tour, whose
+machine does have a NIC, and the still it leaves on tty2 names the process behind
 55303. Then either that service is bound to loopback or it is turned off. mDNS is
 a separate decision: it is what makes `hostname.local` resolve on a LAN, and a
 machine that does not need that should not run it. Nothing is being removed
