@@ -69,10 +69,25 @@ something that binds when a NIC comes up. Tor, on the other hand, is on loopback
 where it belongs, and that is now a measured fact rather than a reading of its
 config.
 
-**Next step:** the same `sudo ss -ltnp` is now part of the recorded tour, whose
-machine does have a NIC, and the still it leaves on tty2 names the process behind
-55303. Once it is named, the choice is between binding it to loopback and turning
-it off.
+**The networked boot did not settle it (1 January).** The boot with a NIC
+(install-test run 53141156064) printed the same table to the serial console, and
+the console cut it off two rows in: a kernel journal line took over mid-table and
+the capture ended. What that log proves is that the first row is tor on
+`127.0.0.1:9050`, loopback only. It does not name 5353 or 55303, and a table that
+stops early must not be read as a machine with one socket.
+
+The same boot does show `avahi-daemon.service` starting, which is consistent with
+5353 being mDNS, but "consistent with" is not a reading of the socket's owner.
+
+**Fixed so the next run answers it.** The proof unit now writes the full
+`ss -ltnup` to `/var/log/vigil-listeners.txt` inside the installed system, and the
+workflow mounts that disk read-only after the VM stops and copies the file out
+(`build/iso/name-listeners.sh` reads it and warns when it has to fall back to the
+console). The serial console is a copy of the truth that can be truncated; the
+file on the disk is not.
+
+**Still open:** 55303 is not named yet, and the choice for it - bind to loopback
+or turn it off - waits on that name. The next install-test run carries the file.
 
 **Decision on mDNS (avahi, 5353): it stays.** Disabling it would change what the
 machine does - it is how a VIGIL machine is found on a LAN and how printers are

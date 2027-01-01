@@ -355,6 +355,12 @@ jobs:
             bash "$GITHUB_WORKSPACE/build/iso/install-boot-and-authenticate.sh" "$W"
 
       - name: Name the listeners
+        # The serial console is the wrong place to read a table from: the dump in
+        # run 53141156064 was cut off by a journal line two rows in, so that run
+        # proved tor was first, not what else was listening. The proof unit now
+        # writes the same listing to /var/log/vigil-listeners.txt inside the
+        # installed system, and name-listeners.sh mounts that disk read-only and
+        # takes the file out. The script, not this step, owns the mount.
         if: always()
         shell: bash
         run: |

@@ -57,7 +57,7 @@ Description=write what failed to the serial console
 After=basic.target
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'exec >/dev/ttyS0 2>&1; echo === vigil proof diag; systemctl --failed --no-pager; systemctl status systemd-logind --no-pager -l; journalctl -b -u systemd-logind --no-pager | tail -40; journalctl -b -p warning --no-pager | tail -30; ls -l /etc/machine-id /run/systemd/seats; cat /etc/machine-id; echo === the panel firewall snapshot; ls -l /run/vigil; cat /run/vigil/firewall.snapshot-at; head -20 /run/vigil/firewall.ruleset; echo === listening sockets, with the process that owns each; ss -ltnp'
+ExecStart=/bin/sh -c 'exec >/dev/ttyS0 2>&1; echo === vigil proof diag; systemctl --failed --no-pager; systemctl status systemd-logind --no-pager -l; journalctl -b -u systemd-logind --no-pager | tail -40; journalctl -b -p warning --no-pager | tail -30; ls -l /etc/machine-id /run/systemd/seats; cat /etc/machine-id; echo === the panel firewall snapshot; ls -l /run/vigil; cat /run/vigil/firewall.snapshot-at; head -20 /run/vigil/firewall.ruleset; echo === listening sockets, with the process that owns each; ss -ltnp; ss -ltnup > /var/log/vigil-listeners.txt 2>&1; echo === written by vigil-proof-diag >> /var/log/vigil-listeners.txt; date -Is >> /var/log/vigil-listeners.txt'
 UNIT
     sudo tee /mnt/vigil-proof/etc/systemd/system/vigil-proof-diag.timer >/dev/null <<'TIMER'
 [Unit]
