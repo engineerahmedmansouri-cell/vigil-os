@@ -804,6 +804,18 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                 "empty file is only populated by a boot that gets that far.",
          "cmds": [["chroot", "/mnt", "systemd-machine-id-setup"],
                   ["chroot", "/mnt", "systemctl", "enable", "systemd-logind.service"]]},
+        {"title": "Let the panel read the firewall",
+         "why": "The firewall check cannot read the live ruleset without "
+                "CAP_NET_ADMIN, so the image writes a copy of it at boot and the "
+                "check reads the copy. The unit that writes it is in "
+                "configs/desktop and build-iso.sh enables it in the live image - "
+                "and the installer copied the file without enabling it, so on an "
+                "installed machine the unit existed and never ran, and the "
+                "firewall check could only ever answer UNKNOWN. A check that "
+                "cannot pass is a lie pointing the other way: it tells the owner "
+                "nothing is wrong with a firewall nobody measured.",
+         "cmds": [["chroot", "/mnt", "systemctl", "enable",
+                   "vigil-firewall-snapshot.service"]]},
         bootloader_step(disk, efi, boot_why),
     ]
     # The account is made before the tree goes on, so the first thing the new

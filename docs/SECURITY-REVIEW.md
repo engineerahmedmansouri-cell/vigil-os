@@ -1,0 +1,137 @@
+# Security review, 1 January 2027
+
+A review of what VIGIL OS actually does on a machine, written from evidence
+produced by the machine. Every "measured" line below quotes output that exists in
+a CI artifact; the run is named. Anything not reviewed is listed at the end, so
+that nothing here reads as a clearance it did not give.
+
+**Reviewed:** the installed system from record run 53074306052 (commit 546e5ad,
+image `iso-20270101-0152`) and the repository at commit 546e5ad.
+
+## How this was measured
+
+The image's own six checks, run on an installed machine as the ordinary user,
+not as root. That is the same path the owner takes, and it is the path that has
+to be right. The panel's own verdict on that machine:
+
+| Check | State it reported | What it was reading |
+|---|---|---|
+| Disk encryption | ACTION - "no encrypted block device is mounted" | `/sys` and `/proc/self/mountinfo`; no LUKS on that install |
+| Firewall | UNKNOWN - "ruleset needs root to read", "no snapshot from this boot is readable at /run/vigil/firewall.ruleset" | the snapshot file, which was not there |
+| Tor routing | OK - "tor service is active" | the unit's own state |
+| MAC address | UNKNOWN - "enp0s2 is 52:54:00:12:34:56", "driver exposes no permanent address, so randomisation cannot be confirmed" | the interface's permanent address |
+| Listening ports | ACTION - "4 listening on all interfaces: 0.0.0.0:5353, 0.0.0.0:55303, [::]:5353, [::]:55303" | `ss -ltn` |
+| Security updates | ACTION - "6 upgrades available (lists 2027-01-01 02:30)" | the apt lists' age and the upgradable count |
+
+The machine also ran `vigil checks` in text on the console, which printed the
+same six with `warn`/`ok`/`unknown` in the first column.
+
+## Findings
+
+### S1. The firewall check could never pass on an installed machine — fixed
+
+The check cannot read the live ruleset without `CAP_NET_ADMIN`, so the image
+writes a readable copy at boot and the check reads the copy. The unit that writes
+it, `vigil-firewall-snapshot.service`, is shipped in `configs/desktop` and
+`build/iso/build-iso.sh` enables it in the **live** image. The installer copied
+the unit file onto the machine and never enabled it, so on every installed
+machine the unit existed, never ran, and the firewall check could only ever say
+UNKNOWN - "it could not measure", which an owner reads as "nothing is wrong".
+
+That is a check that cannot pass, and it is the same class of defect as a check
+that always passes: the panel was telling the owner something it had not
+measured.
+
+**Fixed:** the install plan now runs `systemctl enable
+vigil-firewall-snapshot.service` in the target, and
+`tests/test_installplan.py` asserts the step is in the plan. The next install
+test also prints, from the booted machine, `ls -l /run/vigil` and the head of the
+snapshot, so the fix is proved by the machine rather than by the plan.
+
+### S2. Two services listen on every interface — open
+
+`0.0.0.0:5353` is mDNS (`avahi-daemon`). `0.0.0.0:55303` is not identified yet.
+
+What limits it: the shipped firewall policy (`configs/desktop/etc/nftables.conf`)
+is `policy drop` on input with only `ct state established,related`, `iif lo` and
+ICMP accepted, and `policy drop` on forward. So these sockets are not reachable
+from another machine unless the owner adds a rule. It is still a listener on all
+interfaces on a machine that ships a firewall, and the panel says so.
+
+**Next step:** the proof harness now runs `ss -ltnp` as root on the booted
+machine and prints it to the serial console, which names the process behind
+55303. Then either that service is bound to loopback or it is turned off. mDNS is
+a separate decision: it is what makes `hostname.local` resolve on a LAN, and a
+machine that does not need that should not run it. Nothing is being removed
+before the owner's word - disabling a service that works is a change to what the
+machine does, not a hardening default.
+
+### S3. No disk encryption — a decision, not a defect
+
+The installer writes a plain ext4 root. The panel reports it as ACTION with the
+reason ("the running system's storage is not encrypted") rather than hiding it.
+LUKS is the largest remaining gap in the product, and `docs/TESTING.md` records
+it as ISO test I6, not run. It is not a silent failure: an installed machine says
+so on the panel from the first boot.
+
+### S4. MAC randomisation cannot be confirmed on a virtual NIC — open, low
+
+The check reads the interface's permanent address and refuses to claim
+randomisation it cannot see. On the emulated NIC there is no permanent address,
+so the answer is UNKNOWN, which is honest. On real hardware the check has
+something to read. The gap that remains: nothing in the image *enables*
+randomisation. `NetworkManager` supports `wifi.cloned-mac-address=random` and
+`ethernet.cloned-mac-address=random`; setting them is a policy decision about
+what breaks (DHCP reservations, captive portals), so it is written here rather
+than done.
+
+### S5. Six updates available on a fresh install — by design, reported
+
+The image is built from the trixie archive at build time, and the archive moves.
+The panel reports the count and the age of the lists instead of claiming the
+machine is current. `unattended-upgrades` is installed and enabled in the live
+image; the installed machine gets the package from `packages-desktop.txt`, and
+the timer was visible in the boot log (`apt-daily.timer`, `apt-daily-upgrade.timer`).
+
+### S6. The account password — reviewed, sound
+
+- It is never a command-line argument. `passwd` reads it on stdin, so it does not
+  appear in a process list.
+- The executor keeps a list of secrets and scrubs them out of every line it
+  prints, so the password cannot reach the run log or the screen even if a
+  program echoes it.
+- The account is in `sudo` and root has no password of its own: one password, and
+  sudo asks for it. There is no autologin on an installed machine - autologin
+  exists only on the live stick, by design.
+- The installer refuses a password under eight characters and says why.
+
+### S7. The package repository — signed, and the key is not in git
+
+`build/sign-repo.sh` signs `InRelease` and `Release.gpg` and verifies the result
+with `gpgv`; `build-iso.sh` refuses to build an image on a repository whose
+signature does not verify. The private key has never been committed (only the
+public keyring is in the tree).
+
+**Consequence worth naming:** because the private key is not kept anywhere, a
+rebuilt repository is signed with a **new** key. The image from 1 January 2027
+carries archive key `F2BFD410F6FC325FC35F8AF72CECB37A7B5CF78B`, which is not the
+key the December images carried. Anyone who pinned the old key would reject the
+new repository. Nothing consumes the repository remotely today - the debs travel
+inside the ISO - so this is a note for the day it is published.
+
+## Not reviewed
+
+- The tool catalogue's individual programs (97 entries) - installed, launched,
+  not audited. `vigil-hexstrike-check` starts HexStrike and reads its listening
+  sockets; that one path was reviewed, the rest were not.
+- The kernel's own attack surface, sysctl hardening, and module blacklists.
+- Anything on real hardware: every measurement above is from a virtual machine.
+- The browser profile and the first-run window's content.
+- Network-facing services under load, and Wi-Fi (no radio in the test machine).
+
+## What this review changed
+
+1. The install plan enables `vigil-firewall-snapshot.service` (S1), with a test.
+2. The install proof now prints the firewall snapshot and `ss -ltnp` from the
+   booted machine, so the next review starts from evidence rather than a
+   question.

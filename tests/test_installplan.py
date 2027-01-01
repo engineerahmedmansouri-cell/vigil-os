@@ -55,8 +55,8 @@ class MainPathRefusesBeforeWriting(unittest.TestCase):
         # partition, filesystems, base, fstab, account, tree, the chroot's
         # kernel filesystems, packages, the tools Debian does not package, our
         # packages, the check that the machine can do what the live image does,
-        # identity, bootloader
-        self.assertEqual(14, len(result["steps"]))
+        # identity, the panel's firewall snapshot, bootloader
+        self.assertEqual(15, len(result["steps"]))
         titles = [st["title"] for st in result["steps"]]
         self.assertIn("Put VIGIL's own packages on it", titles)
         self.assertIn("Put the tools Debian does not package on it", titles)
@@ -189,6 +189,14 @@ class TheBootloaderMatchesTheFirmware(unittest.TestCase):
             if isinstance(c, list):
                 out.append(" ".join(str(x) for x in c))
         return out
+
+    def test_the_panel_can_read_the_firewall_on_an_installed_machine(self):
+        # The unit is copied onto the machine either way. Only an enabled unit
+        # writes /run/vigil/firewall.ruleset, and without that file the panel's
+        # firewall check answers UNKNOWN for the life of the machine.
+        flat = self.flatten(self.commands(True))
+        self.assertTrue(any("systemctl enable vigil-firewall-snapshot.service" in c
+                            for c in flat), flat)
 
     def test_a_uefi_machine_gets_the_efi_bootloader(self):
         flat = self.flatten(self.commands(True))

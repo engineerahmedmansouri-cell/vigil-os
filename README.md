@@ -96,14 +96,18 @@ src/vigil/      panel, launcher, security checks, installer, planner, executor, 
 build/          package build, signed apt repository, ISO build and verification
 configs/        desktop, live session and lightdm configuration
 tests/          unit suite, run with python3 -m unittest discover -s tests
-docs/           architecture, decisions, installer, testing, and the screenshots
+docs/           architecture, decisions, installer, testing, the security review, and the screenshots
 ```
 
 ## Status
 
 Working today: the live image boots, and the top of the screen is our own bar - the mark, four workspaces, the clock, live cpu / mem / swap / net readings and the security state - with our dock at the left edge. The boot test fails a run where the top thirty pixels are one flat colour, where the bar's own window does not say it is mapped, or where there is no desktop under it, so this is a claim a machine checks rather than a photograph to be trusted. The launcher opens from the logo and runs tools, the security panel reports real measurements, the packages build and the repository verifies, and the unit suite runs in CI.
 
-In progress: the installer on a real machine (it is measured end to end on a disk image inside QEMU, not on hardware), the remaining catalogue tools, a network panel inside the system, and moving the base packages forward to cut open CVEs.
+The installer installs to a disk from its own window, reboots into the disk it wrote and reaches the sign-in gate, and that is measured on two disks in one run - one for a UEFI machine and one for a BIOS machine - where the right password starts a session for the account the installer made (`install-test` run 53094089555). The whole story is also recorded from the screen, once, with no cuts except the hour the install takes: boot, installer, reboot, sign-in, desktop, launcher, security panel, the six checks in text. Nothing in that recording is a mock-up; the file is sent on request because it is 4 MB of video, not because it is staged.
+
+In progress: the installer on real hardware (everything above is measured on a disk image inside QEMU), the remaining catalogue tools, a network panel inside the system, and moving the base packages forward to cut open CVEs.
+
+`docs/SECURITY-REVIEW.md` records what the six checks actually reported on an installed machine, what each finding means, and which ones are still open. It is a review, not a clearance: it lists what it did not look at.
 
 Not measured at all: Wi-Fi. There is no wireless card here and QEMU does not emulate one, so the Wi-Fi path has never been run against real hardware. It says so here rather than showing a tick it did not earn.
 
