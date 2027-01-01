@@ -20,6 +20,15 @@ on:
         description: 'boot, or installer (empty = the whole story)'
         required: false
         default: ''
+      video:
+        # The capture costs more than it looks: with ffmpeg encoding 1280x800 at
+        # 8 fps the catalogue install took 53 minutes and still had not finished,
+        # against about twenty without it. A run that exists for the stills turns
+        # the video off.
+        description: 'on records the screen, off takes the stills only'
+        type: choice
+        default: 'on'
+        options: [on, off]
       cap_seconds:
         # The install alone is over twenty minutes in an emulated VM: it unpacks
         # the whole tool catalogue. At 3000 s the tour stopped mid-install on
@@ -51,7 +60,8 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || '' }}
       STOP_AFTER: ${{ github.event.inputs.stop_after || 'tour' }}
-      CAP_SECONDS: ${{ github.event.inputs.cap_seconds || '3000' }}
+      CAP_SECONDS: ${{ github.event.inputs.cap_seconds || '5400' }}
+      NO_VIDEO: ${{ github.event.inputs.video == 'off' && '1' || '0' }}
       PROBE_INPUT: ${{ github.event.inputs.probe_input || '' }}
       MODE: ${{ github.event.inputs.mode || 'image' }}
 

@@ -65,11 +65,20 @@ log "disk.img created (raw, 20G sparse)"
 log "host space: $(df -h --output=avail . | tail -1) free, host memory: $(free -m | awk '/Mem:/{print $7" MB available"}')"
 
 # --------------------------------------------------------------- the recorder
-ffmpeg -nostdin -y -loglevel warning \
-  -f x11grab -framerate 8 -video_size 1280x800 -i :99.0 \
-  -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p raw.mkv >ffmpeg.log 2>&1 & FF=$!
-sleep 2
-kill -0 $FF 2>/dev/null || { log "ffmpeg died at start:"; tail -5 ffmpeg.log; }
+# NO_VIDEO=1 skips the capture and keeps the stills. The capture is not free: on
+# 1 January the install took 53 minutes with ffmpeg encoding the whole screen and
+# had still not finished, where the same install takes about twenty on a runner
+# with nothing else on it. A run that only needs the photographs says so.
+FF=0
+if [ "${NO_VIDEO:-0}" = "1" ]; then
+  log "recording skipped (NO_VIDEO=1): the stills are still taken"
+else
+  ffmpeg -nostdin -y -loglevel warning \
+    -f x11grab -framerate 8 -video_size 1280x800 -i :99.0 \
+    -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p raw.mkv >ffmpeg.log 2>&1 & FF=$!
+  sleep 2
+  kill -0 $FF 2>/dev/null || { log "ffmpeg died at start:"; tail -5 ffmpeg.log; }
+fi
 
 mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true; }
 shot() {
