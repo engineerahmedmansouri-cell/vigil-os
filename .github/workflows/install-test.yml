@@ -358,15 +358,8 @@ jobs:
         if: always()
         shell: bash
         run: |
-          set -uo pipefail
-          W="$RUNNER_TEMP/install-test"
-          echo "--- who is listening on the installed machine, with a network:"
-          sed -n '/=== listening sockets/,/^$/p' "$W/installed-serial-net.log" 2>/dev/null | head -20 \
-            || echo "  (no serial log from the networked boot)"
-          if ! grep -q 'LISTEN' "$W/installed-serial-net.log" 2>/dev/null; then
-            echo "::error::the networked boot printed no listening sockets, so nothing was named"
-            exit 1
-          fi
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/build/iso/name-listeners.sh" "$RUNNER_TEMP/install-test"
 
       - name: Say what was found
         if: always()

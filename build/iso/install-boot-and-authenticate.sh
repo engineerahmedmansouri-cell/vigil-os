@@ -63,7 +63,14 @@ UNIT
 [Unit]
 Description=write what failed to the serial console, once the boot has had time
 [Timer]
+# 75 s is when a boot that is going to fail has usually already failed. It is
+# also too early for the listeners: on a machine with a NIC, the interface is
+# not configured yet at 75 s, so ss sees only tor. OnUnitActiveSec re-runs the
+# same dump every three minutes, so the last block in the log is the machine's
+# settled state - which is the one that names what is listening on every
+# interface.
 OnBootSec=75
+OnUnitActiveSec=180
 Unit=vigil-proof-diag.service
 [Install]
 WantedBy=timers.target
