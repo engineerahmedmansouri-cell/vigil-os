@@ -113,6 +113,16 @@ the distro.
 moved to loopback. mDNS on all interfaces is the recorded decision below; tor is
 already on loopback; there is no third socket.
 
+**Why 55303 kept changing its name.** The panel's own row on the installed machine
+(run 53211557674, 1 January 23:19) reads:
+
+    4 listening on all interfaces: 0.0.0.0:55316, 0.0.0.0:5353, [::]:5353, [::]:48947
+
+55316 where the earlier reading said 55303, and 48947 where it said 42807 or
+46481. A port that changes every boot is an ephemeral socket, not a service, and
+the listing above shows whose: avahi-daemon holds one per address family besides
+5353. The panel counts UDP and TCP together, which is why it reports four.
+
 **The gate that hid this for a run:** `name-listeners.sh` checked for a line
 starting with `LISTEN`, but `ss -ltnup` puts the Netid column first (`tcp LISTEN`,
 `udp UNCONN`), so it refused a listing that was complete and the step failed on
