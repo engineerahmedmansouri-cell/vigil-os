@@ -465,4 +465,24 @@ if [ "$NET" = "user" ]; then
     send_text "$typed_right"; sleep 15
     shoot listeners
     sleep 10; shoot listeners-late
+
+    # The glass, photographed on the installed machine itself: the panel and the
+    # launcher opened from the keyboard, and a notification card started from the
+    # console that is already signed in. No quotes and no ampersand in that
+    # command - send_text types one plain key per character - so it runs in the
+    # foreground and the VT switch is what lets the picture be taken while the
+    # card is up.
+    mon "sendkey ctrl-alt-f7"; sleep 8
+    mon "sendkey meta_l-s"; sleep 14
+    shoot glass-panel
+    mon "sendkey spc"; sleep 10
+    shoot glass-launcher
+    mon "sendkey esc"; sleep 4
+    mon "sendkey ctrl-alt-f2"; sleep 6
+    send_text "vigil-notify --name security --text routing-changed --seconds 600"; sleep 6
+    mon "sendkey ctrl-alt-f7"; sleep 8
+    shoot glass-notification
+    mon "sendkey ctrl-alt-f2"; sleep 4
+    mon "sendkey ctrl-c"; sleep 2
+    mon "sendkey ctrl-alt-f7"; sleep 3
 fi
