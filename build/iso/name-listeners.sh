@@ -27,17 +27,24 @@ extract_from_image() {
     sudo losetup -fP "$IMG" || return 1
     LOOP=$(losetup -j "$IMG" | cut -d: -f1)
     MNT=$(mktemp -d)
-    if sudo mount -o ro,noload "${LOOP}p1" "$MNT"; then
-        if sudo test -s "$MNT/var/log/vigil-listeners.txt"; then
-            sudo cp "$MNT/var/log/vigil-listeners.txt" "$FILE"
-            sudo chown "$(id -u):$(id -g)" "$FILE"
-            echo "--- took /var/log/vigil-listeners.txt off the installed disk"
-        else
-            echo "::warning::no /var/log/vigil-listeners.txt on the installed disk"
+    found=0
+    # Not p1: a BIOS install puts the BIOS boot partition there and the root on
+    # p2, which is why the first attempt died with "wrong fs type" on loop0p1.
+    # Every partition is tried and the one that carries the file wins.
+    for part in "$LOOP"p*; do
+        if sudo mount -o ro,noload "$part" "$MNT" 2>/dev/null; then
+            if sudo test -s "$MNT/var/log/vigil-listeners.txt"; then
+                sudo cp "$MNT/var/log/vigil-listeners.txt" "$FILE"
+                sudo chown "$(id -u):$(id -g)" "$FILE"
+                echo "--- took /var/log/vigil-listeners.txt off $part"
+                found=1
+            fi
+            sudo umount "$MNT" || true
+            [ "$found" -eq 1 ] && break
         fi
-        sudo umount "$MNT" || true
-    else
-        echo "::warning::could not mount the installed disk read-only"
+    done
+    if [ "$found" -eq 0 ]; then
+        echo "::warning::no /var/log/vigil-listeners.txt on any partition of the installed disk"
     fi
     rmdir "$MNT" 2>/dev/null || true
     sudo losetup -d "$LOOP" 2>/dev/null || true

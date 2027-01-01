@@ -232,6 +232,13 @@ jobs:
           # it, gh tags the default branch's head at the moment of publishing, so
           # iso-20261226-1949 pointed at a README commit that came after the tree
           # the ISO was built from: the tag named a commit the image never saw.
+          # Run 53150232014 built the image and then got "HTTP 403: Resource not
+          # accessible by integration" from this call, on the same workflow file
+          # that published iso-20270101-0941 four hours earlier. So the token's
+          # own permissions are printed before the attempt, and one retry is made
+          # after 20 s: a 403 that is a permissions change stays, a 403 that was
+          # the API having a bad minute does not cost another twelve-minute build.
+          echo "token permissions: $(gh api "repos/$GITHUB_REPOSITORY" --jq '.permissions' 2>&1 | head -1)"
           gh release create "$tag" \
             --target "$GITHUB_SHA" \
             "${assets[@]}" \
