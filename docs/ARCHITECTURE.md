@@ -176,9 +176,11 @@ everything above.
 | Virtualisation | none | no boot test is possible here |
 | GUI | Xvfb + xfce4-terminal available | the panel and the launcher can be run and photographed |
 
-Therefore: **the ISO is not built and is not claimed.** `build/iso/build-iso.sh`
-exists, is written for a real Debian machine, and refuses to run where it cannot
-succeed.
+This section described the environment the ISO was *first* written in, where
+none of those were available. It has since been built: `build/iso/build-iso.sh`
+runs in a Debian trixie container in CI, on every push to main, and the image it
+produces is published as a split release and booted under both firmwares. See
+`docs/TESTING.md` §4 for which ISO tests have actually run.
 
 ---
 

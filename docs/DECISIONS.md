@@ -178,7 +178,7 @@ never pretends.
 ARCHITECTURE §7). A script that fails loudly is honest; a script that half-runs
 and exits zero is how an ISO gets announced that does not exist.
 
-**Status:** script written, never executed. The ISO is **not built**.
+**Status:** executed. The ISO is built on every push to main, published as a split release, booted under UEFI and BIOS, installed to a disk and recorded. `docs/TESTING.md` §4 says which of the ISO tests have run.
 
 ---
 

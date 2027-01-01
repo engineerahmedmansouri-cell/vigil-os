@@ -61,22 +61,26 @@ Status: panel and launcher run under Xvfb and were photographed; a click on a
 ready row was exercised (`dig` ran in a terminal, exit 0 recorded). The
 `--json` shape test and the agreement test are **not written**.
 
-## 4. ISO tests (Phase 7 — none of these have run)
+## 4. ISO tests: what has run, and what has not
 
-| # | Test | Pass condition |
+Every line here was written before the image existed. This section now says
+which of them have been executed against a built image, and which have not, so
+that nothing below reads as a plan dressed as a result.
+
+| # | Test | Status |
 |---|---|---|
-| I1 | image builds | `build/iso/build-iso.sh` exits 0 and `images/*.iso` exists |
-| I2 | checksum published | `sha256sum` of the ISO recorded in `releases/` |
-| I3 | boots under UEFI | QEMU with OVMF reaches the desktop |
-| I4 | boots under BIOS | QEMU with SeaBIOS reaches the desktop |
-| I5 | live session works | panel opens, six checks report, launcher opens a tool |
-| I6 | installs with LUKS | Calamares completes, reboot asks for the passphrase, system boots |
-| I7 | installs without LUKS | same, and the panel then reports `WARN` on disk encryption — honestly |
-| I8 | upgrade path | `apt update && apt full-upgrade` on the installed system leaves it booting |
-| I9 | recovery | a documented recovery boot works after a broken upgrade |
+| I1 | image builds | **ran**: `build-iso.sh` builds the ISO on every push to main; the published image is `iso-20270101-0152` (split into parts, joined with `join-parts.sh`) |
+| I2 | checksum published | **ran**: every release carries `ISO.sha256` and `PARTS.sha256` |
+| I3 | boots under UEFI | **ran**: the record workflow boots the release ISO with OVMF and photographs the live session (`iso-20270101-0152`, record run 53074306052) |
+| I4 | boots under BIOS | **ran**: boot-test boots the ISO with QEMU's own BIOS (no OVMF is handed to it); and the *installed* disk boots under BIOS - install-test run 53094089555 installs with `--firmware bios`, checks the BIOS boot partition, the MBR boot code and the i386-pc modules, then boots that disk with SeaBIOS and signs in on it |
+| I5 | live session works | **ran**: the recorded tour (record run 53074306052) opens the launcher and the security panel on the live session, and the six checks run in a terminal |
+| I6 | installs with LUKS | **not run**: the installer writes no LUKS. The disk check reports `warn: no encrypted block device is mounted` on the installed machine rather than pretending otherwise |
+| I7 | installs without LUKS | **ran**: install-test (two disks, UEFI and BIOS) and the recorded tour, which installs from the window, reboots into the disk and signs in |
+| I8 | upgrade path | **not run** |
+| I9 | recovery | **not run** |
 
-Until I1–I9 have run, the ISO is **designed, not built**, and every document says
-so. This is the specification's own rule and it is not negotiable.
+I6, I8 and I9 are the three that remain. Nothing above is claimed from a plan:
+each "ran" line names the run that did it.
 
 ## 5. What "done" means for a phase
 
