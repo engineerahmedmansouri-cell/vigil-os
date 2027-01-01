@@ -637,6 +637,13 @@ if [ "$STOP_AFTER" = "tour" ]; then
   # reports four sockets and cannot say what owns them: an ordinary session sees
   # only its own processes. sudo asks for the password on the terminal and does
   # not echo it, so this shows the answer and nothing secret.
+  # the notification card, on the machine and photographed there: started from
+  # the console that is already signed in, so no click is needed, and the display
+  # is photographed while the card is up.
+  type_line "vigil-notify --name \"Security panel\" --text \"Tor routing went from OK to ACTION on this machine.\" --seconds 30 &"
+  sleep 3
+  mon "sendkey ctrl-alt-f7"; sleep 4; shot notification-card
+  mon "sendkey ctrl-alt-f2"; sleep 4
   type_line "sudo ss -ltnp"; sleep 6
   type_str "$INSTALL_PASSWORD"; sleep 1; mon "sendkey ret"; sleep 10
   shot tty2-listeners
