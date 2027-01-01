@@ -341,6 +341,33 @@ jobs:
           set -euo pipefail
           bash "$GITHUB_WORKSPACE/build/iso/install-boot-and-authenticate.sh" "$RUNNER_TEMP/install-test"
 
+      - name: Boot the installed disk again, this time with a network
+        # The panel reports four sockets on all interfaces and cannot say what
+        # owns them: an ordinary session sees only its own processes. Two of them
+        # do not exist on a machine with no NIC, so this boot has one, and the
+        # proof unit already on the image prints ss -ltnp as root 75 s in.
+        if: ${{ github.event.inputs.cases == 'all' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/install-test"
+          NET=user SERIAL=installed-serial-net.log \
+            bash "$GITHUB_WORKSPACE/build/iso/install-boot-and-authenticate.sh" "$W"
+
+      - name: Name the listeners
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          W="$RUNNER_TEMP/install-test"
+          echo "--- who is listening on the installed machine, with a network:"
+          sed -n '/=== listening sockets/,/^$/p' "$W/installed-serial-net.log" 2>/dev/null | head -20 \
+            || echo "  (no serial log from the networked boot)"
+          if ! grep -q 'LISTEN' "$W/installed-serial-net.log" 2>/dev/null; then
+            echo "::error::the networked boot printed no listening sockets, so nothing was named"
+            exit 1
+          fi
+
       - name: Say what was found
         if: always()
         shell: bash

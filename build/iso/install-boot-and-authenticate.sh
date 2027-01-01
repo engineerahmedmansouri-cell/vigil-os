@@ -20,6 +20,12 @@ cd "$W"
 # point: a BIOS machine has to reach the same login screen a UEFI one does.
 IMG="${IMG:-install.img}"
 FIRMWARE="${FIRMWARE:-efi}"
+# and whether the machine has a network. The default is none: an installed
+# machine has to boot without one. A case with a NIC exists because two of the
+# listeners the panel reports only bind once an interface comes up, and naming
+# them needs a machine that has one.
+NET="${NET:-none}"
+SERIAL="${SERIAL:-installed-serial.log}"
 ls -lh "$IMG"
 
 # install.img is made by root inside the installer's run, and this runs as the
@@ -92,9 +98,10 @@ qemu-system-x86_64 \
   -drive file="$IMG",format=raw,if=virtio \
   "${FW_ARGS[@]}" \
   -display none -vnc 127.0.0.1:0 \
-  -serial file:installed-serial.log \
+  -serial file:"$SERIAL" \
   -monitor unix:monitor.sock,server,nowait \
-  -no-reboot -net none &
+  -no-reboot \
+  $(if [ "$NET" = "user" ]; then echo "-netdev user,id=n0 -device virtio-net-pci,netdev=n0"; else echo "-net none"; fi) &
 QPID=$!
 
 mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true; }
