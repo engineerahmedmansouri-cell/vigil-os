@@ -113,6 +113,40 @@ QPID=$!
 
 mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:monitor.sock >/dev/null 2>&1 || true; }
 shoot() { mon "screendump $1.ppm"; [ -f "$1.ppm" ] && convert "$1.ppm" "$1.png" 2>/dev/null || true; }
+
+# The glass, photographed on the installed machine itself: the panel and the
+# launcher opened from the keyboard, and a notification card started from the
+# console. No quotes and no ampersand in that command - send_text types one plain
+# key per character - so it runs in the foreground and the VT switch is what lets
+# the picture be taken while the card is up.
+#
+# A still that was not taken is a failure, not a silence: on 1 January the
+# networked boot's photographs (listeners, listeners-late) never appeared in the
+# artifact at all and nothing said so, because `shoot` swallows a dead monitor.
+glass_stills() {
+    mon "sendkey ctrl-alt-f7"; sleep 8
+    mon "sendkey meta_l-s"; sleep 14
+    shoot glass-panel
+    mon "sendkey spc"; sleep 10
+    shoot glass-launcher
+    mon "sendkey esc"; sleep 4
+    mon "sendkey ctrl-alt-f2"; sleep 6
+    send_text "vigil"; sleep 4
+    send_text "$typed_right"; sleep 8
+    send_text "vigil-notify --name security --text routing-changed --seconds 600"; sleep 6
+    mon "sendkey ctrl-alt-f7"; sleep 8
+    shoot glass-notification
+    mon "sendkey ctrl-alt-f2"; sleep 4
+    mon "sendkey ctrl-c"; sleep 2
+    mon "sendkey ctrl-alt-f7"; sleep 3
+    for f in glass-panel glass-launcher glass-notification; do
+        if [ ! -s "$f.png" ]; then
+            echo "::error::$f.png was not taken: the monitor answered nothing, so the machine was not photographed and this run has no picture of the glass"
+            return 1
+        fi
+    done
+    return 0
+}
 size() { stat -c %s "$1.png" 2>/dev/null || echo 0; }
 
 # Is the VIGIL card on screen, or is that the boot log?
@@ -450,6 +484,11 @@ if [ "$fail" -ne 0 ]; then
 fi
 echo "the gate was on screen, it was ours, and the right password started a session for the account the installer made"
 
+# The stills are taken here, on this boot, because this is the boot where the
+# photographs have always come out. The networked boot below takes its own, and
+# on 1 January it produced none of them.
+glass_stills || true
+
 # On a machine that has a network, say what is listening on every interface and
 # which program owns it. The panel reports the sockets and cannot name them: an
 # ordinary session sees only its own processes, and the boot-time diagnostic unit
@@ -466,23 +505,4 @@ if [ "$NET" = "user" ]; then
     shoot listeners
     sleep 10; shoot listeners-late
 
-    # The glass, photographed on the installed machine itself: the panel and the
-    # launcher opened from the keyboard, and a notification card started from the
-    # console that is already signed in. No quotes and no ampersand in that
-    # command - send_text types one plain key per character - so it runs in the
-    # foreground and the VT switch is what lets the picture be taken while the
-    # card is up.
-    mon "sendkey ctrl-alt-f7"; sleep 8
-    mon "sendkey meta_l-s"; sleep 14
-    shoot glass-panel
-    mon "sendkey spc"; sleep 10
-    shoot glass-launcher
-    mon "sendkey esc"; sleep 4
-    mon "sendkey ctrl-alt-f2"; sleep 6
-    send_text "vigil-notify --name security --text routing-changed --seconds 600"; sleep 6
-    mon "sendkey ctrl-alt-f7"; sleep 8
-    shoot glass-notification
-    mon "sendkey ctrl-alt-f2"; sleep 4
-    mon "sendkey ctrl-c"; sleep 2
-    mon "sendkey ctrl-alt-f7"; sleep 3
 fi
