@@ -154,3 +154,66 @@ class PackageListIsReadWhole(unittest.TestCase):
         self.assertIn("xfwm4", names)
         self.assertIn("xfce4-session", names)
         self.assertIn("sudo", names)
+
+
+class TheBootloaderMatchesTheFirmware(unittest.TestCase):
+    """A disk the machine cannot start is not an install.
+
+    docs/HARDWARE.md said for weeks that the stick boots on BIOS and on UEFI and
+    that the installed disk boots on UEFI only, because the installer ran
+    `grub-install --target=x86_64-efi` and nothing else. That was true and it was
+    a hole: a machine with legacy firmware could start the stick, run the whole
+    install, watch it report success, and then not boot what it wrote. The plan
+    now takes the firmware and writes the bootloader for it.
+    """
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def commands(self, efi):
+        path = image(self.dir, "big.img", 20)
+        result = installplan.plan("main", path, tools=lambda t: "/usr/bin/" + t,
+                                  net=lambda: True, account=ACCOUNT, deb_dir=DEBS,
+                                  efi=efi)
+        self.assertTrue(result["ok"], result.get("why"))
+        return [c for st in result["steps"] for c in (st.get("cmds") or [])]
+
+    @staticmethod
+    def flatten(cmds):
+        """Every command as one string, so a case can look for an argument."""
+        out = []
+        for c in cmds:
+            if isinstance(c, list):
+                out.append(" ".join(str(x) for x in c))
+        return out
+
+    def test_a_uefi_machine_gets_the_efi_bootloader(self):
+        flat = self.flatten(self.commands(True))
+        self.assertTrue(any("grub-install --target=x86_64-efi" in c for c in flat), flat)
+        self.assertFalse(any("--target=i386-pc" in c for c in flat))
+        self.assertTrue(any(c.startswith("mkfs.vfat") for c in flat))
+
+    def test_a_bios_machine_gets_the_bios_bootloader(self):
+        flat = self.flatten(self.commands(False))
+        self.assertTrue(any("grub-install --target=i386-pc" in c for c in flat), flat)
+        self.assertFalse(any("--target=x86_64-efi" in c for c in flat))
+
+    def test_a_bios_machine_gets_a_partition_to_put_the_second_stage_in(self):
+        # core.img does not fit in the MBR's 440 bytes, so a GPT disk booted by
+        # BIOS needs a BIOS boot partition; sgdisk's type for it is ef02
+        flat = self.flatten(self.commands(False))
+        self.assertTrue(any("ef02" in c for c in flat), flat)
+        # and no FAT on it: it is raw space GRUB writes into
+        self.assertFalse(any(c.startswith("mkfs.vfat") for c in flat))
+
+    def test_a_bios_machine_gets_no_efi_partition_in_its_fstab(self):
+        flat = self.flatten(self.commands(False))
+        fstab = [c for c in flat if "write-fstab.py" in c]
+        self.assertEqual(1, len(fstab))
+        self.assertNotIn("--efi-part", fstab[0])
+        uefi_fstab = [c for c in self.flatten(self.commands(True))
+                      if "write-fstab.py" in c]
+        self.assertIn("--efi-part", uefi_fstab[0])

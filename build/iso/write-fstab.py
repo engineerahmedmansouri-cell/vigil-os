@@ -46,16 +46,19 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True, help="the installed system's root, e.g. /mnt")
     ap.add_argument("--root-part", required=True)
-    ap.add_argument("--efi-part", required=True)
+    # optional: a BIOS install has no EFI partition to name. The argument was
+    # required until a BIOS disk existed, and a required argument that has no
+    # value on half the installs is a step that cannot run there at all.
+    ap.add_argument("--efi-part", default="")
     args = ap.parse_args(argv)
 
     root_uuid = uuid_of(args.root_part)
-    efi_uuid = uuid_of(args.efi_part)
+    efi_uuid = uuid_of(args.efi_part) if args.efi_part else ""
     if not root_uuid:
         print("write-fstab: no filesystem UUID on %s, so no fstab is written"
               % args.root_part, file=sys.stderr)
         return 1
-    if not efi_uuid:
+    if args.efi_part and not efi_uuid:
         print("write-fstab: no filesystem UUID on %s, so no fstab is written"
               % args.efi_part, file=sys.stderr)
         return 1
@@ -68,8 +71,9 @@ def main(argv=None):
         "# read-only and systemd remounts it read-write from this file; with no\n"
         "# entry, nothing does, and every unit that writes under /var fails - which\n"
         "# is how this machine came to have no login screen at all.\n"
-        "UUID=%s / ext4 defaults 0 1\n"
-        "UUID=%s /boot/efi vfat umask=0077 0 1\n" % (root_uuid, efi_uuid))
+        "UUID=%s / ext4 defaults 0 1\n" % root_uuid
+        + ("UUID=%s /boot/efi vfat umask=0077 0 1\n" % efi_uuid
+           if efi_uuid else ""))
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as fh:
@@ -77,8 +81,12 @@ def main(argv=None):
     except OSError as exc:
         print("write-fstab: cannot write %s: %s" % (path, exc), file=sys.stderr)
         return 1
-    print("ok: %s names the root by UUID %s and the EFI partition by UUID %s"
-          % (path, root_uuid[:8], efi_uuid[:8]))
+    if efi_uuid:
+        print("ok: %s names the root by UUID %s and the EFI partition by UUID %s"
+              % (path, root_uuid[:8], efi_uuid[:8]))
+    else:
+        print("ok: %s names the root by UUID %s, and no EFI partition: this "
+              "install has none" % (path, root_uuid[:8]))
     return 0
 
 

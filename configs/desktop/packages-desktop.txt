@@ -57,6 +57,9 @@ python3-gi-cairo
 # (install test 24) and the disk had no kernel to boot even with a boot entry.
 linux-image-amd64               # the kernel the installed machine boots
 grub-efi-amd64-bin              # grub-install, for the target
+grub-pc-bin                     # the same, for a machine that boots BIOS:
+                                # the i386-pc target's modules live here and
+                                # nothing else on this list carries them
 grub2-common                    # the modules grub-install writes
 # --- everything the live image has and this list did not name ---------------
 # Install tests 10 and 40 failed the same way: the live image had something the

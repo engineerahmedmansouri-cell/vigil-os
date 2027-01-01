@@ -43,6 +43,11 @@ def main(argv=None):
     ap.add_argument("--vendor-dir", default=None,
                     help="where the pinned tools Debian does not package are, "
                          "when this machine has no medium to read them from")
+    # which bootloader the plan writes. The installer asks the machine
+    # (/sys/firmware/efi); this driver runs on a machine that is neither, so it
+    # has to be told, and the BIOS case is a case worth proving.
+    ap.add_argument("--firmware", choices=["efi", "bios"], default="efi",
+                    help="the firmware the disk will be booted by")
     ap.add_argument("--debs-dir", default=None,
                     help="where the built vigil-*.deb files are; the plan refuses "
                          "without them, because the installed machine would have "
@@ -67,6 +72,7 @@ def main(argv=None):
                              tree_root=args.tree,
                              account={"user": args.account_user,
                                       "password": TEST_PASSWORD},
+                             efi=(args.firmware == "efi"),
                              **({"deb_dir": args.debs_dir} if args.debs_dir else {}),
                              **({"vendor_dir": args.vendor_dir} if args.vendor_dir else {}))
     if not result.get("ok"):

@@ -33,7 +33,9 @@ greeter: lightdm, lightdm-gtk-greeter, vigil-brand, vigil-panel, vigil-toolctl
 
 # what boots the machine
 kernel: linux-image-amd64
-bootloader: grub-efi-amd64-bin, grub2-common, grub-common
+bootloader: grub-efi-amd64-bin, grub-pc-bin, grub2-common, grub-common
+#   grub-pc-bin is the i386-pc target: the installer writes the bootloader
+#   for the firmware the machine has, and a BIOS machine needs this half.
 
 # what the panel and the greeter are written in. python3-gi was the first of
 # the three defects: the panel's own dependency line, and the install stopped
