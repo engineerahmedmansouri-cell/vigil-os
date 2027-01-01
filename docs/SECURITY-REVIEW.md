@@ -86,8 +86,38 @@ workflow mounts that disk read-only after the VM stops and copies the file out
 console). The serial console is a copy of the truth that can be truncated; the
 file on the disk is not.
 
-**Still open:** 55303 is not named yet, and the choice for it - bind to loopback
-or turn it off - waits on that name. The next install-test run carries the file.
+**Named, from the installed disk itself (1 January, install-test 53158519496).**
+The proof unit wrote `ss -ltnup` to `/var/log/vigil-listeners.txt` inside the
+installed system, the workflow mounted that disk read-only and took the file out.
+This is the whole listing, taken at 15:55:45 UTC on the booted installed machine:
+
+    udp UNCONN 0 0      0.0.0.0:5353   users:(("avahi-daemon",pid=599,fd=12))
+    udp UNCONN 0 0      0.0.0.0:42807  users:(("avahi-daemon",pid=599,fd=14))
+    udp UNCONN 0 0         [::]:5353   users:(("avahi-daemon",pid=599,fd=13))
+    udp UNCONN 0 0         [::]:36439  users:(("avahi-daemon",pid=599,fd=15))
+    tcp LISTEN 0 4096  127.0.0.1:9050  users:(("tor",pid=760,fd=6))
+
+So `0.0.0.0:5353` is mDNS and it is avahi-daemon, which is the service the
+decision below keeps on purpose. The two odd UDP ports are avahi's own ephemeral
+sockets (one per address family, plus the source ports it uses), not separate
+services. Tor listens on loopback only, which is where it belongs.
+
+**55303 does not exist on the installed machine.** There is no such listener in
+the complete listing above. The panel reading that first raised it came from a
+session on a machine that is not this image, and the number was an ephemeral port
+that had already gone by the time the installed system was asked. The honest
+correction is that the earlier note treated a transient socket as a property of
+the distro.
+
+**What this means for the choice:** nothing on the installed machine needs to be
+moved to loopback. mDNS on all interfaces is the recorded decision below; tor is
+already on loopback; there is no third socket.
+
+**The gate that hid this for a run:** `name-listeners.sh` checked for a line
+starting with `LISTEN`, but `ss -ltnup` puts the Netid column first (`tcp LISTEN`,
+`udp UNCONN`), so it refused a listing that was complete and the step failed on
+its own check. Fixed in the same commit; the listing above is what it printed
+before it refused itself.
 
 **Decision on mDNS (avahi, 5353): it stays.** Disabling it would change what the
 machine does - it is how a VIGIL machine is found on a LAN and how printers are

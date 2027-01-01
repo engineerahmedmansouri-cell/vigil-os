@@ -55,12 +55,12 @@ extract_from_image() {
 if [ -s "$FILE" ]; then
     echo "--- the listing, read from the installed disk itself ($FILE):"
     sed 's/\r$//' "$FILE" | head -40
-    if ! grep -qE '^(LISTEN|UNCONN)' "$FILE"; then
+    if ! grep -qE '^[a-z0-9]+ +(LISTEN|UNCONN)' "$FILE"; then
         echo "::error::the listing on the installed disk holds no sockets at all"
         exit 1
     fi
     echo "--- every socket on all interfaces, with its owner:"
-    sed 's/\r$//' "$FILE" | awk '/^(LISTEN|UNCONN)/ && ($4 ~ /^(0\.0\.0\.0|\*|\[::\]):/ || $5 ~ /^(0\.0\.0\.0|\*|\[::\]):/) {print "  " $0}' || true
+    sed 's/\r$//' "$FILE" | awk '/^[a-z0-9]+ +(LISTEN|UNCONN)/ && /(0\.0\.0\.0|\*|\[::\]):[0-9]+/ {print "  " $0}' || true
     echo "--- the process behind each port:"
     grep -oE 'users:\(\("[^"]+",pid=[0-9]+' "$FILE" | sort -u | sed 's/^/  /' || true
     exit 0
