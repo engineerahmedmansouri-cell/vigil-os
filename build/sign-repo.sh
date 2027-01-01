@@ -5,7 +5,11 @@
 set -euo pipefail
 KIT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$KIT/build/out/repo"
-export GNUPGHOME="$KIT/build/keys"
+# The key lives outside the checkout when the checkout is on a filesystem that
+# cannot hold a unix socket: gpg-agent binds S.gpg-agent next to the keyring, and
+# on a mounted work tree that bind fails with "Input/output error" and no key is
+# ever made. VIGIL_GNUPGHOME names a directory that can.
+export GNUPGHOME="${VIGIL_GNUPGHOME:-$KIT/build/keys}"
 mkdir -p "$GNUPGHOME"; chmod 700 "$GNUPGHOME"
 
 if ! gpg --list-secret-keys --with-colons 2>/dev/null | grep -q '^sec'; then

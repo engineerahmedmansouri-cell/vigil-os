@@ -40,13 +40,44 @@ def find(name, tools=None):
     return None
 
 
+# The directories Debian puts root-only binaries in. They are not on a normal
+# user's PATH, and seven catalogue tools live there: the menu said NOT INSTALLED
+# for john, lynis, cryptsetup, arp-scan, netdiscover, hping3 and chkrootkit on
+# iso-20261226-2257 while all seven were installed. A tool that needs root should
+# say so; it should not disappear.
+ROOT_DIRS = ("/usr/local/sbin", "/usr/sbin", "/sbin")
+
+
+def binary(tool):
+    """Where the tool's command is: the user's PATH first, then the root-only
+    directories. None when it is not on the machine at all."""
+    name = tool["command"].split()[0]
+    found = shutil.which(name)
+    if found:
+        return found
+    for d in ROOT_DIRS:
+        candidate = os.path.join(d, name)
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def needs_root(tool):
+    """Installed, but only where a normal user's PATH does not reach."""
+    path = binary(tool)
+    return bool(path) and os.path.dirname(path) in ROOT_DIRS
+
+
 def installed(tool):
     return shutil.which(tool["command"].split()[0]) is not None
 
 
 def install(tool, dry_run=False):
     pkg = tool["package"]
-    cmd = ["apt-get", "install", "-y", pkg]
+    # The `--` is not decoration: without it apt reads a package name that
+    # starts with `-` as one of its own options. pkg.py has the same rule; this
+    # path is the one that used to be missing it.
+    cmd = ["apt-get", "install", "-y", "--", pkg]
     if dry_run:
         return "would run: " + " ".join(cmd)
     if shutil.which("apt-get") is None:

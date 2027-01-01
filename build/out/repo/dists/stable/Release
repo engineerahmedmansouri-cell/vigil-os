@@ -4,11 +4,11 @@ Suite: stable
 Codename: stable
 Architectures: all
 Components: main
-Date: Wed, 16 Dec 2026 02:38:34 +0000
+Date: Fri, 01 Jan 2027 01:31:57 +0000
 Description: VIGIL OS package repository
 MD5Sum:
- 881f1f3aab5696536c49a380fa1ea023 906 main/binary-all/Packages
- edcf33676c0f55730a4b4907a54033d9 453 main/binary-all/Packages.gz
+ aff96dc188ee9518cd5eaff4d14d25b3 946 main/binary-all/Packages
+ d04f301e68d33c51a81d2ebef3c51f87 470 main/binary-all/Packages.gz
 SHA256:
- 430858bb3d9d3bbdb11981e1e6526239c81bb788e6f268228689f744e2bdce35 906 main/binary-all/Packages
- 10808c748860e0c9680f03cb9003c817763ee724df8abba791070af0a3bae16c 453 main/binary-all/Packages.gz
+ 57e0ba2bf199535d6068eb1338f5232e56276c151ace66eeaf50bec150a8b8ed 946 main/binary-all/Packages
+ 9117c91def5322f33ced5f85943861493a0b25d682016c100d3a2fa05cddf509 470 main/binary-all/Packages.gz

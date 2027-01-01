@@ -6,26 +6,72 @@ never reports a protection it has not observed.
 """
 import os
 import shutil
+import signal
 import subprocess
 import time
 
-OK, WARN, FAIL, UNKNOWN = "ok", "warn", "fail", "unknown"
+OK, WARN, FAIL, UNKNOWN, NA = "ok", "warn", "fail", "unknown", "na"
 
 
 def _run(cmd, timeout=8):
+    """Run a command with a deadline that actually ends it.
+
+    subprocess.run(timeout=) kills the direct child and then waits for its pipes
+    to close. apt-get starts /usr/lib/apt/methods/* helpers that inherit those
+    pipes, and on a machine with a network they can hold them open, so a call
+    that was supposed to give up after 25 s never returned at all: on
+    iso-20261229-2114 booted with a NIC, `vigil checks` sat there and the bar's
+    WATCH readout stopped updating (the faulthandler dump in bar.log has the
+    checks thread inside subprocess.communicate). The child gets its own
+    session now, and the whole group is killed when the deadline passes.
+    """
+    cmd = [_path(cmd[0])] + list(cmd[1:])
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-        return p.returncode, p.stdout.strip(), p.stderr.strip()
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             stdin=subprocess.DEVNULL, text=True,
+                             start_new_session=True)
     except FileNotFoundError:
         return 127, "", "not installed"
-    except subprocess.TimeoutExpired:
-        return 124, "", "timed out"
     except Exception as exc:                      # noqa: BLE001 - reported, not hidden
         return 1, "", str(exc)
+    try:
+        out, err = p.communicate(timeout=timeout)
+        return p.returncode, (out or "").strip(), (err or "").strip()
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            p.kill()
+        try:
+            p.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        return 124, "", "timed out after %ss" % timeout
+
+
+# The session's PATH is the user's PATH, and a live session's user does not get
+# /usr/sbin: nft, iptables and friends live there. iso-20261230-0207 had nftables
+# installed and the firewall check still said "nftables tooling is not installed",
+# because which() only looks at PATH. These are the directories an administrator's
+# tools live in; looking there is not a guess about where a binary is, it is the
+# FHS.
+SBIN_DIRS = ("/usr/local/sbin", "/usr/sbin", "/sbin")
+
+
+def _path(name):
+    """The binary's path, from PATH or from the sbin directories."""
+    found = shutil.which(name)
+    if found:
+        return found
+    for d in SBIN_DIRS:
+        candidate = os.path.join(d, name)
+        if os.access(candidate, os.X_OK):
+            return candidate
+    return name
 
 
 def _have(name):
-    return shutil.which(name) is not None
+    return os.path.isabs(_path(name)) or shutil.which(name) is not None
 
 
 def _result(cid, title, state, detail, reason=""):
@@ -37,6 +83,22 @@ def _result(cid, title, state, detail, reason=""):
         "reason": reason,
         "measured_at": time.strftime("%H:%M:%S"),
     }
+
+
+def _is_live_session():
+    """Is this the live medium rather than an installed system?
+
+    boot=live on the kernel command line is what live-boot itself keys on, and
+    live-boot writes /run/live. Either one is enough; both are checked because a
+    session that lost one of them should still be recognised as live.
+    """
+    try:
+        with open("/proc/cmdline", encoding="utf-8", errors="replace") as fh:
+            if "boot=live" in fh.read():
+                return True
+    except OSError:
+        pass
+    return os.path.isdir("/run/live")
 
 
 def check_disk_encryption():
@@ -55,27 +117,66 @@ def check_disk_encryption():
     if crypts:
         return _result(cid, title, OK, "LUKS on " + ", ".join(crypts[:3]),
                        "encrypted block device is present and mapped")
+    # A live session has no disk of its own to encrypt: the storage is the boot
+    # medium. Warning about that every boot trains the reader to ignore the one
+    # readout that is supposed to mean something, so on a live session this is
+    # "not applicable" - neutral, not a pass and not a warning. Installed on a
+    # disk, the same finding is a real warning.
+    if _is_live_session():
+        return _result(cid, title, NA,
+                       "not applicable: this is a live session, not an installed disk",
+                       "the running system boots from the medium; encryption is a question "
+                       "for the installed system")
     return _result(cid, title, WARN, "no encrypted block device is mounted",
                    "the running system's storage is not encrypted")
+
+
+# The live ruleset needs CAP_NET_ADMIN to read, which an ordinary session does
+# not have. The image writes a copy of it at boot (vigil-firewall-snapshot), and
+# the check reads that copy: the rules themselves, not "a service is running",
+# which would be a claim nobody measured. /run is a tmpfs, so a snapshot can
+# only be from this boot.
+SNAPSHOT = "/run/vigil/firewall.ruleset"
+SNAPSHOT_AT = "/run/vigil/firewall.snapshot-at"
+
+
+def _firewall_snapshot():
+    try:
+        with open(SNAPSHOT, encoding="utf-8", errors="replace") as fh:
+            rules = fh.read()
+    except OSError:
+        return None, None
+    try:
+        with open(SNAPSHOT_AT, encoding="utf-8") as fh:
+            when = fh.read().strip()
+    except OSError:
+        when = "unknown time"
+    return rules, when
 
 
 def check_firewall():
     cid, title = "firewall", "Firewall"
     if not _have("nft"):
-        return _result(cid, title, UNKNOWN, "nftables tooling is not installed",
+        return _result(cid, title, UNKNOWN,
+                       "nft is not installed (looked in PATH, /usr/sbin, /sbin)",
                        "no nft binary, so the ruleset cannot be read")
     rc, out, err = _run(["nft", "list", "ruleset"])
+    taken = ""
     if rc != 0:
         low = err.lower()
-        if "permission" in low or "operation not permitted" in low:
+        if "permission" not in low and "operation not permitted" not in low:
+            return _result(cid, title, UNKNOWN, "nft failed", err[:200] or "no output")
+        out, when = _firewall_snapshot()
+        if out is None:
             return _result(cid, title, UNKNOWN, "ruleset needs root to read",
-                           "nft list ruleset requires CAP_NET_ADMIN")
-        return _result(cid, title, UNKNOWN, "nft failed", err[:200] or "no output")
+                           "nft list ruleset requires CAP_NET_ADMIN, and no snapshot "
+                           "from this boot is readable at %s" % SNAPSHOT)
+        taken = " (snapshot taken %s)" % when
     rules = [l for l in out.splitlines() if l.strip() and not l.strip().startswith("#")]
     if not rules:
-        return _result(cid, title, WARN, "nftables is present but the ruleset is empty",
+        return _result(cid, title, WARN, "nftables is present but the ruleset is empty" + taken,
                        "an empty ruleset filters nothing")
-    return _result(cid, title, OK, "%d rule lines loaded" % len(rules), "")
+    return _result(cid, title, OK, "%d rule lines loaded%s" % (len(rules), taken), "")
 
 
 def check_tor():

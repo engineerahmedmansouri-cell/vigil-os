@@ -4,19 +4,19 @@ Architecture: all
 Maintainer: VIGIL OS <root@vigil.local>
 Depends: 
 Filename: pool/main/v/vigil-brand_0.1_all.deb
-Size: 73360
-SHA256: 77161046bdee542b982e047a8c71294bf611094f65b5855cb42d0d84d9399b4b
+Size: 73372
+SHA256: daa9258661979c43279cc9857f6bd5dfa812aa8902f372716d8b8d0994f0fb11
 Description: VIGIL OS name, mark and colour definitions
 
 Package: vigil-panel
 Version: 0.1
 Architecture: all
 Maintainer: VIGIL OS <root@vigil.local>
-Depends: vigil-toolctl, python3, python3-gi, gir1.2-gtk-3.0
+Depends: vigil-toolctl, python3, python3-gi, gir1.2-gtk-3.0, gir1.2-lightdm-1, lightdm
 Filename: pool/main/v/vigil-panel_0.1_all.deb
-Size: 864
-SHA256: f32ad1dd11b3c219f4fd10f5b0581381c3c6289cc13296bdc3a2e58c7fe38565
-Description: the VIGIL security panel
+Size: 766
+SHA256: 05d40df20bda50c469f4ba730642992e2793a5a1f6cb607e008938e354037f83
+Description: the panel, the gate and the installer
 
 Package: vigil-toolctl
 Version: 0.1
@@ -24,7 +24,7 @@ Architecture: all
 Maintainer: VIGIL OS <root@vigil.local>
 Depends: python3
 Filename: pool/main/v/vigil-toolctl_0.1_all.deb
-Size: 133536
-SHA256: 5e49165d9e4e354c6c11196553c1ada895b169443de682053e6cd5fd6f4fb0e1
+Size: 196090
+SHA256: cfb60790203a6b60b6f10712244b047a4f9a8bab8ce5c5f1c3b1ff503640981a
 Description: vigil command and the tool catalogue
 
