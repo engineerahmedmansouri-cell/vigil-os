@@ -12,11 +12,19 @@ set -euo pipefail
 
 W="${1:?the work directory}"
 cd "$W"
-ls -lh install.img
+# Which disk, and which firmware boots it. The disk is named rather than fixed
+# so the BIOS case can run in its own work directory with its own log, and the
+# firmware is named because the two cases differ in exactly one thing: whether
+# QEMU is handed OVMF or left to its own BIOS. Everything after that - the card
+# test, the typing, the session - is the same proof either way, which is the
+# point: a BIOS machine has to reach the same login screen a UEFI one does.
+IMG="${IMG:-install.img}"
+FIRMWARE="${FIRMWARE:-efi}"
+ls -lh "$IMG"
 
 # install.img is made by root inside the installer's run, and this runs as the
 # runner user.
-sudo chown "$(id -u):$(id -g)" install.img
+sudo chown "$(id -u):$(id -g)" "$IMG"
 
 # --- make the boot explain itself ------------------------------------------
 # Install tests 38, 39 and 40 each photographed a text console while the serial
@@ -25,10 +33,10 @@ sudo chown "$(id -u):$(id -g)" install.img
 # finishes booting cannot be read from here. So the image under test is given
 # two units of its own - logind's output copied to the console, and a timer that
 # dumps the failure 75 s in - written into the image, not into the product.
-START=$(sudo sfdisk -d install.img 2>/dev/null \
+START=$(sudo sfdisk -d "$IMG" 2>/dev/null \
         | awk -F'[=,]' '/img2[[:space:]]*:/ {gsub(/[[:space:]]/,"",$2); print $2; exit}')
 if [ -n "${START:-}" ]; then
-    PROOFDEV=$(sudo losetup --find --show --offset $((START * 512)) install.img)
+    PROOFDEV=$(sudo losetup --find --show --offset $((START * 512)) "$IMG")
     sudo mkdir -p /mnt/vigil-proof
     sudo mount "$PROOFDEV" /mnt/vigil-proof
     sudo mkdir -p /mnt/vigil-proof/etc/systemd/system/systemd-logind.service.d
@@ -60,20 +68,29 @@ TIMER
     sudo losetup -d "$PROOFDEV" || true
     echo "--- the boot will say on the serial console why it failed, if it does"
 else
-    echo "::warning::install.img has no root partition, so the boot gets no diagnostic units"
+    echo "::warning::$IMG has no root partition, so the boot gets no diagnostic units"
 fi
 
-OVMF=""
-for f in /usr/share/OVMF/OVMF_CODE*.fd /usr/share/ovmf/OVMF_CODE*.fd /usr/share/ovmf/OVMF.fd; do
-    if [ -f "$f" ]; then OVMF="$f"; break; fi
-done
-if [ -z "$OVMF" ]; then echo "::error::no OVMF firmware on this runner"; exit 1; fi
-echo "firmware: $OVMF"
+# The firmware, and only the firmware. A UEFI machine needs OVMF handed to it:
+# QEMU's own default is a BIOS. A BIOS case gets no -drive pflash at all, which
+# is exactly what a machine with legacy firmware has.
+FW_ARGS=()
+if [ "$FIRMWARE" = "efi" ]; then
+    OVMF=""
+    for f in /usr/share/OVMF/OVMF_CODE*.fd /usr/share/ovmf/OVMF_CODE*.fd /usr/share/ovmf/OVMF.fd; do
+        if [ -f "$f" ]; then OVMF="$f"; break; fi
+    done
+    if [ -z "$OVMF" ]; then echo "::error::no OVMF firmware on this runner"; exit 1; fi
+    echo "firmware: $OVMF (UEFI)"
+    FW_ARGS=(-drive if=pflash,format=raw,readonly=on,file="$OVMF")
+else
+    echo "firmware: none handed to QEMU, so the machine boots by BIOS (SeaBIOS)"
+fi
 
 qemu-system-x86_64 \
   -machine q35 -accel tcg -smp 2 -m 2048 \
-  -drive file=install.img,format=raw,if=virtio \
-  -drive if=pflash,format=raw,readonly=on,file="$OVMF" \
+  -drive file="$IMG",format=raw,if=virtio \
+  "${FW_ARGS[@]}" \
   -display none -vnc 127.0.0.1:0 \
   -serial file:installed-serial.log \
   -monitor unix:monitor.sock,server,nowait \
@@ -225,10 +242,10 @@ done
 # Debian's greeter as the product's front door would be the worst kind of green.
 # lightdm writes its own log on the installed disk and names the greeter it ran,
 # so that is what this reads - from the disk, not from the picture.
-GREETER=$(START=$(sudo sfdisk -d install.img 2>/dev/null \
+GREETER=$(START=$(sudo sfdisk -d "$IMG" 2>/dev/null \
               | awk -F'[=,]' '/img2[[:space:]]*:/ {gsub(/[[:space:]]/,"",$2); print $2; exit}')
           if [ -n "${START:-}" ]; then
-              DEV=$(sudo losetup --find --show --offset $((START * 512)) install.img)
+              DEV=$(sudo losetup --find --show --offset $((START * 512)) "$IMG")
               sudo mkdir -p /mnt/vigil-greeter
               if sudo mount -o ro "$DEV" /mnt/vigil-greeter 2>/dev/null; then
                   sudo grep -ao 'greeter-session=[A-Za-z0-9._-]*' /mnt/vigil-greeter/etc/lightdm/lightdm.conf.d/*.conf 2>/dev/null | tail -1

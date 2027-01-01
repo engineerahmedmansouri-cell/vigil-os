@@ -39,7 +39,10 @@ jobs:
   install:
     name: install to a disk and boot it
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    # 210, not 150: the job now proves two installs and two boots - one disk
+    # for UEFI and one for BIOS - and a boot under TCG is ten to twenty
+    # minutes on its own. A timeout is not a verdict about the installer.
+    timeout-minutes: 210
     env:
       TAG: ${{ github.event.inputs.iso_tag || '' }}
     steps:
@@ -198,6 +201,33 @@ jobs:
           # script: a step that cannot show both is not a passing step, and
           # this file stays a list of steps rather than a program.
           bash "$GITHUB_WORKSPACE/build/iso/install-happy-path.sh" "$GITHUB_WORKSPACE" "$W"
+
+      - name: The BIOS path, on its own disk
+        # docs/HARDWARE.md said for weeks that the installed disk booted on UEFI
+        # only, because the installer wrote grub-install --target=x86_64-efi and
+        # nothing for BIOS. A machine with legacy firmware could run the whole
+        # install and then not start what it wrote. The installer now writes the
+        # bootloader for the firmware it booted from; this installs with
+        # --firmware bios and checks the disk carries what such a machine needs.
+        if: ${{ github.event.inputs.cases == 'all' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          W2="$RUNNER_TEMP/install-test-bios"; mkdir -p "$W2"
+          sudo bash "$GITHUB_WORKSPACE/build/iso/install-bios-path.sh" \
+               "$GITHUB_WORKSPACE" "$W2"
+
+      - name: Boot the BIOS disk, and sign in on it
+        # The disk checks above are what a BIOS machine needs on disk. This is
+        # the machine itself: QEMU gets no OVMF, so the firmware is a BIOS, and
+        # the same card test and the same typing that the UEFI case uses decide
+        # whether it reached a login screen.
+        if: ${{ github.event.inputs.cases == 'all' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          W2="$RUNNER_TEMP/install-test-bios"
+          FIRMWARE=bios bash "$GITHUB_WORKSPACE/build/iso/install-boot-and-authenticate.sh" "$W2"
 
       - name: The three checks that make the login proof mean something
         # An installed system whose administrator cannot become root looks
