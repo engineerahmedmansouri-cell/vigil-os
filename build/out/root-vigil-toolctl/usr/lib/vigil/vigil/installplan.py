@@ -34,6 +34,7 @@ import stat
 import textwrap
 
 EFI_PART = "ef00"      # EFI system partition
+BIOS_BOOT_PART = "ef02"  # BIOS boot partition: GRUB's second stage on a GPT disk
 LINUX_PART = "8300"    # Linux filesystem
 
 PATHS = {
@@ -456,6 +457,119 @@ def preflight(disk, tree_root=".", tools=None, net=None, kw_deb_dir=DEB_DIR):
     return problems
 
 
+def bootloader_step(disk, efi, why):
+    """Make the disk startable, for the firmware the machine actually has.
+
+    Two bootloaders, one step. A UEFI machine gets grubx64.efi on the EFI
+    partition, in EFI/VIGIL and again in EFI/BOOT, because grub-install inside a
+    chroot cannot write the firmware's boot variables and the removable-media
+    path is what a firmware falls back to. A BIOS machine gets GRUB's first
+    stage in the disk's MBR and its second stage in the 1M BIOS boot partition,
+    and no EFI half at all - there is no EFI partition on that disk to hold one.
+
+    Both branches leave /etc/default/grub the same, so an installed machine
+    boots with kernel messages on the serial console as well as the screen, and
+    a boot can be read from outside the machine either way.
+    """
+    if efi:
+        cmds = [["chroot", "/mnt", "grub-install", "--target=x86_64-efi",
+                   "--efi-directory=/boot/efi", "--bootloader-id=VIGIL",
+                   "--no-nvram"],
+                  # grub-install inside a chroot cannot write the firmware's
+                  # boot variables: efivarfs is not there, and it says so and
+                  # carries on. The machine then has EFI/VIGIL/grubx64.efi and
+                  # no boot entry, which is what install test 15 booted into:
+                  # "BdsDxe: No bootable option or device was found". The
+                  # removable-media path is what a firmware falls back to with
+                  # no entry and no NVRAM, so the same binary goes there too.
+                  ["mkdir", "-p", "/mnt/boot/efi/EFI/BOOT"],
+                  ["cp", "/mnt/boot/efi/EFI/VIGIL/grubx64.efi",
+                   "/mnt/boot/efi/EFI/BOOT/BOOTX64.EFI"],
+                  # the fallback binary looks for its configuration beside
+                  # itself, and update-grub writes the real one to /boot/grub on
+                  # the root partition: without this the firmware boots GRUB and
+                  # lands on a bare "grub>" prompt, which is what install test 31
+                  # photographed. The stub finds the root by its label and hands
+                  # over to the real configuration.
+                  {"write": "/mnt/boot/efi/EFI/BOOT/grub.cfg",
+                   "text": "insmod part_gpt\ninsmod ext2\ninsmod search_label\n"
+                           "search --no-floppy --label VIGIL-ROOT --set=root\n"
+                           "if [ -s ($root)/boot/grub/grub.cfg ]; then\n"
+                           "  configfile ($root)/boot/grub/grub.cfg\n"
+                           "elif [ -s ($root)/boot/grub/grub.cfg.new ]; then\n"
+                           "  configfile ($root)/boot/grub/grub.cfg.new\n"
+                           "fi\n"},
+                  # an installed machine boots with kernel messages on the
+                  # serial console as well as the screen, so a boot can be read
+                  # from outside the machine the way the live image's can.
+                  {"write": "/mnt/etc/default/grub",
+                   "text": 'GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200n8"\n'
+                           'GRUB_TIMEOUT=5\nGRUB_DEFAULT=0\n'
+                           'GRUB_DISTRIBUTOR="VIGIL OS"\n'},
+                  # install test 34: update-grub left grub.cfg.new behind and no
+                  # grub.cfg - the file it wrote was never renamed into place, so
+                  # the disk had a configuration nothing would read. Run 35 then
+                  # showed the opposite: the rename had happened and the .new was
+                  # gone. Whichever it does, the target exists before it starts
+                  # and has to have content after it, and the sudo checks assert
+                  # that with -s.
+                  ["mkdir", "-p", "/mnt/boot/grub"],
+                  # update-grub's rename of grub.cfg.new into grub.cfg is not
+                  # consistent on this runner: run 34 left no grub.cfg at all,
+                  # run 35 renamed it, run 36 left .new with the configuration
+                  # and an empty grub.cfg, run 37 renamed it again. Rather than
+                  # race a program that will not say what it did, the stub below
+                  # loads whichever file is there, and the sudo checks accept
+                  # either - non-empty is the only thing that matters.
+                  ["chroot", "/mnt", "update-grub"],
+                  # the same stub beside the real binary: whichever path the
+                  # firmware takes, GRUB finds a configuration.
+                  ["cp", "/mnt/boot/efi/EFI/BOOT/grub.cfg",
+                   "/mnt/boot/efi/EFI/VIGIL/grub.cfg"],
+                  ["umount", "-R", "/mnt/sys"],
+                  ["umount", "-R", "/mnt/proc"],
+                  ["umount", "-R", "/mnt/dev"],
+                  # and the tree copy set it back: `cp -a configs/desktop/. /mnt/`
+                  # applies the source directory's ownership to the destination,
+                  # so the new filesystem's root came back owned by the runner's
+                  # user (stat on the installed disk says runner:runner 755).
+                  ["chown", "0:0", "/mnt"],
+                  # The target itself, and not optional: install test 46 booted
+                  # a filesystem that had never been unmounted, and the kernel
+                  # found it corrupt - "EXT4-fs error (device vda2):
+                  # ext4_validate_inode_bitmap: Corrupt inode bitmap" - while
+                  # ldconfig was writing to it during boot. Everything the
+                  # install had written was still in flight when the loop was
+                  # dropped.
+                  ["sync"],
+                  ["umount", "/mnt/boot/efi"],
+                  ["umount", "/mnt"]]
+    else:
+        cmds = [
+            # grub-install for i386-pc writes the MBR boot code and core.img
+            # into the BIOS boot partition. It reads /proc/devices to work out
+            # which drive the disk is, exactly as the EFI target does, so the
+            # chroot still has /proc, /dev and /sys mounted here.
+            ["chroot", "/mnt", "grub-install", "--target=i386-pc",
+             "--boot-directory=/boot", disk],
+            {"write": "/mnt/etc/default/grub",
+             "text": 'GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200n8"\n'
+                     'GRUB_TIMEOUT=5\nGRUB_DEFAULT=0\n'
+                     'GRUB_DISTRIBUTOR="VIGIL OS"\n'},
+            ["mkdir", "-p", "/mnt/boot/grub"],
+            ["chroot", "/mnt", "update-grub"],
+            ["umount", "-R", "/mnt/sys"],
+            ["umount", "-R", "/mnt/proc"],
+            ["umount", "-R", "/mnt/dev"],
+            ["chown", "0:0", "/mnt"],
+            # and the filesystem has to be unmounted: install test 46 booted a
+            # disk that had never been unmounted and the kernel found it corrupt
+            # while ldconfig was writing to it.
+            ["sync"],
+            ["umount", "/mnt"]]
+    return {"title": "Write the bootloader", "why": why, "cmds": cmds}
+
+
 def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
               account=None, deb_dir=DEB_DIR, vendor_dir=None):
     """Install over a whole disk. This is the destructive one."""
@@ -469,14 +583,70 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
     vendor_dirs = ["/opt/vigil/vendor", "/var/tmp/vigil-vendor"]
     if vendor_dir:
         vendor_dirs.insert(0, vendor_dir)
+    # Two layouts, and one index scheme between them: the root is always
+    # partition 2, so no later step has to know which firmware this machine has.
+    # The first partition is whatever the firmware needs to find GRUB:
+    #
+    #   EFI  - 512M EFI system partition, FAT32, mounted at /boot/efi.
+    #   BIOS - 1M BIOS boot partition, no filesystem at all. A machine with no
+    #          UEFI reading a GPT disk has nowhere else to put GRUB's second
+    #          stage: core.img does not fit in the 440 bytes of MBR code.
+    #
+    # docs/HARDWARE.md said for weeks that the stick boots on both and the
+    # installed disk only on UEFI. That was true, and it was a hole: a machine
+    # with legacy firmware could start the stick, run the whole install, and
+    # then not boot what it wrote. The installer now asks the machine which
+    # firmware it has and writes the bootloader for it.
+    if efi:
+        first_part_cmds = [
+            ["sgdisk", "--new=1:0:+512M", "--typecode=1:" + EFI_PART,
+             "--change-name=1:VIGIL-EFI", disk]]
+        first_fs_cmds = [["mkfs.vfat", "-F32", "-n", "VIGIL-EFI", p1]]
+        esp_mount_cmds = [["mkdir", "-p", "/mnt/boot/efi"],
+                          ["mount", p1, "/mnt/boot/efi"]]
+        esp_umount_cmds = [["umount", "/mnt/boot/efi"]]
+        fstab_cmds = [["python3", os.path.join(tree_root, "build", "iso",
+                                              "write-fstab.py"),
+                       "--root", "/mnt", "--root-part", p2,
+                       "--efi-part", p1]]
+        partition_why = ("One EFI partition and one Linux partition, GPT. The "
+                         "whole disk is claimed, which is why this path asks "
+                         "twice.")
+        fs_why = ("FAT32 on the EFI partition, ext4 on the root. No swap "
+                  "partition: a swap file inside the root is one thing to "
+                  "resize, not two.")
+        boot_why = ("EFI only, into the partition we just made. No MBR install: "
+                    "the firmware this is aimed at boots EFI.")
+    else:
+        first_part_cmds = [
+            ["sgdisk", "--new=1:0:+1M", "--typecode=1:" + BIOS_BOOT_PART,
+             "--change-name=1:VIGIL-BIOS", disk]]
+        first_fs_cmds = []
+        esp_mount_cmds = []
+        esp_umount_cmds = []
+        fstab_cmds = [["python3", os.path.join(tree_root, "build", "iso",
+                                              "write-fstab.py"),
+                       "--root", "/mnt", "--root-part", p2]]
+        partition_why = ("A 1M BIOS boot partition and one Linux partition, GPT. "
+                         "The whole disk is claimed, which is why this path asks "
+                         "twice. The first partition holds no filesystem: GRUB's "
+                         "second stage goes there, because a BIOS machine "
+                         "reading a GPT disk has nowhere else to put it.")
+        fs_why = ("ext4 on the root, and nothing on the first partition: a BIOS "
+                  "boot partition is raw space GRUB writes into, not a "
+                  "filesystem. No swap partition: a swap file inside the root "
+                  "is one thing to resize, not two.")
+        boot_why = ("BIOS: grub-install writes GRUB's first stage into the disk's "
+                    "MBR and its second stage into the 1M BIOS boot partition, "
+                    "so a machine with no UEFI can start this disk. No EFI half "
+                    "is written, because there is no EFI partition here for it "
+                    "to live in.")
     steps = [
         {"title": "Partition the disk",
-         "why": "One EFI partition and one Linux partition, GPT. The whole disk "
-                "is claimed, which is why this path asks twice.",
-         "cmds": [["sgdisk", "--zap-all", disk],
-                  ["sgdisk", "--new=1:0:+512M", "--typecode=1:" + EFI_PART,
-                   "--change-name=1:VIGIL-EFI", disk],
-                  ["sgdisk", "--new=2:0:0", "--typecode=2:" + LINUX_PART,
+         "why": partition_why,
+         "cmds": [["sgdisk", "--zap-all", disk]]
+                  + first_part_cmds +
+                  [["sgdisk", "--new=2:0:0", "--typecode=2:" + LINUX_PART,
                    "--change-name=2:VIGIL-ROOT", disk],
                   ["sgdisk", "--print", disk],
                   # sgdisk writes the table; the kernel does not always read it
@@ -498,12 +668,11 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   ["python3", os.path.join(tree_root, "build", "iso",
                                            "ensure-parts.py"), p1, p2]]},
         {"title": "Make the filesystems",
-         "why": "FAT32 on the EFI partition, ext4 on the root. No swap partition: "
-                "a swap file inside the root is one thing to resize, not two.",
+         "why": fs_why,
          "cmds": [["test", "-b", p1],
-                  ["test", "-b", p2],
-                  ["mkfs.vfat", "-F32", "-n", "VIGIL-EFI", p1],
-                  ["mkfs.ext4", "-L", "VIGIL-ROOT", p2]]},
+                  ["test", "-b", p2]]
+                 + first_fs_cmds +
+                 [["mkfs.ext4", "-L", "VIGIL-ROOT", p2]]},
         {"title": "Install the base",
          "why": "Debian trixie, the suite docs/BASE.md pins, with the archive "
                 "and security components only.",
@@ -513,10 +682,9 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                   # booted with / owned by uid 1001: systemd-tmpfiles logged
                   # "Detected unsafe path transition / (owned by 1001) -> /var"
                   # for every path it canonicalised.
-                  ["chown", "0:0", "/mnt"],
-                  ["mkdir", "-p", "/mnt/boot/efi"],
-                  ["mount", p1, "/mnt/boot/efi"],
-                  ["debootstrap", "--arch=amd64", "trixie", "/mnt",
+                  ["chown", "0:0", "/mnt"]]
+                 + esp_mount_cmds +
+                 [["debootstrap", "--arch=amd64", "trixie", "/mnt",
                    "http://deb.debian.org/debian"]]},
         {"title": "Write the file system table",
          "why": "The kernel mounts the root filesystem read-only and systemd "
@@ -529,8 +697,7 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                 "after I decided it was a machine-id problem. The partitions are "
                 "named by UUID: the disk the machine is installed to is not the "
                 "disk it boots from.",
-         "cmds": [["python3", os.path.join(tree_root, "build", "iso", "write-fstab.py"),
-                   "--root", "/mnt", "--root-part", p2, "--efi-part", p1]]},
+         "cmds": fstab_cmds},
         {"title": "Put VIGIL on it",
          "why": "The tree's own configs and the tree's own sources.list, so an "
                 "installed system cannot end up pointing at different archives "
@@ -637,87 +804,19 @@ def main_plan(disk, size_gb=None, efi=True, hostname="vigil", tree_root=".",
                 "empty file is only populated by a boot that gets that far.",
          "cmds": [["chroot", "/mnt", "systemd-machine-id-setup"],
                   ["chroot", "/mnt", "systemctl", "enable", "systemd-logind.service"]]},
-        {"title": "Write the bootloader",
-         "why": "EFI only, into the partition we just made. No MBR install: the "
-                "firmware this is aimed at boots EFI.",
-         # /dev, /proc and /sys were mounted before the packages went on and are
-         # still mounted here: grub-install reads /proc/devices to work out which
-         # drive it is installing to, and a chroot with no /proc gives
-         # "/proc/devices: fopen failed" and then "cannot find a GRUB drive for
-         # /dev/loop0p1" (install test 25). --no-nvram keeps it from trying to
-         # write firmware variables a chroot cannot reach either.
-         "cmds": [["chroot", "/mnt", "grub-install", "--target=x86_64-efi",
-                   "--efi-directory=/boot/efi", "--bootloader-id=VIGIL",
-                   "--no-nvram"],
-                  # grub-install inside a chroot cannot write the firmware's
-                  # boot variables: efivarfs is not there, and it says so and
-                  # carries on. The machine then has EFI/VIGIL/grubx64.efi and
-                  # no boot entry, which is what install test 15 booted into:
-                  # "BdsDxe: No bootable option or device was found". The
-                  # removable-media path is what a firmware falls back to with
-                  # no entry and no NVRAM, so the same binary goes there too.
-                  ["mkdir", "-p", "/mnt/boot/efi/EFI/BOOT"],
-                  ["cp", "/mnt/boot/efi/EFI/VIGIL/grubx64.efi",
-                   "/mnt/boot/efi/EFI/BOOT/BOOTX64.EFI"],
-                  # the fallback binary looks for its configuration beside
-                  # itself, and update-grub writes the real one to /boot/grub on
-                  # the root partition: without this the firmware boots GRUB and
-                  # lands on a bare "grub>" prompt, which is what install test 31
-                  # photographed. The stub finds the root by its label and hands
-                  # over to the real configuration.
-                  {"write": "/mnt/boot/efi/EFI/BOOT/grub.cfg",
-                   "text": "insmod part_gpt\ninsmod ext2\ninsmod search_label\n"
-                           "search --no-floppy --label VIGIL-ROOT --set=root\n"
-                           "if [ -s ($root)/boot/grub/grub.cfg ]; then\n"
-                           "  configfile ($root)/boot/grub/grub.cfg\n"
-                           "elif [ -s ($root)/boot/grub/grub.cfg.new ]; then\n"
-                           "  configfile ($root)/boot/grub/grub.cfg.new\n"
-                           "fi\n"},
-                  # an installed machine boots with kernel messages on the
-                  # serial console as well as the screen, so a boot can be read
-                  # from outside the machine the way the live image's can.
-                  {"write": "/mnt/etc/default/grub",
-                   "text": 'GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200n8"\n'
-                           'GRUB_TIMEOUT=5\nGRUB_DEFAULT=0\n'
-                           'GRUB_DISTRIBUTOR="VIGIL OS"\n'},
-                  # install test 34: update-grub left grub.cfg.new behind and no
-                  # grub.cfg - the file it wrote was never renamed into place, so
-                  # the disk had a configuration nothing would read. Run 35 then
-                  # showed the opposite: the rename had happened and the .new was
-                  # gone. Whichever it does, the target exists before it starts
-                  # and has to have content after it, and the sudo checks assert
-                  # that with -s.
-                  ["mkdir", "-p", "/mnt/boot/grub"],
-                  # update-grub's rename of grub.cfg.new into grub.cfg is not
-                  # consistent on this runner: run 34 left no grub.cfg at all,
-                  # run 35 renamed it, run 36 left .new with the configuration
-                  # and an empty grub.cfg, run 37 renamed it again. Rather than
-                  # race a program that will not say what it did, the stub below
-                  # loads whichever file is there, and the sudo checks accept
-                  # either - non-empty is the only thing that matters.
-                  ["chroot", "/mnt", "update-grub"],
-                  # the same stub beside the real binary: whichever path the
-                  # firmware takes, GRUB finds a configuration.
-                  ["cp", "/mnt/boot/efi/EFI/BOOT/grub.cfg",
-                   "/mnt/boot/efi/EFI/VIGIL/grub.cfg"],
-                  ["umount", "-R", "/mnt/sys"],
-                  ["umount", "-R", "/mnt/proc"],
-                  ["umount", "-R", "/mnt/dev"],
-                  # and the tree copy set it back: `cp -a configs/desktop/. /mnt/`
-                  # applies the source directory's ownership to the destination,
-                  # so the new filesystem's root came back owned by the runner's
-                  # user (stat on the installed disk says runner:runner 755).
-                  ["chown", "0:0", "/mnt"],
-                  # The target itself, and not optional: install test 46 booted
-                  # a filesystem that had never been unmounted, and the kernel
-                  # found it corrupt - "EXT4-fs error (device vda2):
-                  # ext4_validate_inode_bitmap: Corrupt inode bitmap" - while
-                  # ldconfig was writing to it during boot. Everything the
-                  # install had written was still in flight when the loop was
-                  # dropped.
-                  ["sync"],
-                  ["umount", "/mnt/boot/efi"],
-                  ["umount", "/mnt"]]},
+        {"title": "Let the panel read the firewall",
+         "why": "The firewall check cannot read the live ruleset without "
+                "CAP_NET_ADMIN, so the image writes a copy of it at boot and the "
+                "check reads the copy. The unit that writes it is in "
+                "configs/desktop and build-iso.sh enables it in the live image - "
+                "and the installer copied the file without enabling it, so on an "
+                "installed machine the unit existed and never ran, and the "
+                "firewall check could only ever answer UNKNOWN. A check that "
+                "cannot pass is a lie pointing the other way: it tells the owner "
+                "nothing is wrong with a firewall nobody measured.",
+         "cmds": [["chroot", "/mnt", "systemctl", "enable",
+                   "vigil-firewall-snapshot.service"]]},
+        bootloader_step(disk, efi, boot_why),
     ]
     # The account is made before the tree goes on, so the first thing the new
     # system has is a way in.

@@ -4,9 +4,10 @@
 Why our own and not xfce4-panel: the panel is a container for plugins, and what
 it shows is a row of stock boxes - four grey "Workspace 1..4" frames, plugin
 labels in the theme's font, an applications button wearing whatever icon the
-theme hands it. Nothing in that row is VIGIL's. This bar is 30 pixels of our own
-grammar: the mark, numbered workspaces with the live one in the accent, and on
-the right the four readouts the system actually measures plus the clock.
+theme hands it. Nothing in that row is VIGIL's. This bar is our own grammar: the mark, numbered
+workspaces with the live one in the accent, and on the right the four readouts
+the system actually measures plus the clock - drawn on a floating plate of its
+own (data/theme/vigil.css, .barplate) rather than as a flat strip.
 
 Everything it prints is measured here and now, or it prints UNKNOWN.
 """
@@ -22,7 +23,7 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from vigil import checks, diag, summary  # noqa: E402
+from vigil import checks, diag, summary, ui  # noqa: E402
 
 ACCENT = "#FF6A00"
 DIM = "#6E7683"
@@ -73,10 +74,24 @@ class Bar(Gtk.Window):
         self.prev_net = self._net_bytes()
         self.prev_t = time.monotonic()
 
+        # The plate: the bar's own surface, inset from the window's edges so it
+        # reads as a floating panel and not as a strip painted onto the screen.
+        # The window behind it is the same dark as the desktop's top edge, so
+        # the rounded corners look the same whether or not a compositor is
+        # running - which is the difference between a look and a look that
+        # disappears on the machine it was not built on.
+        self.plate = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.plate.get_style_context().add_class("barplate")
+        self.plate.set_margin_start(6)
+        self.plate.set_margin_end(6)
+        self.plate.set_margin_top(4)
+        self.plate.set_margin_bottom(4)
+        self.add(self.plate)
+
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         row.set_margin_start(14)
         row.set_margin_end(14)
-        self.add(row)
+        self.plate.add(row)
 
         self.menu_btn = Gtk.Button()
         self.menu_btn.get_style_context().add_class("flat")
@@ -408,7 +423,7 @@ def main(argv=None):
     except Exception:                                # noqa: BLE001
         pass
     argv = list(sys.argv[1:] if argv is None else argv)
-    width, height = 1920, 30
+    width, height = 1920, 38
     if "--size" in argv:
         w, h = argv[argv.index("--size") + 1].split("x")
         width, height = int(w), int(h)
@@ -429,6 +444,10 @@ def main(argv=None):
     provider.load_from_data(CSS.encode())
     Gtk.StyleContext.add_provider_for_screen(
         screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    # the shared theme after the inline one, so the bar's plate, the workspace
+    # chips and the hover states come from the same file as every other surface
+    # instead of being a second, drifting copy of the look
+    ui.install_theme()
     bar = Bar(width=width, height=height, icons=icons)
     bar.connect("destroy", Gtk.main_quit)
     bar.show_all()

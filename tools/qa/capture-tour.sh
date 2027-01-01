@@ -35,7 +35,7 @@ xfconf-query -c xfwm4 -p /general/title_font -s "JetBrains Mono Medium 9" >>"$LO
 xfconf-query -c xsettings -p /Net/ThemeName -s Vigil-Dark >>"$LOG" 2>&1
 xfwm4 --replace >>"$LOG" 2>&1 &
 sleep 2
-python3 "$KIT/src/vigil/bar.py" --size 1920x30 --mark "$KIT/brand/dist/mark-24.png" >>"$LOG" 2>&1 &
+python3 "$KIT/src/vigil/bar.py" --size 1920x38 --mark "$KIT/brand/dist/mark-24.png" >>"$LOG" 2>&1 &
 python3 "$KIT/src/vigil/dock.py" --entries "$KIT/configs/desktop/usr/share/vigil/dock" --icons "$KIT/configs/desktop/usr/share/vigil/brand/dock" --at 12,430 >>"$LOG" 2>&1 &
 sleep 4
 

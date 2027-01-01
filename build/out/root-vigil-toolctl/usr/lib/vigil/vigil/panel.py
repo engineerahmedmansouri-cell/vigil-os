@@ -14,6 +14,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gtk, GLib  # noqa: E402
 
 from . import checks as chk  # noqa: E402
+from . import diag  # noqa: E402
 from . import summary  # noqa: E402
 from . import ui  # noqa: E402
 from .launcher import CSS as LAUNCHER_CSS, Launcher  # noqa: E402
@@ -244,6 +245,18 @@ class Panel(Gtk.Window):
                       path=WATERMARK["path"])
         return False
 
+    def _notify(self, before, after):
+        """One card, in the corner, saying what changed and from what."""
+        try:
+            from . import notify
+            card = notify.show("Security panel",
+                               "The verdict changed from %s to %s." % (before, after),
+                               seconds=9)
+            card.show_all()
+        except Exception as exc:                 # noqa: BLE001
+            # a card that cannot be drawn is not a reason for the panel to stop
+            diag.warn("vigil-panel", "could not show the notification card", exc)
+
     # -- data -------------------------------------------------------------
     def refresh(self):
         for child in self.rows_box.get_children():
@@ -253,6 +266,13 @@ class Panel(Gtk.Window):
             self.rows_box.pack_start(self._row(r), False, False, 0)
 
         s = summary.summarise(self.results)
+        # A verdict that changed between two runs is the one thing on this panel
+        # worth interrupting someone for, so it gets a card - in the panel's own
+        # language, in the corner, and only when it actually changed.
+        before = getattr(self, "_last_state", None)
+        self._last_state = s["text"]
+        if before is not None and before != s["text"]:
+            self._notify(before, s["text"])
         self.state_lbl.set_markup('<span foreground="%s">%s</span>'
                                   % (s["colour"], s["text"]))
         self.sub_lbl.set_text(s["sub"])

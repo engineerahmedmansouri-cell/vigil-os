@@ -15,9 +15,10 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib  # noqa: E402
 
 from vigil import diag  # noqa: E402
+from vigil import ui  # noqa: E402
 
 CSS = """
-window.vigildock { background-color: #0C0F14; border: 1px solid #1B222C; border-radius: 12px; }
+window.vigildock { background-color: rgba(0,0,0,0); }
 button.dockbtn { background: none; border: none; padding: 7px; border-radius: 8px; box-shadow: none; }
 button.dockbtn:hover { background-color: #161B24; }
 .runmark { background-color: #1B222C; border-radius: 2px; }
@@ -166,10 +167,13 @@ def main(argv=None):
     if "--at" in argv:
         xs, ys = argv[argv.index("--at") + 1].split(",")
         x, y = int(xs), int(ys)
-    provider = Gtk.CssProvider()
-    provider.load_from_data(CSS.encode())
-    Gtk.StyleContext.add_provider_for_screen(
-        Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    # The shared stylesheet carries the glass for the dock as well; the inline
+    # string above stays as the fallback for when the file cannot be read.
+    if not ui.install_theme():
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS.encode())
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     dock = Dock(dock_dir, icon_root)
     dock.connect("destroy", Gtk.main_quit)
     dock.show_all()

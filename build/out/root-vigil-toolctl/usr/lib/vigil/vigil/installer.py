@@ -527,7 +527,8 @@ class Installer(Gtk.Window):
         # not the plan on screen.
         result = installplan.plan(self.path, self.target,
                                   tree_root=self._tree(),
-                                  account=self._account())
+                                  account=self._account(),
+                                  efi=self.firmware())
         self.sub.set_text("Read it. Every line is a command that would run as root, "
                           "in this order.")
         view = Gtk.ScrolledWindow()
@@ -634,7 +635,7 @@ class Installer(Gtk.Window):
         self.refusal = ""
         try:
             result = installplan.plan(self.path, self.target, tree_root=self._tree(),
-                                      account=self._account())
+                                      account=self._account(), efi=self.firmware())
         except Exception as exc:                 # noqa: BLE001
             self.refusal = "the plan could not be built: %s" % exc
             self.queue.append("!! %s" % self.refusal)
@@ -660,6 +661,18 @@ class Installer(Gtk.Window):
 
     def _account(self):
         return {"user": self.user, "password": self.pw1}
+
+    @staticmethod
+    def firmware():
+        """True when this machine booted by UEFI, False when it booted by BIOS.
+
+        The installer writes one bootloader, and which one is not a preference:
+        it is what the firmware can start. /sys/firmware/efi exists only on a
+        UEFI boot. A machine with legacy firmware that was given an EFI-only
+        disk got a full install it could never start - docs/HARDWARE.md said so
+        in writing for weeks, and the installer said nothing.
+        """
+        return os.path.isdir("/sys/firmware/efi")
 
     @staticmethod
     def _tree():

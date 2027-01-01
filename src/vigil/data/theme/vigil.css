@@ -449,3 +449,220 @@ headerbar, headerbar.vigil-head {
 headerbar .title, headerbar label { color: #8A929E; font-family: "JetBrains Mono", monospace; font-size: 10px; letter-spacing: 1.6px; }
 headerbar button { background: none; border: none; box-shadow: none; color: #6E7683; }
 headerbar button:hover { color: #FF6A00; }
+
+/* ------------------------------------------------------------------------
+ * Glass surfaces: the bar's plate, the launcher's tiles, the notification
+ * cards, the panel's cards.
+ *
+ * The look: a soft blue-to-purple gradient on a dark base, a bright top edge,
+ * a shadow underneath, and radii large enough that nothing reads as a box.
+ *
+ * What is NOT faked: no backdrop blur. GTK 3 has no backdrop filter, and a
+ * window that asked for real translucency would go black on any machine whose
+ * compositor is off - which is the machine someone is most likely to notice it
+ * on. So these are gradients and inner highlights over the surface's own dark
+ * base: they look the same with the compositor on or off, and nothing behind
+ * them is claimed to be visible through them.
+ * ------------------------------------------------------------------------ */
+
+/* the bar: a floating plate inside a window whose colour matches the desktop's
+   top edge, so the plate's rounded corners show the same dark either way */
+window.vigilbar {
+    background-color: #070A10;
+}
+
+.barplate {
+    background-image: linear-gradient(180deg,
+        rgba(58, 74, 124, 0.98) 0%,
+        rgba(30, 36, 66, 0.98) 48%,
+        rgba(20, 22, 44, 0.98) 100%);
+    border: 1px solid rgba(168, 190, 255, 0.28);
+    border-radius: 14px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42),
+                inset 0 -1px 0 rgba(0, 0, 0, 0.40),
+                inset 0 14px 18px -14px rgba(190, 210, 255, 0.55),
+                0 8px 22px rgba(0, 0, 0, 0.60);
+}
+
+.barplate .ws {
+    padding: 3px 8px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.06);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.barplate .ws.on {
+    color: #0A0E14;
+    background-image: linear-gradient(180deg, #FFB36B 0%, #FF6A00 60%, #E85C00 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55),
+                0 2px 8px rgba(255, 106, 0, 0.45);
+    font-weight: 700;
+}
+
+.barplate button.flat:hover {
+    background-color: rgba(255, 255, 255, 0.10);
+    border-radius: 10px;
+}
+
+/* the launcher: a glass sheet, and one tile per tool */
+.launcher {
+    background-image: linear-gradient(160deg,
+        rgba(38, 46, 84, 0.98) 0%,
+        rgba(20, 24, 42, 0.98) 45%,
+        rgba(28, 22, 48, 0.98) 100%);
+    border: 1px solid rgba(160, 180, 255, 0.20);
+    border-radius: 22px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22),
+                0 18px 48px rgba(0, 0, 0, 0.60);
+}
+
+.launcher .tool {
+    margin: 5px 10px;
+    padding: 11px 15px;
+    border-radius: 18px;
+    background-image: linear-gradient(180deg,
+        rgba(150, 175, 255, 0.20) 0%,
+        rgba(120, 140, 220, 0.10) 38%,
+        rgba(255, 255, 255, 0.035) 70%,
+        rgba(255, 255, 255, 0.015) 100%);
+    border: 1px solid rgba(190, 205, 255, 0.20);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.40),
+                inset 0 16px 22px -18px rgba(220, 230, 255, 0.75),
+                0 6px 16px rgba(0, 0, 0, 0.38);
+}
+
+.launcher .tool:hover {
+    background-image: linear-gradient(180deg,
+        rgba(168, 190, 255, 0.34) 0%,
+        rgba(146, 160, 255, 0.18) 45%,
+        rgba(180, 150, 255, 0.10) 100%);
+    border-color: rgba(200, 215, 255, 0.42);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55),
+                inset 0 16px 22px -16px rgba(235, 240, 255, 0.85),
+                0 10px 26px rgba(0, 0, 0, 0.50);
+}
+
+/* a tool that is not on the machine keeps its tile, dimmed: the tile says what
+   the catalogue holds, the state pill says whether it is here */
+.launcher .tool .cmd.missing,
+.launcher .tool .desc.missing {
+    color: #7C8496;
+}
+
+/* the state pill: READY / NOT INSTALLED, obvious at a glance */
+.launcher .state {
+    padding: 3px 10px;
+    border-radius: 11px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.0px;
+}
+
+.launcher .state.ok {
+    color: #06210F;
+    background-image: linear-gradient(180deg, #7DF0B0 0%, #34C77B 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.launcher .state.missing {
+    color: #C9D2E4;
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* the panel's cards, in the same language */
+.root .card {
+    background-image: linear-gradient(165deg,
+        rgba(34, 42, 76, 0.98) 0%,
+        rgba(18, 23, 40, 0.98) 60%,
+        rgba(26, 21, 44, 0.98) 100%);
+    border: 1px solid rgba(150, 175, 255, 0.18);
+    border-radius: 22px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16),
+                0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* --------------------------------------------------------- notifications
+ * The floating card: an avatar, a name, one line, and a close control. It sits
+ * above everything, in the corner, and it is a window of its own so a
+ * notification never moves the thing it is telling you about.
+ */
+window.vigilnotif {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.notif {
+    background-image: linear-gradient(160deg,
+        rgba(40, 46, 84, 0.98) 0%,
+        rgba(22, 25, 44, 0.98) 55%,
+        rgba(30, 22, 50, 0.98) 100%);
+    border: 1px solid rgba(160, 180, 255, 0.26);
+    border-radius: 26px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28),
+                0 16px 40px rgba(0, 0, 0, 0.65);
+    padding: 10px 14px;
+}
+
+.notif .avatar {
+    border-radius: 20px;
+    background-image: linear-gradient(150deg, #7FB2FF 0%, #A78BFA 55%, #F472B6 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45),
+                0 4px 10px rgba(0, 0, 0, 0.35);
+    color: #0A0E14;
+    font-weight: 900;
+    font-size: 15px;
+}
+
+.notif .who {
+    font-size: 13px;
+    font-weight: 700;
+    color: #F2F6FF;
+}
+
+.notif .what {
+    font-size: 12px;
+    color: #AEB6C8;
+}
+
+.notif button.close {
+    background: none;
+    border: none;
+    box-shadow: none;
+    color: #9AA3B6;
+    font-size: 14px;
+    padding: 0;
+}
+
+.notif button.close:hover {
+    color: #FFFFFF;
+    background-color: rgba(255, 255, 255, 0.10);
+    border-radius: 10px;
+}
+
+/* the dock: the same glass, standing on its own edge of the screen */
+window.vigildock {
+    background-image: linear-gradient(180deg,
+        rgba(52, 66, 110, 0.97) 0%,
+        rgba(26, 30, 54, 0.97) 55%,
+        rgba(18, 20, 38, 0.97) 100%);
+    border: 1px solid rgba(168, 190, 255, 0.26);
+    border-radius: 22px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38),
+                inset 0 16px 22px -18px rgba(220, 230, 255, 0.60),
+                0 10px 26px rgba(0, 0, 0, 0.55);
+}
+
+button.dockbtn {
+    background: none;
+    border: none;
+    padding: 8px;
+    border-radius: 14px;
+    box-shadow: none;
+}
+
+button.dockbtn:hover {
+    background-image: linear-gradient(180deg,
+        rgba(168, 190, 255, 0.32) 0%,
+        rgba(146, 160, 255, 0.14) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.50);
+}

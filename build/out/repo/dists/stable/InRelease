@@ -7,25 +7,25 @@ Suite: stable
 Codename: stable
 Architectures: all
 Components: main
-Date: Fri, 01 Jan 2027 01:31:57 +0000
+Date: Fri, 01 Jan 2027 14:12:32 +0000
 Description: VIGIL OS package repository
 MD5Sum:
- aff96dc188ee9518cd5eaff4d14d25b3 946 main/binary-all/Packages
- d04f301e68d33c51a81d2ebef3c51f87 470 main/binary-all/Packages.gz
+ 0aae91633fd880f19dc9e5f95a70aeaf 946 main/binary-all/Packages
+ 6b05f0e7d0a5c41b465c6b797d925b20 469 main/binary-all/Packages.gz
 SHA256:
- 57e0ba2bf199535d6068eb1338f5232e56276c151ace66eeaf50bec150a8b8ed 946 main/binary-all/Packages
- 9117c91def5322f33ced5f85943861493a0b25d682016c100d3a2fa05cddf509 470 main/binary-all/Packages.gz
+ 460ab6b58ca3ba6b0f1552053e19425d027714eaf4435ddbd4a1445313386972 946 main/binary-all/Packages
+ c2a0d50e370bb027c8a706c3377598b8df417a6e4f3ae8810fa315df884c7243 469 main/binary-all/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQGzBAEBCgAdFiEE8r/UEPb8Ml/DX4r3LOyzentc94sFAms3AmwACgkQLOyzentc
-94uQCwv+KZgUFe/9o4meLKMAaHne0ljtYah+Ym/OAJgJ8Mn9wWOhhv4KCwOxQq1x
-ihJ+XkKjJp/o0olDBEevfqd4a+TYFc7yD2Feu0GB5qTkUtiguxNHGIRdBPKbuamF
-QvOP49C0Et5bEkiwoz27dyGKETBgWHVyg357NgX6yEruCeS5j/D7XDOcRkJPvAYz
-FeuTBVPoX7l1qAjSxV+pjxXBl1r9J8v16GMBX3sC3SG4ZEkV3BilKAgrKqTssv3c
-nEtI5LSLcTvTCyFtUeqgWLd+eNjuD9S8LeecIilCOar4hC6/1KI3ZfEz994fAucY
-7SpyvYtK8MIHnNww5V+Waj3Ul4Vn9jaChT2uNbOts3PlNvDnli/sgTOn9I4A+yqN
-beNCfwVitCGKqeQZNDbNMjdTutgOUMQaQRHYjgLSpweX909FfHJyaBsYwWS24biK
-D3iDSpia7yZ9MovqpqZxCohLAGa2oGXH/ZKJAESxuAC15HfJikA71HPDhGBlhNjL
-UD0TZQym
-=3VqG
+iQGzBAEBCgAdFiEE8r/UEPb8Ml/DX4r3LOyzentc94sFAms3tFEACgkQLOyzentc
+94tnhgv/RNagtUVEtRSV9ZPf4p8Ur+izyZyqVdVG2/x4OnoWMh1+jgdStpyXGNCZ
+GNYxRjMo3sSGJb/4NjBZwACKkm+Jnvs0zaB9L8OxlNYmbQvoO51FyxV27WRebGtc
+FT2cTzLFgyEYB9jioJMdnjnFUO4GquEynU3SmRJ6bIzG+FkeuAUPeCRVJug1KLz+
+3PPduW58OdUE2XQRvgi4YoG1ULA5zSjLqcA6tlKNY+cRa0dCD9GsF9J/DNMPggG+
+weKsXUiopOpcIMJohX5bQAF3bJFmW/5xji2tvixDEFofdeomgQNVeI5kvigfcVFG
+va+VCdcY6Kibn+AZ5MNwgnPXYDh6RYa8SqiJmWCkvGYxlvsY+O+75El2oi4LqAQK
+L+ySSqBJy8fXEbGh0FkW45ClGW00G3GhG4nOtKHUDgMBxsj0Cu6qeucdDVJI5/zV
+wuOJKVGCETLr1u6I+wR2NeiCDZp/zZkl99CcbGeHxeysM0lwPu0egQhbIPX5b8mM
+W38Sskxk
+=VVZN
 -----END PGP SIGNATURE-----
