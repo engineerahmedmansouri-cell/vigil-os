@@ -449,3 +449,20 @@ if [ "$fail" -ne 0 ]; then
     exit 1
 fi
 echo "the gate was on screen, it was ours, and the right password started a session for the account the installer made"
+
+# On a machine that has a network, say what is listening on every interface and
+# which program owns it. The panel reports the sockets and cannot name them: an
+# ordinary session sees only its own processes, and the boot-time diagnostic unit
+# runs before the interface is configured. So this asks the machine directly, the
+# way a person would - a console, the account, sudo - and photographs the answer.
+if [ "$NET" = "user" ]; then
+    echo "--- and what is listening on every interface, named by root"
+    mon "sendkey ctrl-alt-f2"; sleep 6
+    send_text "vigil"; sleep 5
+    send_text "$typed_right"; sleep 12
+    shoot net-shell
+    send_text "sudo ss -ltnp"; sleep 10
+    send_text "$typed_right"; sleep 15
+    shoot listeners
+    sleep 10; shoot listeners-late
+fi
