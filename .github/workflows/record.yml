@@ -26,9 +26,9 @@ on:
         # against about twenty without it. A run that exists for the stills turns
         # the video off.
         description: 'on records the screen, off takes the stills only'
-        type: choice
+        # a plain string, not a choice: YAML reads `off` in an options list as
+        # the boolean false, and GitHub then rejects `off` as an input value
         default: 'on'
-        options: [on, off]
       cap_seconds:
         # The install alone is over twenty minutes in an emulated VM: it unpacks
         # the whole tool catalogue. At 3000 s the tour stopped mid-install on
